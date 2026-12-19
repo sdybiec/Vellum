@@ -8,8 +8,6 @@ import {
   EReference,
   isFeatureMapEntry,
   type EObject,
-  type EClass,
-  type EModelElement,
   type EStructuralFeature,
   type FeatureMapEntry,
   type Resource,
@@ -95,40 +93,7 @@ export function wireCell(feature: EStructuralFeature, value: unknown): unknown {
 
 /** Whether Vellum stores this feature on the element: not transient, and not a member viewed through a feature map. */
 export function stored(owner: EObject, feature: EStructuralFeature): boolean {
-  return !feature.transient && groupOf(owner.eClass(), feature) === null;
-}
-
-const EXTENDED_META_DATA = "http:///org/eclipse/emf/ecore/util/ExtendedMetaData";
-
-/** A detail of a model element's extended metadata, read through the annotation's reflective `details` map. */
-function extendedMetaData(element: EModelElement, key: string): string | null {
-  const annotation = element.getEAnnotation(EXTENDED_META_DATA);
-  if (annotation === null) return null;
-  for (const entry of annotation.eGet("details") as Iterable<EObject>) {
-    if (entry.eGet("key") === key) return (entry.eGet("value") as string | null) ?? null;
-  }
-  return null;
-}
-
-/**
- * The feature map a feature of a class is viewed through, or null: the map its extended metadata names as its
- * `group` ("#name", by the map's own metadata name), or, in a class of kind "mixed", the `:mixed` map that holds its
- * element features. Sapwood decides this internally since 0.3.0, from the same metadata.
- */
-export function groupOf(eClass: EClass, feature: EStructuralFeature): EStructuralFeature | null {
-  if (feature.isFeatureMap) return null;
-  const maps = eClass.eAllStructuralFeatures.filter((candidate) => candidate.isFeatureMap);
-  if (maps.length === 0) return null;
-  const group = extendedMetaData(feature, "group");
-  if (group !== null) {
-    const name = group.slice(group.lastIndexOf("#") + 1);
-    const map = maps.find((candidate) => (extendedMetaData(candidate, "name") ?? candidate.name) === name);
-    if (map !== undefined) return map;
-  }
-  if (extendedMetaData(eClass, "kind") === "mixed" && extendedMetaData(feature, "kind") === "element") {
-    return maps.find((candidate) => extendedMetaData(candidate, "name") === ":mixed") ?? null;
-  }
-  return null;
+  return !feature.transient && owner.eClass().eGroupOf(feature) === null;
 }
 
 /** A single attribute value in Vellum's typed wire form: the data types the spike's metamodel uses, and custom data types. */

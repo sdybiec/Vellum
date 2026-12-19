@@ -7,7 +7,7 @@ come out right with **no operation written by hand**?
 
 **Its code has moved** to [`@vellum/sapwood`](../vellum-sapwood-web/README.md) (ADR 0022 phase 5, unpublished): the mapper, the recorder and write-back live there, and every gate here runs against those sources.
 
-**It is a spike.** It is in no workflow and no sweep, it depends on Sapwood from npm (`@emf-sapwood/*` 0.4.0), and its
+**It is a spike.** It is in no workflow and no sweep, it depends on Sapwood from npm (`@emf-sapwood/*` 0.5.0), and its
 recorder covers only the shapes the gate needs. What it found is in
 [ADR 0022](../docs/adr/0022-sapwood-as-the-browsers-live-model.md), under *As run*, and in the design ledger.
 
@@ -26,7 +26,7 @@ npx vitest run
 Read at Sapwood `d09fb9c`; widened (below) against `ec48ea2`, which has Sapwood's fixes for the first two
 differences listed at the end. **Needs Sapwood `3ec1765` or later** since the move-index workaround was removed:
 against an older Sapwood the recorder reports every move between lists as unhandled, and eight tests fail.
-Every published `@emf-sapwood/*` release is later; it uses 0.4.0.
+Every published `@emf-sapwood/*` release is later; it uses 0.5.0.
 
 ## What is here
 

@@ -549,6 +549,17 @@ gives Sapwood's answer for all 14 features. Run against the published packages: 
 and its example, and the spike's typecheck and its 40 gate tests, all pass. The measurements were not rerun. This
 changes nothing that §11k decided.
 
+### 11n. Sapwood 0.5.0 (2026-12-19)
+
+Sapwood published 0.5.0, which makes `EClass.eGroupOf` public again (Sapwood PR 103): the feature map a feature of a
+class belongs to, which a binding outside Sapwood needs to tell a feature-map member from a stored feature.
+`@vellum/sapwood` and the spike moved from `@emf-sapwood/core` and `@emf-sapwood/xmi` at exactly `0.4.0` to exactly
+`0.5.0`, and the binding's `stored` and its recorder call `eGroupOf` again: `groupOf` in `model.ts`, which §11m added to
+read the same extended metadata, is gone, so the binding no longer repeats Sapwood's rule. 0.5.0's one change that needs
+attention, the protocol version every sync `open` now carries, is in `@emf-sapwood/sync`, which neither package uses.
+Run against the published packages: the binding's typecheck, its 12 tests and its example, and the spike's typecheck and
+its 40 gate tests, all pass. The measurements were not rerun. This changes nothing that §11k decided.
+
 ## 12. References
 
 - Sapwood: `README.md`, `docs/spec/sapwood-spec.md` (the vision, *Notifications, adapters and change recording*,

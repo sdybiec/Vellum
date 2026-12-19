@@ -9,7 +9,7 @@ preconditions and **not published**.
 `@emf-sapwood/core` and `@emf-sapwood/xmi` on npm; Vellum 1.0.0 is released; and Sapwood's ADR 0049 says Vellum
 owns sync for a Vellum-backed app (§11i). It stays `private` because it depends on `@vellum/client`, which is itself
 kept off npm by decision, so it is in no workflow and no release, like the spike it grew from. It depends on Sapwood
-from npm, pinned at `0.4.0` (ADR 0022 §11m); no Sapwood checkout is needed. When `@vellum/client` is published, publishing this is
+from npm, pinned at `0.5.0` (ADR 0022 §11n); no Sapwood checkout is needed. When `@vellum/client` is published, publishing this is
 the step left: the package, and the guide moved to the docs site.
 
 ## What is here

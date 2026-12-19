@@ -10,7 +10,7 @@ import {
   type FeatureMapEntry,
   type Notification,
 } from "@emf-sapwood/core";
-import { groupOf, idOf, isMapEntry, isMapFeature, nameIn, remember, stored, subtreeOf, wireCell, wireEntry, wireMapEntry, wireValue } from "./model.js";
+import { idOf, isMapEntry, isMapFeature, nameIn, remember, stored, subtreeOf, wireCell, wireEntry, wireMapEntry, wireValue } from "./model.js";
 
 /**
  * Records a Sapwood model's notifications as Vellum operations: the spike's counterpart of the desktop's
@@ -103,7 +103,7 @@ export class VellumRecorder extends EContentAdapter {
     if (!stored(owner, feature)) {
       // A member viewed through a feature map is recorded from the map's own notification, which follows it; any
       // other transient feature is not stored by Vellum, so a write to it changes nothing Vellum holds.
-      if (groupOf(owner.eClass(), feature) === null) this.skipped.push(`${owner.eClass().name}.${feature.name}`);
+      if (owner.eClass().eGroupOf(feature) === null) this.skipped.push(`${owner.eClass().name}.${feature.name}`);
       return;
     }
     if (this.reparented.size > 0 && !(feature instanceof EReference && feature.containment && n.eventType === EventType.ADD)) {

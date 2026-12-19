@@ -48543,3 +48543,26 @@ none of its checks reads either package, and nothing else in the repository depe
 measurements were not rerun.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 12 ledger entries ago.
+
+## 2026-12-19 — `@vellum/sapwood` and the spike move to Sapwood 0.5.0, and call `EClass.eGroupOf` again
+
+**Why.** Sapwood published 0.5.0, which makes `EClass.eGroupOf` public again (Sapwood PR 103). The binding's `groupOf`
+(§11m) repeated Sapwood's rule for which feature map a feature belongs to, reading the extended metadata itself; with
+the method public, the binding asks Sapwood instead, so the two can't drift apart. Bindery's browser packages move to
+0.5.0 with it, and its browser Vellum engine uses `@vellum/sapwood` beside them, so the binding moves first again
+(ADR 0022 §11j).
+
+**What changed.** `vellum-sapwood-web/package.json` and `vellum-sapwood-spike/package.json` depend on
+`@emf-sapwood/core` and `@emf-sapwood/xmi` at exactly `0.5.0`, with both lockfiles regenerated. `model.ts`'s `stored`
+and the recorder call `owner.eClass().eGroupOf(feature)`; `groupOf` and its metadata reader are removed. The READMEs
+and ADR 0022 (§11n) say so.
+
+**What ran.** After building the merge engine and the client and testkit dists: the binding's typecheck, its 12 tests
+and its example, and the spike's typecheck and 40 gate tests, all against the published 0.5.0 packages. All passed, as
+did the docs guards.
+
+**What it does not say.** Neither package is in any workflow or in the sweep, so no sweep was run for this change:
+none of its checks reads either package, and nothing else in the repository depends on Sapwood. 0.5.0's sync protocol
+change is in `@emf-sapwood/sync`, which neither package uses. The spike's measurements were not rerun.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 13 ledger entries ago.
