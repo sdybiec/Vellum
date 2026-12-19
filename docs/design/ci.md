@@ -1308,3 +1308,23 @@ failed on HTTP 429 before building anything. Three changes:
   resolver already retries HTTP 429 and 503 and honors `Retry-After`; three tries were not enough that day. Measured
   against a local server that refuses each file five times with 429: without the file, `dependency:get` failed after
   four attempts; with it, it succeeded.
+
+## The Sapwood example
+
+Written 2026-12-19, not moved from a workflow comment. Above: `@vellum/example-sapwood — install, typecheck, test` in
+the `web` job, and `Sapwood example: two browsers edit one project as a Sapwood model` in `browser`.
+
+THE FIRST CI FOR A SAPWOOD MODEL IN A BROWSER. `vellum-example-sapwood` is ADR 0022 phase 5's example app: it reads a
+project's own `.ecore` from the server, builds a Sapwood model of it, and edits it through `@vellum/sapwood`. Until it,
+`@vellum/sapwood` ran only in Node, on the testkit's engine, and nothing in CI ran it at all. The `web` step typechecks the
+app and runs its unit tests (the metamodel loader and the reflective view, against a real Sapwood model; no engine, so it
+needs nothing the `web` job lacks). The `browser` step builds the app with Vite, serves it from the live server, and
+drives two Chromium clients through retitles, an add and a delete, each synced and each read back from the other client
+and from the server's head; it needs the engine bundle and the server dist, which only `browser` builds.
+
+BOTH STEPS INSTALL `vellum-sapwood-web` FIRST. The app links the binding by `file:`, and the binding's own `node_modules`
+holds the Sapwood it was written against. Vite's `resolve.dedupe` and the app's `tsconfig` `paths` then send every
+import of Sapwood and of `@vellum/client` to the app's copy: two copies of Sapwood's core in one page make an object
+from one not an `EObject` to the other, which is how the spike's tests once all failed (ADR 0022 §11j).
+
+What this does not cover: the binding's own test suite, which still runs only by hand.

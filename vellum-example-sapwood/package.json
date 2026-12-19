@@ -1,0 +1,28 @@
+{
+  "name": "@vellum/example-sapwood",
+  "version": "0.1.0",
+  "license": "EPL-2.0",
+  "private": true,
+  "description": "A browser app that edits a Sapwood model of a Vellum project's own metamodel and syncs it through Vellum (ADR 0022 phase 5).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@emf-sapwood/core": "0.5.0",
+    "@emf-sapwood/xmi": "0.5.0",
+    "@vellum/client": "file:../vellum-client-web",
+    "@vellum/sapwood": "file:../vellum-sapwood-web"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "jsdom": "^25.0.0",
+    "typescript": "^5.5.4",
+    "vite": "^5.4.2",
+    "vitest": "^2.0.5"
+  }
+}
