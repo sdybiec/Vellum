@@ -90,8 +90,7 @@ async function openClient(label) {
 }
 
 /** Edits a text field and leaves it, which is when the view writes the value to the Sapwood model. */
-async function retitle(page, id, value) {
-  const field = page.getByLabel(`${id} title`, { exact: true });
+async function retitle(field, value) {
   await field.fill(value);
   await field.press("Tab");
 }
@@ -102,26 +101,26 @@ async function sync(page) {
   return page.getByRole("status").innerText();
 }
 
-const value = (page, id) => page.getByLabel(`${id} title`, { exact: true }).inputValue({ timeout: 5000 }).catch(() => null);
+const value = (field) => field.inputValue({ timeout: 5000 }).catch(() => null);
 const titleCount = (page) => page.locator('input[aria-label$=" title"]').count();
 
 try {
   const a = await openClient("A");
   const b = await openClient("B");
   result.opened = true;
-  result.aSeed = await value(a, "i0");
+  result.aSeed = await value(a.getByLabel("i0 title", { exact: true }));
   result.aAbout = await a.locator(".about").innerText();
 
-  await retitle(a, "i0", "Dune");
+  await retitle(a.getByLabel("i0 title", { exact: true }), "Dune");
   result.aEdited = await a.getByRole("status").innerText();
   result.aSync1 = await sync(a);
 
-  await retitle(b, "i1", "Emma");
+  await retitle(b.getByLabel("i1 title", { exact: true }), "Emma");
   result.bSync1 = await sync(b);
-  result.bSeesA = await value(b, "i0");
+  result.bSeesA = await value(b.getByLabel("i0 title", { exact: true }));
 
   result.aSync2 = await sync(a);
-  result.aSeesB = await value(a, "i1");
+  result.aSeesB = await value(a.getByLabel("i1 title", { exact: true }));
 
   await a.getByRole("button", { name: "Add items to lib" }).click();
   result.aSync3 = await sync(a);
