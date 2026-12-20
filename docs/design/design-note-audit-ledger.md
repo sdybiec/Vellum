@@ -48629,3 +48629,26 @@ an npm token as a repository secret, a publish step in the release workflow, and
 before the packages that depend on it).
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 15 ledger entries ago.
+
+## 2026-12-20 — A browser share records the project's metamodel
+
+Bindery's browser showcase found this. A library shared from one browser could not be opened in another: the
+project's details reported no metamodel id, so the second browser didn't know which metamodel to read it with.
+`RepositoryEndpoint.share` has always accepted a metamodel id, content-type and containment policy
+(`ShareOptions`), but `WorkspaceHost.share`, the only way a browser workspace shares, called it with none, so a
+project shared from a browser never recorded any of them. A project shared through the Java client does record
+its metamodel, which is why the desktop never showed it.
+
+**What changed.** `WorkspaceFacade.share`, `WorkspaceHost.share` and `SyncEndpoint.share` take an optional
+`ShareOptions` and pass it to the server. The worker-side dispatch keeps only the three string fields, so a
+structured-clone message can't put anything else in the request. Without options, the request is byte-for-byte
+what it was, so existing callers and recorded fixtures are unchanged.
+
+**What ran.** `vellum-client-web`'s typecheck (tests included) and its 599 tests, 3 of them new: the host passes
+the options it's given, the dispatch keeps only string fields, and the facade sends the options with the message in
+its place. Dropping the options in the host made 2 of them fail.
+
+**What it does not do.** Record anything for projects already shared from a browser: they still have no metamodel
+id, and a client that needs one has to know it another way.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 16 ledger entries ago.

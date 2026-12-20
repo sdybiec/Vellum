@@ -98,6 +98,15 @@ describe("WorkspaceFacade", () => {
     ]);
   });
 
+  it("share passes options, with the message in its place even when none is given", async () => {
+    const rpc = new FakeRpc({ share: { version: "v1" } });
+    const ws = new WorkspaceFacade(rpc);
+    await ws.share({ elements: [] }, undefined, { metamodel: "http://example.com/library" });
+    expect(rpc.calls).toEqual([
+      { method: "share", args: [{ elements: [] }, undefined, { metamodel: "http://example.com/library" }] },
+    ]);
+  });
+
   it("update passes an explicit policy through", async () => {
     const rpc = new FakeRpc({ update: { status: "UP_TO_DATE", version: "v1" } });
     await new WorkspaceFacade(rpc).update("PreferIncoming");
