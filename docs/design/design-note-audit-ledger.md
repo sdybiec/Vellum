@@ -48840,4 +48840,13 @@ the workflow and the lockstep versions existed. `v1.1.1` is the first tag it can
 Central upload and the first npm publish are the owner's to start, in that order; `RELEASING.md` has the one-time npm
 setup.
 
+**CI on the bump then failed the `browser` job on a second port collision in the harness**, the same kind as the one
+fixed two entries up and missed by that fix. `runHarness` picks the proxy's port with `freePort()`, which closes its
+socket, and then starts the server, whose `freePorts(2)` can be handed that number again; the server bound it first and
+the proxy's `listen` died `EADDRINUSE` in `run-live-loop.mjs`. `runHarness` now takes all three ports from one
+`freePorts(3)` call and passes the server its two. The earlier fix had made the pair inside `startServer` distinct and
+left this pairing across the two calls, which a search for back-to-back `freePort()` calls did not find because the
+second pick was inside `startServer`. The other runners start their proxies after the server has bound its ports, so
+nothing else picks a port the server could take.
+
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 21 ledger entries ago.
