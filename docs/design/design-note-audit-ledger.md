@@ -48823,3 +48823,21 @@ says the packages are not on npm yet; that note has to go when the first publish
 run: a dispatch from this branch is the next check, and only the owner can make the first real publish.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 20 ledger entries ago.
+
+## 2026-12-20 — Vellum 1.1.1 prepared: the first release the npm packages can go out with
+
+`mvn -Pbump -Dnewversion=1.1.1 validate` moved 168 lines in 99 files, 43 of them the seven npm packages' versions and the
+lockfile entries that link them, which the bump has covered since the lockstep step above. `java tools/ReleaseGate.java
+--tag v1.1.1` agrees on every surface.
+
+**Why a patch.** The pinned public Java API (`published-api.txt`) is unchanged since `v1.1.0`, and the Java source changes
+since then are inside the browser merge engine (`OverlayDiff`, `WorkspaceSession`, for resolving conflicts element by
+element). The JavaScript packages gained features in that time, but none of them has been published, so nothing an
+adopter installed changes meaning.
+
+**Why it matters for npm.** The npm workflow publishes only from a release tag, and `v1.1.0` names a commit from before
+the workflow and the lockstep versions existed. `v1.1.1` is the first tag it can publish from. The release itself, the
+Central upload and the first npm publish are the owner's to start, in that order; `RELEASING.md` has the one-time npm
+setup.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 21 ledger entries ago.
