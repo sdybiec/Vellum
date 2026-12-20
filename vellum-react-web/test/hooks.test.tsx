@@ -1,9 +1,9 @@
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { VellumClient } from "@vellum/client";
+import { VellumClient } from "@emf-vellum/client";
 import { VellumProvider, useProjects, usePresence, useVellumClient, useVersionEvents, useWorkspace } from "../src/index.js";
-import type { WorkspaceFacade } from "@vellum/client";
+import type { WorkspaceFacade } from "@emf-vellum/client";
 
 const BASE = "https://vellum.example";
 

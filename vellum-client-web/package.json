@@ -1,5 +1,5 @@
 {
-  "name": "@vellum/client",
+  "name": "@emf-vellum/client",
   "version": "0.1.0",
   "description": "Browser client for the Vellum model repository \u2014 the online-mostly baseline (ADR 0015 phase 1). Framework-neutral; typed against the server's dependency-free JSON contract.",
   "type": "module",

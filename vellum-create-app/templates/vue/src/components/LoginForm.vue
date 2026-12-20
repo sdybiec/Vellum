@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { VellumClient } from "@vellum/client";
+import { VellumClient } from "@emf-vellum/client";
 
 /**
  * The connect screen: a server URL plus credentials, emitting the logged-in {@link VellumClient} on success.

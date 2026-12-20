@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
-import type { VellumClient } from "@vellum/client";
+import type { VellumClient } from "@emf-vellum/client";
 
 const VellumContext = createContext<VellumClient | null>(null);
 

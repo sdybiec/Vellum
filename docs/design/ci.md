@@ -35,7 +35,7 @@ What this covers that `web-ci` cannot — it is Node + vitest over fakes:
     side by side); multi-process across separate browser *processes* — genuine OS-level concurrency, attachments, presence
     over real WebSockets, and contention on a non-default branch.
   * The four contract bindings are the **live half** of each conformance TCK. The fake half runs under vitest in
-    `@vellum/testkit`; a contract is only worth something when both halves are held to the same list, and until
+    `@emf-vellum/testkit`; a contract is only worth something when both halves are held to the same list, and until
     now only one half was gated. The realtime binding in particular is the only place the server's named SSE
     events and the presence WebSocket frames are exercised as real bytes — a frame the server sends and the
     client never reads reached nobody until that binding existed.
@@ -85,7 +85,7 @@ the `supply-chain` workflow's job, and duplicating it here would be the slow par
 
 ### browser-e2e.yml §5
 
-Above: `- name: '@vellum/testkit — install'`
+Above: `- name: '@emf-vellum/testkit — install'`
 
 The testkit holds the contract lists themselves. Each contract runner rebuilds it (`tsc`) before running,
 deliberately — a stale testkit dist carrying a shorter list is one of the ways these tiers can report a
@@ -93,7 +93,7 @@ smaller green — so this step only has to supply its node_modules.
 
 ### browser-e2e.yml §6
 
-Above: `- name: '@vellum/client — the suites that need built artifacts'`
+Above: `- name: '@emf-vellum/client — the suites that need built artifacts'`
 
 The two vellum-client-web suites that need the built server dist, the engine bundle and a JDK; web-ci, which
 has none of them, excludes them. They come after both builds and the e2e install above (freshness.test.ts
@@ -101,17 +101,17 @@ checks the order).
 
 ### browser-e2e.yml §7
 
-Above: `- name: '@vellum/react + @vellum/svelte + @vellum/vue — install + build'`
+Above: `- name: '@emf-vellum/react + @emf-vellum/svelte + @emf-vellum/vue — install + build'`
 
 The adapter exercises check for these trees and exit 2 (a CI failure) if any is absent, so the install and
 the check are a pair that has to be kept together — the rcp-resolve defect in this repository's ledger was
 exactly this pair drifting apart, with the guard naming five modules and the install step two.
 
-AND THEY ARE BUILT, NOT ONLY INSTALLED — which is the same distinction the @vellum/client step above calls
-out in its own comment, applied one step too narrowly. `vellum-example-spa` depends on `@vellum/react`
+AND THEY ARE BUILT, NOT ONLY INSTALLED — which is the same distinction the @emf-vellum/client step above calls
+out in its own comment, applied one step too narrowly. `vellum-example-spa` depends on `@emf-vellum/react`
 through a `file:` link, so its `npm ci` creates the link and nothing produces the dist/ behind it:
 
-    [commonjs--resolver] Failed to resolve entry for package "@vellum/react".
+    [commonjs--resolver] Failed to resolve entry for package "@emf-vellum/react".
     The package may have incorrect main/module/exports specified in its package.json.
 
 That is not a broken package.json. It is an unbuilt package, and it took down all five SPA tiers below.
@@ -1100,8 +1100,8 @@ Above: `name: web-ci`
 Browser-tier (TypeScript) build + unit tests (ADR 0015).
 
 The Java reactor is built and tested in CI by the `supply-chain` workflow (`mvn verify`), but the whole
-web/TypeScript tier — the offline-first `@vellum/client`, the React/Svelte/Vue framework adapters, the
-`@vellum/desktop` sidecar host, the example SPAs, and the `create-vellum-app` starter template — had no CI at all. This workflow is that gate: it
+web/TypeScript tier — the offline-first `@emf-vellum/client`, the React/Svelte/Vue framework adapters, the
+`@emf-vellum/desktop` sidecar host, the example SPAs, and the `create-vellum-app` starter template — had no CI at all. This workflow is that gate: it
 typechecks and runs the vitest suites for every web package on a PR (and on a push to the default branch),
 so a regression in the browser tier fails a check instead of only a developer's local run.
 
@@ -1127,9 +1127,9 @@ until one exists. Dispatch it by hand, or open a pull request, before trusting a
 
 ### web-ci.yml §3
 
-Above: `- name: '@vellum/client — install, build, typecheck, test'`
+Above: `- name: '@emf-vellum/client — install, build, typecheck, test'`
 
-@vellum/client is the base package every other one links to via a `file:` dependency, and its exports
+@emf-vellum/client is the base package every other one links to via a `file:` dependency, and its exports
 resolve to dist/ — so it must be installed AND built before any consumer installs or tests.
 
 The e2e package is installed because several suites import `e2e/harness.mjs`, which loads `playwright`
@@ -1141,9 +1141,9 @@ freshness.test.ts checks that both halves stay in place.
 
 ### web-ci.yml §4
 
-Above: `- name: '@vellum/svelte — install, build, typecheck, test'`
+Above: `- name: '@emf-vellum/svelte — install, build, typecheck, test'`
 
-The build is here for the example SPAs, not for this package: @vellum/svelte and @vellum/vue are
+The build is here for the example SPAs, not for this package: @emf-vellum/svelte and @emf-vellum/vue are
 consumed through `dist` (their `types` and `exports` both point there), and the two example steps
 below import them. Their own typecheck and test pass from source without it, which is why it was
 missing -- a build only a *dependant* needs is one nothing in this step would have noticed.
@@ -1311,12 +1311,12 @@ failed on HTTP 429 before building anything. Three changes:
 
 ## The Sapwood example
 
-Written 2026-12-19, not moved from a workflow comment. Above: `@vellum/example-sapwood — install, typecheck, test` in
+Written 2026-12-19, not moved from a workflow comment. Above: `@emf-vellum/example-sapwood — install, typecheck, test` in
 the `web` job, and `Sapwood example: two browsers edit one project as a Sapwood model` in `browser`.
 
 THE FIRST CI FOR A SAPWOOD MODEL IN A BROWSER. `vellum-example-sapwood` is ADR 0022 phase 5's example app: it reads a
-project's own `.ecore` from the server, builds a Sapwood model of it, and edits it through `@vellum/sapwood`. Until it,
-`@vellum/sapwood` ran only in Node, on the testkit's engine, and nothing in CI ran it at all. The `web` step typechecks the
+project's own `.ecore` from the server, builds a Sapwood model of it, and edits it through `@emf-vellum/sapwood`. Until it,
+`@emf-vellum/sapwood` ran only in Node, on the testkit's engine, and nothing in CI ran it at all. The `web` step typechecks the
 app and runs its unit tests (the metamodel loader and the reflective view, against a real Sapwood model; no engine, so it
 needs nothing the `web` job lacks). The `browser` step builds the app with Vite, serves it from the live server, and
 drives two Chromium clients through retitles, an add and a delete, each synced and each read back from the other client
@@ -1324,7 +1324,7 @@ and from the server's head; it needs the engine bundle and the server dist, whic
 
 BOTH STEPS INSTALL `vellum-sapwood-web` FIRST. The app links the binding by `file:`, and the binding's own `node_modules`
 holds the Sapwood it was written against. Vite's `resolve.dedupe` and the app's `tsconfig` `paths` then send every
-import of Sapwood and of `@vellum/client` to the app's copy: two copies of Sapwood's core in one page make an object
+import of Sapwood and of `@emf-vellum/client` to the app's copy: two copies of Sapwood's core in one page make an object
 from one not an `EObject` to the other, which is how the spike's tests once all failed (ADR 0022 §11j).
 
 What this does not cover: the binding's own test suite, which still runs only by hand.

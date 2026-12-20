@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { VellumClient, WorkspaceFacade } from "@vellum/client";
-import { connectMergeCoreWorker, workspaceFacade, recordingRpc, WorkspaceBusyError, type DiagnosticsRecorder } from "@vellum/client";
+import type { VellumClient, WorkspaceFacade } from "@emf-vellum/client";
+import { connectMergeCoreWorker, workspaceFacade, recordingRpc, WorkspaceBusyError, type DiagnosticsRecorder } from "@emf-vellum/client";
 import { ENGINE_BUNDLE_URLS } from "./engine-bundles";
 
 /** The lifecycle of the offline engine for one project. */
@@ -18,7 +18,7 @@ export interface EngineWorkspace {
  * Opens the offline engine (a J2CL {@link WorkspaceFacade} in a Web Worker) for `projectId` and owns its lifecycle
  * (ADR 0015 phase 2/4). It spawns the `engine.worker`, connects it over the transpiled-bundle scripts the `vellum-engine`
  * Vite plugin serves, checks out the project into the local workspace, and returns the ready facade — which the UI
- * binds with `@vellum/react`'s `useWorkspace`. The worker is terminated (and a fresh one opened) when `projectId`
+ * binds with `@emf-vellum/react`'s `useWorkspace`. The worker is terminated (and a fresh one opened) when `projectId`
  * changes or the component unmounts. A second tab holding the single-writer lock surfaces as `status: "busy"`
  * ({@link WorkspaceBusyError}); a missing engine bundle / failed checkout surfaces as `status: "unavailable"`.
  */

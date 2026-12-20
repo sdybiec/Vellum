@@ -1,4 +1,4 @@
-import type { MergeCoreBundle, WorkspaceSession } from "@vellum/client";
+import type { MergeCoreBundle, WorkspaceSession } from "@emf-vellum/client";
 import {
   applyAll,
   applyOperation,

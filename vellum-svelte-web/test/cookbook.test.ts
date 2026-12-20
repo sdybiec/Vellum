@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { WorkspaceFacade } from "@vellum/client";
+import type { WorkspaceFacade } from "@emf-vellum/client";
 import { openEditor } from "../cookbook/cookbook.js";
 
 /**

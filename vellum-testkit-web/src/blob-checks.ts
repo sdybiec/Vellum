@@ -1,4 +1,4 @@
-import { sha256Hex } from "@vellum/client";
+import { sha256Hex } from "@emf-vellum/client";
 import { assertEqual, assertTrue, type ContractCheck } from "./contract-checks.js";
 
 /**

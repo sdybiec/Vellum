@@ -3,7 +3,7 @@ import { VellumRecorder } from "./recorder.js";
 import { writeBack, writeBackChanges, type Changes, type WriteBackReport } from "./writeback.js";
 
 /**
- * The part of a Vellum workspace a binding drives: `WorkspaceFacade` from `@vellum/client` (and a testkit workspace's
+ * The part of a Vellum workspace a binding drives: `WorkspaceFacade` from `@emf-vellum/client` (and a testkit workspace's
  * `facade`) has exactly these. Kept structural so the package does not pin a client version.
  */
 export interface BindableWorkspace {

@@ -401,7 +401,7 @@ jobs:
             vellum-testkit-web/package-lock.json
 
       # Why: docs/design/ci.md, "web-ci.yml §3".
-      - name: '@vellum/client — install, build, typecheck, test'
+      - name: '@emf-vellum/client — install, build, typecheck, test'
         run: |
           npm --prefix vellum-client-web ci
           npm --prefix vellum-client-web/e2e ci
@@ -409,17 +409,17 @@ jobs:
           npm --prefix vellum-client-web run typecheck
           npm --prefix vellum-client-web run test:no-artifacts
 
-      # The testkit links @vellum/client's dist, so it installs after it. Its own suite is the conformance contract
+      # The testkit links @emf-vellum/client's dist, so it installs after it. Its own suite is the conformance contract
       # plus the drift self-test that shows the contract can fail.
-      - name: '@vellum/testkit — install, build, typecheck, test'
+      - name: '@emf-vellum/testkit — install, build, typecheck, test'
         run: |
           npm --prefix vellum-testkit-web ci
           npm --prefix vellum-testkit-web run build
           npm --prefix vellum-testkit-web run typecheck
           npm --prefix vellum-testkit-web test
 
-      # @vellum/react's dist is linked by the example SPA, so build it before that package below.
-      - name: '@vellum/react — install, build, typecheck, test'
+      # @emf-vellum/react's dist is linked by the example SPA, so build it before that package below.
+      - name: '@emf-vellum/react — install, build, typecheck, test'
         run: |
           npm --prefix vellum-react-web ci
           npm --prefix vellum-react-web run build
@@ -427,46 +427,46 @@ jobs:
           npm --prefix vellum-react-web test
 
       # Why: docs/design/ci.md, "web-ci.yml §4".
-      - name: '@vellum/svelte — install, build, typecheck, test'
+      - name: '@emf-vellum/svelte — install, build, typecheck, test'
         run: |
           npm --prefix vellum-svelte-web ci
           npm --prefix vellum-svelte-web run build
           npm --prefix vellum-svelte-web run typecheck
           npm --prefix vellum-svelte-web test
 
-      - name: '@vellum/vue — install, build, typecheck, test'
+      - name: '@emf-vellum/vue — install, build, typecheck, test'
         run: |
           npm --prefix vellum-vue-web ci
           npm --prefix vellum-vue-web run build
           npm --prefix vellum-vue-web run typecheck
           npm --prefix vellum-vue-web test
 
-      - name: '@vellum/desktop — install, typecheck, test'
+      - name: '@emf-vellum/desktop — install, typecheck, test'
         run: |
           npm --prefix vellum-desktop ci
           npm --prefix vellum-desktop run typecheck
           npm --prefix vellum-desktop test
 
-      - name: '@vellum/example-rubric-spa — install, typecheck, test'
+      - name: '@emf-vellum/example-rubric-spa — install, typecheck, test'
         run: |
           npm --prefix vellum-example-spa ci
           npm --prefix vellum-example-spa run typecheck
           npm --prefix vellum-example-spa test
 
-      - name: '@vellum/example-rubric-spa-svelte — install, typecheck, test'
+      - name: '@emf-vellum/example-rubric-spa-svelte — install, typecheck, test'
         run: |
           npm --prefix vellum-example-spa-svelte ci
           npm --prefix vellum-example-spa-svelte run typecheck
           npm --prefix vellum-example-spa-svelte test
 
-      - name: '@vellum/example-rubric-spa-vue — install, typecheck, test'
+      - name: '@emf-vellum/example-rubric-spa-vue — install, typecheck, test'
         run: |
           npm --prefix vellum-example-spa-vue ci
           npm --prefix vellum-example-spa-vue run typecheck
           npm --prefix vellum-example-spa-vue test
 
       # Why: docs/design/ci.md, "The Sapwood example".
-      - name: '@vellum/example-sapwood — install, typecheck, test'
+      - name: '@emf-vellum/example-sapwood — install, typecheck, test'
         run: |
           npm --prefix vellum-sapwood-web ci
           npm --prefix vellum-example-sapwood ci
@@ -562,14 +562,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: node vellum-client-web/torture/engine-soak.mjs --selftest-shrink
 
-      # @vellum/client must be BUILT, not just installed: the harness and the testkit both import its dist/.
-      - name: '@vellum/client — install + build'
+      # @emf-vellum/client must be BUILT, not just installed: the harness and the testkit both import its dist/.
+      - name: '@emf-vellum/client — install + build'
         run: |
           npm --prefix vellum-client-web ci
           npm --prefix vellum-client-web run build
 
       # Why: docs/design/ci.md, "browser-e2e.yml §5".
-      - name: '@vellum/testkit — install'
+      - name: '@emf-vellum/testkit — install'
         run: npm --prefix vellum-testkit-web ci
 
       - name: 'e2e harness — install + Chromium'
@@ -578,11 +578,11 @@ jobs:
           npm --prefix vellum-client-web/e2e exec -- playwright install --with-deps chromium
 
       # Why: docs/design/ci.md, "browser-e2e.yml §6".
-      - name: '@vellum/client — the suites that need built artifacts'
+      - name: '@emf-vellum/client — the suites that need built artifacts'
         run: npm --prefix vellum-client-web run test:artifacts
 
       # Why: docs/design/ci.md, "browser-e2e.yml §7".
-      - name: '@vellum/react + @vellum/svelte + @vellum/vue — install + build'
+      - name: '@emf-vellum/react + @emf-vellum/svelte + @emf-vellum/vue — install + build'
         run: |
           for adapter in vellum-react-web vellum-svelte-web vellum-vue-web; do
             npm --prefix "$adapter" ci

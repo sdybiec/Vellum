@@ -4,7 +4,7 @@ import { MemoryMergeCoreBundle, MemoryVellumServer } from "../src/index.js";
 /**
  * **What the doubles do about the state digest, and why the two answers differ.**
  *
- * These two members entered `@vellum/client`'s interfaces on 2026-09-11 and this package did not implement them,
+ * These two members entered `@emf-vellum/client`'s interfaces on 2026-09-11 and this package did not implement them,
  * which stopped it typechecking — and with it the four TCK contract tiers, which build the testkit before they run.
  * Nothing reported that for two days: `browser-e2e` runs on PR and on push to default, and the gate script in use
  * covered only the six torture tiers. The tests below pin the answers chosen when it was finally fixed, because

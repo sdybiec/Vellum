@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MemoryPendingLogStore, MemoryWorkspaceStore } from "@vellum/client";
+import { MemoryPendingLogStore, MemoryWorkspaceStore } from "@emf-vellum/client";
 import { powerCutContract } from "../src/contract.js";
 import { POWER_CUT_CONTRACT, PowerCutDisk, callBoundaryMachine } from "../src/index.js";
 

@@ -1,4 +1,4 @@
-import { DEFAULT_STREAM_THRESHOLD } from "@vellum/client";
+import { DEFAULT_STREAM_THRESHOLD } from "@emf-vellum/client";
 import { assertEqual, assertThrows, assertTrue, type ContractCheck } from "./contract-checks.js";
 
 /**
@@ -213,7 +213,7 @@ const other = <T>(s: EndpointSubject, verb: string, ...args: unknown[]): Promise
 const branchOf = (s: EndpointSubject) => s.branch ?? "trunk";
 
 /**
- * Asserts the *kind* of a rejection, not its wording. Both bindings raise the `@vellum/client` error classes — the
+ * Asserts the *kind* of a rejection, not its wording. Both bindings raise the `@emf-vellum/client` error classes — the
  * live one by mapping the HTTP status, the fake by throwing them directly — and those set `name` from the class, so
  * the class name is the one thing about a failure that crosses the wire unchanged. Asserting on the message instead
  * would pin the server's prose; asserting only that *something* threw would accept a network error as a conflict.

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WorkspaceFacade } from "@vellum/client";
+import type { WorkspaceFacade } from "@emf-vellum/client";
 import { EditPanel } from "../src/components/EditPanel";
 
 /** An in-memory stand-in for the offline `WorkspaceFacade`: a one-element project with a string `title` attribute. */

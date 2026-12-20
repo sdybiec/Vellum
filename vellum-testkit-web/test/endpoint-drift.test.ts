@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ConflictError, DEFAULT_BRANCH, LockUnavailableError, type CommitReceipt } from "@vellum/client";
-import type { ChangePackageBody, WireLog } from "@vellum/client";
+import { ConflictError, DEFAULT_BRANCH, LockUnavailableError, type CommitReceipt } from "@emf-vellum/client";
+import type { ChangePackageBody, WireLog } from "@emf-vellum/client";
 import { ENDPOINT_CONTRACT, type ContractCheck } from "../src/contract.js";
 import { MemoryVellumServer } from "../src/memory-server.js";
 

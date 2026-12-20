@@ -1,7 +1,7 @@
-import type { FetchLike } from "@vellum/client";
+import type { FetchLike } from "@emf-vellum/client";
 import type { MemoryVellumServer } from "./memory-server.js";
-import { DEFAULT_BRANCH, VellumError } from "@vellum/client";
-import type { RemoteRole } from "@vellum/client";
+import { DEFAULT_BRANCH, VellumError } from "@emf-vellum/client";
+import type { RemoteRole } from "@emf-vellum/client";
 
 /** One captured HTTP call — what the transport actually put on the wire. */
 export interface CapturedRequest {

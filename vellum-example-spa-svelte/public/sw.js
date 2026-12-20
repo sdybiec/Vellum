@@ -2,9 +2,9 @@
  * Vellum read-cache service worker (ADR 0015 phase 1).
  *
  * A service worker served from a static `public/` file cannot import bare specifiers, so this is a self-contained
- * network-first read cache over the same safe, idempotent GET endpoints as `@vellum/client`'s `installReadCache` /
+ * network-first read cache over the same safe, idempotent GET endpoints as `@emf-vellum/client`'s `installReadCache` /
  * `READ_ENDPOINT_PATTERNS` — kept in lock-step with that module. A bundler-built worker can instead do
- * `import { installReadCache } from "@vellum/client"; installReadCache(self);` and drop this file.
+ * `import { installReadCache } from "@emf-vellum/client"; installReadCache(self);` and drop this file.
  *
  * Fresh always wins: every matched request hits the network first and a successful response is cached; only when the
  * network fails does the cache answer, so a reload during a blip still shows the last-known catalog / history /

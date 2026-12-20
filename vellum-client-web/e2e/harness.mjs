@@ -89,8 +89,8 @@ export function staleArtifacts(reads) {
  * server against a new client.
  *
  * `reads` names package directories whose `file:`-linked dists this tier consumes without building — the five
- * `run-spa-*` tiers pass the example SPA, whose `vite build` they run but whose `@vellum/client` and
- * `@vellum/react` dists they cannot produce. Default empty, so a harness that builds what it reads is unaffected.
+ * `run-spa-*` tiers pass the example SPA, whose `vite build` they run but whose `@emf-vellum/client` and
+ * `@emf-vellum/react` dists they cannot produce. Default empty, so a harness that builds what it reads is unaffected.
  */
 export function requirePrereqs({ reads = [] } = {}) {
   const need = (path, hint) => {

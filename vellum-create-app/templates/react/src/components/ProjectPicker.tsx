@@ -1,4 +1,4 @@
-import { useProjects } from "@vellum/react";
+import { useProjects } from "@emf-vellum/react";
 
 /**
  * The server catalog. `useProjects` reads the client out of context, loads on mount, and re-exposes `reload` — which

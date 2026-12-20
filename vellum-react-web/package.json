@@ -1,7 +1,7 @@
 {
-  "name": "@vellum/react",
+  "name": "@emf-vellum/react",
   "version": "0.1.0",
-  "description": "Thin React bindings for the Vellum browser client (ADR 0015 phase 4) \u2014 hooks over the framework-neutral @vellum/client.",
+  "description": "Thin React bindings for the Vellum browser client (ADR 0015 phase 4) \u2014 hooks over the framework-neutral @emf-vellum/client.",
   "type": "module",
   "license": "EPL-2.0",
   "sideEffects": false,
@@ -27,7 +27,7 @@
     "react": "^18 || ^19"
   },
   "dependencies": {
-    "@vellum/client": "file:../vellum-client-web"
+    "@emf-vellum/client": "file:../vellum-client-web"
   },
   "devDependencies": {
     "@testing-library/react": "^16.0.1",

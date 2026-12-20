@@ -35,8 +35,8 @@ toolkit, or a test.
 > **Scope note — this document is the *Java* SDK.** Since it was written, a second SDK shipped for an entirely
 > different runtime: the offline-first **browser tier** of
 > [ADR 0015](../adr/0015-vellum-in-the-browser-offline-first-spas.md) — the merge algebra transpiled to JavaScript,
-> `@vellum/client` over OPFS/IndexedDB in a worker, framework adapters `@vellum/react` / `@vellum/vue` /
-> `@vellum/svelte`, and `@vellum/desktop` packaging the whole thing with a jlinked server. Nothing below covers it,
+> `@emf-vellum/client` over OPFS/IndexedDB in a worker, framework adapters `@emf-vellum/react` / `@emf-vellum/vue` /
+> `@emf-vellum/svelte`, and `@emf-vellum/desktop` packaging the whole thing with a jlinked server. Nothing below covers it,
 > and the tier map in §2 is the Java tier map only. Read the two together: the §1 sentence above ("one first-class
 > consumer … plus the CLI") describes the Java side and is no longer true of Vellum as a whole.
 
@@ -583,8 +583,8 @@ which is exactly the discipline this sweep keeps finding missing elsewhere.
 **An entire product tier is missing.** This note's stated job is "how to package Vellum's existing client tiers
 into a documented SDK", and it does not mention the browser at all — not once, in 500 lines. Since it was
 written, ADR 0015 shipped a second SDK for a different runtime: the merge algebra transpiled to JavaScript,
-`@vellum/client` over OPFS/IndexedDB in a worker, and framework adapters `@vellum/react`, `@vellum/vue`,
-`@vellum/svelte`, plus `@vellum/desktop`. Six npm packages, and §1 still opens "Vellum today ships one
+`@emf-vellum/client` over OPFS/IndexedDB in a worker, and framework adapters `@emf-vellum/react`, `@emf-vellum/vue`,
+`@emf-vellum/svelte`, plus `@emf-vellum/desktop`. Six npm packages, and §1 still opens "Vellum today ships one
 first-class consumer — the Eclipse RCP Vellum Workbench — plus a thin non-UI reference consumer, the CLI."
 
 This is a different failure from the rest of the sweep, and a worse one. Every other finding has been a

@@ -105,18 +105,18 @@ for p in client react svelte vue testkit; do npm --prefix vellum-$p-web run buil
   `SchemaMigrationException … No suitable driver found for jdbc:postgresql://…` — which reads like a schema or
   server problem and is neither. `docs/design/verification-map.md` already documents this exact failure; it
   cost a run anyway, because nobody reads the map before a command they think they know.
-- **A `dist/` unbuilt** → its consumers fail on `Cannot find module '@vellum/svelte'`. The adapters' own
+- **A `dist/` unbuilt** → its consumers fail on `Cannot find module '@emf-vellum/svelte'`. The adapters' own
   typecheck and test pass regardless, because only their *consumers* need the built output. Built, not only
   installed — and the five builds are ordered, because each links the one before it.
 - **…and a STALE dist, which used to be the trap the other guards did not have.** Every package above depends
-  on `@vellum/client` as `file:../vellum-client-web` and resolves it through `dist`, so **any change under
+  on `@emf-vellum/client` as `file:../vellum-client-web` and resolves it through `dist`, so **any change under
   `vellum-client-web/src` leaves every dist downstream of it describing the previous version**. There was only
   the *missing*-build failure above, which is loud; a stale-but-present dist let every check that reads one pass
   against yesterday's client and say nothing. **There is now a third freshness guard** and it refuses them,
   naming the source file that aged each dist and the one command that fixes it, deepest dependency first:
 
   ```
-  STALE: @vellum/react's dist is older than its sources
+  STALE: @emf-vellum/react's dist is older than its sources
          newer: vellum-client-web/src/endpoint.ts
          rebuild: npm --prefix vellum-react-web run build
   ```

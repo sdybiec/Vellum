@@ -27,7 +27,7 @@
   [ADR 0006](0006-offline-first-client-architecture.md) (the offline-first runtime — connectivity monitor, client
   session state machine — the web kit must reproduce),
   [ADR 0011](0011-headless-vellum-sdk.md) (the headless `WorkspaceSdk` façade this admin surface sits beside),
-  [ADR 0015](0015-vellum-in-the-browser-offline-first-spas.md) (the browser tier — `@vellum/client`, OPFS/IndexedDB,
+  [ADR 0015](0015-vellum-in-the-browser-offline-first-spas.md) (the browser tier — `@emf-vellum/client`, OPFS/IndexedDB,
   the single-writer lock — whose local state this manages).
 
 ---
@@ -49,7 +49,7 @@ registry (`WorkspaceView` — `projects`/`checkout`/`remove`/`rename`/`makeLocal
 (`LocalServerController`/`LocalServerRegistry`), symmetric realtime (`AutoUpdater`/`PresenceManager`, both
 `AutoCloseable`), and an explicit commit-token lifecycle (`commitToken()`/`clearCommitToken()`).
 
-**The web kit (`@vellum/client`) is missing several of those levers.** Concretely:
+**The web kit (`@emf-vellum/client`) is missing several of those levers.** Concretely:
 
 - **No discard-pending.** There is no `revert()`. The only way to drop uncommitted edits is `WorkspaceHost.forget()`,
   which destroys the whole local project — data loss where the intent was "undo my local changes."
@@ -155,7 +155,7 @@ public interface WorkspaceAdmin {
 ```
 
 ```ts
-// @vellum/client: new WorkspaceAdmin over registry + facade + store + new stores.
+// @emf-vellum/client: new WorkspaceAdmin over registry + facade + store + new stores.
 export interface WorkspaceAdmin {
   openProjects(): Promise<ProjectStatus[]>;
   hasUnsyncedWork(projectId?: string): Promise<boolean>;

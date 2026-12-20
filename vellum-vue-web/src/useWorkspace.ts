@@ -7,7 +7,7 @@ import type {
   UpdateOptions,
   SyncOutcome,
   MergeBranchOutcome,
-} from "@vellum/client";
+} from "@emf-vellum/client";
 
 /** The reactive result of {@link useWorkspace}. */
 export interface UseWorkspace<P = unknown> {
@@ -55,8 +55,8 @@ export interface UseWorkspace<P = unknown> {
  * Binds a {@link WorkspaceFacade} — the offline engine's per-project editing surface, running in a Web Worker (ADR 0015
  * phase 4) — to Vue refs. It exposes the working state (`project` / `pending` / `hasPending` / `baseVersion`) reactively
  * and the SDK edit verbs (`edit` / `update` / `commit` / `commitWithRebase` / `sync` / `resolve` / `mergeFrom` /
- * `revert` / `checkoutVersion` / `forget`), each of which runs the facade call and then re-reads the working state so the refs update. The Vue-composable counterpart of `@vellum/react`'s
- * `useWorkspace` / `@vellum/svelte`'s `workspaceStore`, and the offline-editing sibling of {@link useProjects} /
+ * `revert` / `checkoutVersion` / `forget`), each of which runs the facade call and then re-reads the working state so the refs update. The Vue-composable counterpart of `@emf-vellum/react`'s
+ * `useWorkspace` / `@emf-vellum/svelte`'s `workspaceStore`, and the offline-editing sibling of {@link useProjects} /
  * {@link usePresence}.
  *
  * `facade` is reactive: pass a ref/getter and the refs reset and reload when it changes (e.g. null → an opened facade),

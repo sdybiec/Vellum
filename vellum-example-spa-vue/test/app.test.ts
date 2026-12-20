@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/vue";
 import { afterEach, describe, expect, it } from "vitest";
-import { VellumClient } from "@vellum/client";
+import { VellumClient } from "@emf-vellum/client";
 import App from "../src/App.vue";
 import LoginForm from "../src/components/LoginForm.vue";
 import LocalCatalog from "../src/components/LocalCatalog.vue";

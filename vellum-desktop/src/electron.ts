@@ -1,7 +1,7 @@
 import type { DesktopHost } from "./host.js";
 
 /**
- * The minimal slice of Electron's main-process API this adapter uses, declared locally so `@vellum/desktop` stays
+ * The minimal slice of Electron's main-process API this adapter uses, declared locally so `@emf-vellum/desktop` stays
  * dependency-free and typechecks without `electron` installed. At runtime you pass the real `electron` module in
  * (see the README's `main.ts` example); it is structurally compatible with this shape.
  */

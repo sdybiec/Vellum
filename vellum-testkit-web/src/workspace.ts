@@ -16,7 +16,7 @@ import {
   type PendingLogStore,
   type WorkspaceFacade,
   type WorkspaceStore,
-} from "@vellum/client";
+} from "@emf-vellum/client";
 import type { EngineBundle } from "./engine.js";
 import { MemoryMergeCoreBundle } from "./memory-engine.js";
 import { MemoryVellumServer } from "./memory-server.js";
@@ -52,7 +52,7 @@ export interface TestWorkspaceOptions {
    */
   bundle?: MergeCoreBundle;
   /**
-   * The **real** merge engine (`loadEngineBundle` from `@vellum/testkit/engine`), in place of the stand-in: the
+   * The **real** merge engine (`loadEngineBundle` from `@emf-vellum/testkit/engine`), in place of the stand-in: the
    * workspace then merges with the same algebra the browser, the desktop and the server run — operation
    * normalization, delete-versus-reference reconciliation, lists, maps, feature maps, moves. A server this call
    * creates gets the same engine, so its head is computed the same way; an existing `server` must have been built

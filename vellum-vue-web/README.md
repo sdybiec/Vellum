@@ -1,10 +1,10 @@
-# @vellum/vue
+# @emf-vellum/vue
 
 Thin **Vue 3 bindings** for the Vellum browser client (ADR 0015 phase 4) — composables over the framework-neutral
-[`@vellum/client`](../vellum-client-web). The client holds all the logic; these are just the Vue glue (a
+[`@emf-vellum/client`](../vellum-client-web). The client holds all the logic; these are just the Vue glue (a
 provide/inject helper + composables that expose `ref`s and use `watch` for stream lifecycle), mirroring the RCP
-"headless kit + thin UI" split — and the sibling [`@vellum/react`](../vellum-react-web) and
-[`@vellum/svelte`](../vellum-svelte-web) adapters. Together they're the proof the phase-1 client is genuinely
+"headless kit + thin UI" split — and the sibling [`@emf-vellum/react`](../vellum-react-web) and
+[`@emf-vellum/svelte`](../vellum-svelte-web) adapters. Together they're the proof the phase-1 client is genuinely
 framework-neutral: one core drives React hooks, Svelte stores, and Vue composables unchanged.
 
 ## Install
@@ -23,12 +23,12 @@ Then add them to your app's `package.json`, with `vue` from npm as usual:
 
 ```json
 "dependencies": {
-    "@vellum/client": "file:<checkout>/vellum-client-web",
-    "@vellum/vue": "file:<checkout>/vellum-vue-web"
+    "@emf-vellum/client": "file:<checkout>/vellum-client-web",
+    "@emf-vellum/vue": "file:<checkout>/vellum-vue-web"
 }
 ```
 
-`vue` is a peer dependency (3.4+); `@vellum/client` is the core. For the full API surface, see the
+`vue` is a peer dependency (3.4+); `@emf-vellum/client` is the core. For the full API surface, see the
 [Web SDK reference](../docs/vellum-web-sdk-reference.md).
 
 ## Usage
@@ -36,8 +36,8 @@ Then add them to your app's `package.json`, with `vue` from npm as usual:
 ```vue
 <!-- App.vue -->
 <script setup lang="ts">
-import { VellumClient } from "@vellum/client";
-import { provideVellumClient } from "@vellum/vue";
+import { VellumClient } from "@emf-vellum/client";
+import { provideVellumClient } from "@emf-vellum/vue";
 
 const client = VellumClient.open("https://vellum.example");
 provideVellumClient(client); // descendants read it with useVellumClient()
@@ -50,7 +50,7 @@ provideVellumClient(client); // descendants read it with useVellumClient()
 <!-- Workspace.vue -->
 <script setup lang="ts">
 import { toRef } from "vue";
-import { useVellumClient, useProjects, useVersionEvents, usePresence } from "@vellum/vue";
+import { useVellumClient, useProjects, useVersionEvents, usePresence } from "@emf-vellum/vue";
 
 const props = defineProps<{ projectId: string }>();
 const client = useVellumClient();
@@ -107,7 +107,7 @@ there is nothing left to read, and a read already in flight when it ran is disca
 deleted workspace.
 Prefer `commitWithRebase` over `sync` to push — it commits first, so a lost-ack retry de-duplicates via the idempotency
 token before an update could double-apply a non-idempotent edit. With this, the offline-editing binding is at parity
-across `@vellum/react`, `@vellum/svelte`, and `@vellum/vue`.
+across `@emf-vellum/react`, `@emf-vellum/svelte`, and `@emf-vellum/vue`.
 
 ## Develop
 
@@ -120,4 +120,4 @@ npm run build       # tsc → dist/
 
 The tests need no `.vue` compiler or DOM: each composable runs inside a Vue `effectScope` (so `watch` cleanup fires on
 `scope.stop()`) against a real `VellumClient` wired to a scripted `fetch` and fake `EventSource`/`WebSocket` — the same
-harness the `@vellum/react` and `@vellum/svelte` tests use.
+harness the `@emf-vellum/react` and `@emf-vellum/svelte` tests use.

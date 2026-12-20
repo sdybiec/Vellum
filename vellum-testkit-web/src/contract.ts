@@ -11,13 +11,13 @@ import type { EngineBundle } from "./engine.js";
 /**
  * Runs the workspace conformance contract as a vitest suite.
  *
- * This is a separate entry point (`@vellum/testkit/contract`) because it imports vitest, and the rest of the testkit
+ * This is a separate entry point (`@emf-vellum/testkit/contract`) because it imports vitest, and the rest of the testkit
  * must stay usable from a runner that is not vitest. The checks themselves live in `contract-checks.ts` as plain
  * functions; this only names them and wires each to a fresh subject.
  *
  * ```ts
- * import { workspaceContract } from "@vellum/testkit/contract";
- * import { openTestWorkspace, project } from "@vellum/testkit";
+ * import { workspaceContract } from "@emf-vellum/testkit/contract";
+ * import { openTestWorkspace, project } from "@emf-vellum/testkit";
  *
  * workspaceContract("openTestWorkspace", async () => {
  *   const ws = await openTestWorkspace({ initial: project({ book: { title: "orig", pages: "100" } }) });
@@ -59,7 +59,7 @@ export function workspaceContract(name: string, open: () => Promise<ContractSubj
  * is a check that cannot detect them disagreeing.
  *
  * ```ts
- * import { endpointContract } from "@vellum/testkit/contract";
+ * import { endpointContract } from "@emf-vellum/testkit/contract";
  *
  * let n = 0;
  * const server = new MemoryVellumServer();

@@ -1,5 +1,5 @@
-import type { PendingLogStore, WorkspaceStore } from "@vellum/client";
-import { OpfsPendingLogStore } from "@vellum/client";
+import type { PendingLogStore, WorkspaceStore } from "@emf-vellum/client";
+import { OpfsPendingLogStore } from "@emf-vellum/client";
 
 /**
  * A machine whose power can be cut, for testing the stores a browser workspace keeps its durable state in.

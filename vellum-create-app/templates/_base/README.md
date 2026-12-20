@@ -45,7 +45,7 @@ Vellum repository fails if they diverge, so they are safe to leave alone:
 
 ## Dependencies
 
-`@vellum/client` and the framework adapter resolve through `file:` paths into the Vellum checkout this app was
+`@emf-vellum/client` and the framework adapter resolve through `file:` paths into the Vellum checkout this app was
 generated from — they are not published to a registry. When they are, replace the two `file:` specs in
 `package.json` with version ranges and nothing else changes.
 
@@ -55,5 +55,5 @@ generated from — they are not published to a registry. When they are, replace 
   conflict, manage local state), each one a compiled, executed snippet rather than prose.
 - **`vellum-example-spa*/`** — the full example apps this starter is a reduction of: server catalog, project
   structure, version history, live presence, auto-update, storage administration, and a dev-mode Sync Trace panel.
-- **`DiagnosticsRecorder`** in `@vellum/client` — wrap your `fetch` with `recordingFetch` and your worker RPC with
+- **`DiagnosticsRecorder`** in `@emf-vellum/client` — wrap your `fetch` with `recordingFetch` and your worker RPC with
   `recordingRpc` to get a timed trace whose correlation ids join to the server's log.

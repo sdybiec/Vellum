@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DiagnosticsRecorder, VellumClient, VersionEvent } from "@vellum/client";
+import type { DiagnosticsRecorder, VellumClient, VersionEvent } from "@emf-vellum/client";
 import { useEngineWorkspace } from "../engineWorkspace";
 import EditPanel from "./EditPanel.vue";
 

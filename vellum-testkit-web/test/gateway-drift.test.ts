@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { RepositoryGateway, AclGateway, HistoryGateway, MetamodelGateway, VellumTransport, DEFAULT_BRANCH } from "@vellum/client";
-import type { VersionSummary } from "@vellum/client";
+import { RepositoryGateway, AclGateway, HistoryGateway, MetamodelGateway, VellumTransport, DEFAULT_BRANCH } from "@emf-vellum/client";
+import type { VersionSummary } from "@emf-vellum/client";
 import { GATEWAY_CONTRACT, type ContractCheck } from "../src/contract.js";
 import { MemoryVellumServer, type ShareMetadata } from "../src/memory-server.js";
 import { vellumServerFetch, type Route } from "../src/http.js";

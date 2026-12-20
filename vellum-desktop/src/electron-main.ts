@@ -10,7 +10,7 @@ import { resolveBundledResources, desktopConfigFromResources, devCredentials } f
  * The Electron main-process entry for the packaged desktop app (ADR 0015 phase 5) — the `main` that
  * `electron-builder` launches. It resolves the bundled JRE / server dist / SPA under `process.resourcesPath`, assembles
  * the {@link runDesktopApp} config, and drives the shell through {@link electronHost}. `electron` is loaded via
- * `createRequire` (not an `import`) so `@vellum/desktop` stays dependency-free and typechecks without `electron`
+ * `createRequire` (not an `import`) so `@emf-vellum/desktop` stays dependency-free and typechecks without `electron`
  * installed; at runtime the Electron process supplies it. All the resolution logic lives in `packaging.ts` and is
  * unit-tested; this file is the thin, browser-untestable shim.
  */

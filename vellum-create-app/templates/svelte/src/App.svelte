@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { VellumClient } from "@vellum/client";
-  import { clearReadCache } from "@vellum/client";
+  import type { VellumClient } from "@emf-vellum/client";
+  import { clearReadCache } from "@emf-vellum/client";
   import LoginForm from "./components/LoginForm.svelte";
   import Connected from "./Connected.svelte";
 

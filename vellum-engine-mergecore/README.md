@@ -82,7 +82,7 @@ generated source root (`target/browser-src`, a build artifact) and transpiles th
   `CommitToken`, `resilience`, `integrity`, `event`, `api/admin|backup|quota`, `transport/http`), the merge **audit
   cluster** (`MergeAuditExport` & co., the only `MessageDigest` user), `client/RealtimeSynchronizer` (thread-based),
   and the `client/workspace` façade (`WorkspaceSdk`, `ServerConnection`, credentials, directory, exchange) — those are
-  online/host concerns already served by `@vellum/client` (phase 1), not part of the offline sync *engine*.
+  online/host concerns already served by `@emf-vellum/client` (phase 1), not part of the offline sync *engine*.
 - **Stripped, not excluded:** the filesystem durability impls (`FilePendingLog`, `DurablePendingLog`, `Header`) and
   `ProjectSpace`'s own `enableDurability(Path)` / `recover(Path,…)` overloads are marked **`@GwtIncompatible`** — javac
   compiles them (the JDK has `java.nio.file`), and J2CL strips them (and their imports) before emitting JS. This is the
@@ -157,7 +157,7 @@ This bundles the parity-critical **merge/conflict/operation/model/wire** core **
 `PendingLog` / `RepositoryEndpoint` seams) — the full offline-edit → record → reconcile loop — and **runs the phase-2.8
 merge parity gate against it, green**. It deliberately does **not** include the `client/workspace` façade (`WorkspaceSdk`,
 `ServerConnection`, credentials, directory, exchange): those are the online connection/catalog/auth concerns already
-covered by `@vellum/client`, not the engine.
+covered by `@emf-vellum/client`, not the engine.
 
 **Wired into the Web Worker runtime (phase 2.7), sync loop and all.** The transpiled bundle is driven through the
 runtime seam: `vellum-client-web/src/runtime/engine.ts` adapts `vellum.MergeCoreBundle` and its stateful

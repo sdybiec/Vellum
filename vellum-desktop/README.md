@@ -1,7 +1,7 @@
-# @vellum/desktop
+# @emf-vellum/desktop
 
 The **web-tech desktop host** for Vellum (ADR 0015 phase 5, Option D). It supervises a bundled Vellum server as a
-**loopback sidecar** and points [`@vellum/client`](../vellum-client-web) at it — so a Tauri/Electron shell gets the
+**loopback sidecar** and points [`@emf-vellum/client`](../vellum-client-web) at it — so a Tauri/Electron shell gets the
 *full-fidelity* server (the real Java merge engine, ACL enforcement, realtime) with **zero engine port**. The client
 talks the same JSON/HTTP contract to `http://127.0.0.1:<port>` that it talks to any remote Vellum server.
 
@@ -20,7 +20,7 @@ become healthy, adopt/reap it" lifecycle), moved into the desktop shell's main p
 | `runDesktopApp` + `DesktopHost` | The windowed app runner over a shell-neutral host seam. |
 | `electronHost` | Adapts Electron's `app`/`BrowserWindow` to `DesktopHost`. |
 
-The core is framework-neutral and dependency-free (only `@vellum/client`). The Electron binding is a typed adapter
+The core is framework-neutral and dependency-free (only `@emf-vellum/client`). The Electron binding is a typed adapter
 against a local interface, so the package builds and tests without `electron` installed — you pass the real module in
 at runtime.
 
@@ -50,13 +50,13 @@ does the real authenticated login).
 ## Headless use
 
 ```ts
-import { startLocalVellum } from "@vellum/desktop";
+import { startLocalVellum } from "@emf-vellum/desktop";
 
 const session = await startLocalVellum({
   command: "/Applications/Vellum.app/Contents/Resources/vellum-server/bin/vellum-server",
   credentials: { username: "desktop", password: crypto.randomUUID() },
 });
-// session.client is a logged-in @vellum/client at session.baseUrl — drive it exactly like the online SDK.
+// session.client is a logged-in @emf-vellum/client at session.baseUrl — drive it exactly like the online SDK.
 const projects = await session.client.projects.listProjects();
 await session.dispose(); // logout + stop the sidecar
 ```
@@ -65,7 +65,7 @@ await session.dispose(); // logout + stop the sidecar
 
 ```ts
 import electron from "electron";
-import { runDesktopApp, electronHost } from "@vellum/desktop";
+import { runDesktopApp, electronHost } from "@emf-vellum/desktop";
 
 runDesktopApp(
   {
@@ -112,7 +112,7 @@ below). The desktop bundles three payloads alongside the shell — a **JRE**, th
   renderer same-origin — no CORS, no cross-origin handoff, and no `file://` (which would deny the offline engine's
   secure-context OPFS). `devCredentials()` mints a per-launch, loopback-only credential.
 - **`src/electron-main.ts`** — the Electron main the installer launches: resolves the resources, builds the config, and
-  drives the shell through `electronHost`. `electron` is loaded via `createRequire` so `@vellum/desktop` stays
+  drives the shell through `electronHost`. `electron` is loaded via `createRequire` so `@emf-vellum/desktop` stays
   dependency-free and typechecks without it installed.
 - **`scripts/stage-resources.mjs`** — stages a JRE + the server dist + the built SPA into `./resources/` before the
   build (mirrors the unit-tested `planResourceStaging()`).

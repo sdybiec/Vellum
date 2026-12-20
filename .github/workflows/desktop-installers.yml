@@ -49,13 +49,13 @@ jobs:
         run: mvn -B -ntp -DskipTests -pl repository-dist -am package
 
       # 2. The JS packages, in dependency order — each `file:` dependent packs the previous one's built `dist/`.
-      - name: Build @vellum/client
+      - name: Build @emf-vellum/client
         run: npm ci --prefix vellum-client-web && npm run build --prefix vellum-client-web
-      - name: Build @vellum/react
+      - name: Build @emf-vellum/react
         run: npm ci --prefix vellum-react-web && npm run build --prefix vellum-react-web
       - name: Build the example SPA (the bundled UI)
         run: npm ci --prefix vellum-example-spa && npm run build --prefix vellum-example-spa
-      - name: Build @vellum/desktop (the shell + electron-builder)
+      - name: Build @emf-vellum/desktop (the shell + electron-builder)
         run: npm ci --prefix vellum-desktop && npm run build --prefix vellum-desktop
 
       # 3. A trimmed, OS-native JRE for the bundle (jlink of this runner's own JDK).

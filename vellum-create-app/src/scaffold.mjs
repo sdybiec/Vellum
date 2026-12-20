@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 const TEMPLATES = fileURLToPath(new URL("../templates/", import.meta.url));
 
-/** The checkout this scaffolder ships inside — the source of the `@vellum/*` packages a generated app links to. */
+/** The checkout this scaffolder ships inside — the source of the `@emf-vellum/*` packages a generated app links to. */
 export const CHECKOUT_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 /** The J2CL bundle output directory, relative to the checkout root. Mirrors the examples' `engine-bundle-dir.mjs`. */
@@ -30,7 +30,7 @@ export const FRAMEWORKS = {
   react: {
     /** The entry module's extension — `index.html` is shared, so it needs to know. */
     mainExt: "tsx",
-    adapter: "@vellum/react",
+    adapter: "@emf-vellum/react",
     adapterDir: "vellum-react-web",
     exampleDir: "vellum-example-spa",
     /** How this template typechecks — each framework needs its own checker. */
@@ -40,7 +40,7 @@ export const FRAMEWORKS = {
   },
   svelte: {
     mainExt: "ts",
-    adapter: "@vellum/svelte",
+    adapter: "@emf-vellum/svelte",
     adapterDir: "vellum-svelte-web",
     exampleDir: "vellum-example-spa-svelte",
     /** How this template typechecks — each framework needs its own checker. */
@@ -49,7 +49,7 @@ export const FRAMEWORKS = {
   },
   vue: {
     mainExt: "ts",
-    adapter: "@vellum/vue",
+    adapter: "@emf-vellum/vue",
     adapterDir: "vellum-vue-web",
     exampleDir: "vellum-example-spa-vue",
     /** How this template typechecks — each framework needs its own checker. */
@@ -115,7 +115,7 @@ function walk(dir, prefix = "") {
 /**
  * Writes a new Vellum SPA into `target`.
  *
- * The generated `package.json` depends on `@vellum/client` and the framework adapter through `file:` specs pointing
+ * The generated `package.json` depends on `@emf-vellum/client` and the framework adapter through `file:` specs pointing
  * back at `checkoutRoot`, because those packages are not published to a registry — a generated app is a real, running
  * app against a real checkout rather than a promise about one. The generated README says so, and says what to change
  * when they are published.

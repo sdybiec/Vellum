@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { create, EClass, EDataType, type EFactory, EPackage, MemoryURIHandler, ResourceSet, URI, type EObject } from "@emf-sapwood/core";
 import { ecoreFormat } from "@emf-sapwood/xmi";
-import { MemoryVellumServer, openTestWorkspace } from "@vellum/testkit";
+import { MemoryVellumServer, openTestWorkspace } from "@emf-vellum/testkit";
 import { SapwoodBinding, projectOf } from "../src/index.js";
 import { engine } from "./support.js";
 

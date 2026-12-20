@@ -150,7 +150,7 @@ class MergeCasesPageIsTheFixturesTest {
                 .append("edits included. *Left for you to commit* is what the merge kept of your edits, rewritten ")
                 .append("against their changes; \"nothing\" means your edit was dropped or was already there.\n\n");
         out.append("This page is generated from the fixtures and a test fails if it falls behind them. To try a case ")
-                .append("on your own model, see `@vellum/testkit`'s README: \"Merging for real\" and \"Do my app's ")
+                .append("on your own model, see `@emf-vellum/testkit`'s README: \"Merging for real\" and \"Do my app's ")
                 .append("edits converge?\".\n");
         Set<String> filed = new LinkedHashSet<>();
         for (Map.Entry<String, String[]> family : FAMILIES.entrySet()) {

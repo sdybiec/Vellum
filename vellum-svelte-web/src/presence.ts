@@ -1,6 +1,6 @@
 import { writable, type Readable } from "svelte/store";
-import { PresenceSession, type ConnectionStatus, type Peer } from "@vellum/client";
-import type { VellumClient } from "@vellum/client";
+import { PresenceSession, type ConnectionStatus, type Peer } from "@emf-vellum/client";
+import type { VellumClient } from "@emf-vellum/client";
 
 /** The reactive value of a {@link presenceStore}. */
 export interface PresenceState {

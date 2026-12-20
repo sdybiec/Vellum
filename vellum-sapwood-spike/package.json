@@ -8,8 +8,8 @@
   "dependencies": {
     "@emf-sapwood/core": "0.5.0",
     "@emf-sapwood/xmi": "0.5.0",
-    "@vellum/client": "file:../vellum-client-web",
-    "@vellum/testkit": "file:../vellum-testkit-web"
+    "@emf-vellum/client": "file:../vellum-client-web",
+    "@emf-vellum/testkit": "file:../vellum-testkit-web"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

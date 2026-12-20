@@ -8,7 +8,7 @@
  * with no `.svelte` compilation step, and stays honest about what the adapter actually provides.
  */
 import { workspaceStore, type WorkspaceState } from "../src/index.js";
-import type { WorkspaceFacade } from "@vellum/client";
+import type { WorkspaceFacade } from "@emf-vellum/client";
 
 // ---- recipe 6 · Svelte -----------------------------------------------------------------------------------------
 

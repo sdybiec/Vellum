@@ -1,7 +1,7 @@
 import { useState } from "react";
-import type { VellumClient } from "@vellum/client";
-import { clearReadCache } from "@vellum/client";
-import { VellumProvider } from "@vellum/react";
+import type { VellumClient } from "@emf-vellum/client";
+import { clearReadCache } from "@emf-vellum/client";
+import { VellumProvider } from "@emf-vellum/react";
 import { LoginForm } from "./components/LoginForm";
 import { ProjectPicker } from "./components/ProjectPicker";
 import { ProjectEditor } from "./components/ProjectEditor";
@@ -9,7 +9,7 @@ import { ProjectEditor } from "./components/ProjectEditor";
 /**
  * The app shell: a session, a project selection, and the offline editor for whichever project is selected.
  *
- * `VellumProvider` puts the signed-in client into React context, which is what `@vellum/react`'s hooks
+ * `VellumProvider` puts the signed-in client into React context, which is what `@emf-vellum/react`'s hooks
  * (`useProjects`, `useVersionEvents`, `usePresence`) read. The offline engine is *not* in context — it belongs to
  * one project at a time, so {@link ProjectEditor} owns its lifecycle and passes the opened facade down.
  */

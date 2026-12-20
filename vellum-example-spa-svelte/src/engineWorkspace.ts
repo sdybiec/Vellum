@@ -1,6 +1,6 @@
 import { readable, type Readable } from "svelte/store";
-import type { VellumClient, WorkspaceFacade } from "@vellum/client";
-import { connectMergeCoreWorker, workspaceFacade, recordingRpc, WorkspaceBusyError, type DiagnosticsRecorder } from "@vellum/client";
+import type { VellumClient, WorkspaceFacade } from "@emf-vellum/client";
+import { connectMergeCoreWorker, workspaceFacade, recordingRpc, WorkspaceBusyError, type DiagnosticsRecorder } from "@emf-vellum/client";
 import { ENGINE_BUNDLE_URLS } from "./engine-bundles";
 
 /** The lifecycle of the offline engine for one project. */

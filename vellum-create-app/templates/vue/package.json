@@ -12,8 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@vellum/client": "__VELLUM_CLIENT__",
-    "@vellum/vue": "__VELLUM_ADAPTER__",
+    "@emf-vellum/client": "__VELLUM_CLIENT__",
+    "@emf-vellum/vue": "__VELLUM_ADAPTER__",
     "vue": "^3.5.6"
   },
   "devDependencies": {

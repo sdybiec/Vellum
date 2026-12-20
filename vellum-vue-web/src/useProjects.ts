@@ -1,5 +1,5 @@
 import { ref, type Ref } from "vue";
-import type { VellumClient } from "@vellum/client";
+import type { VellumClient } from "@emf-vellum/client";
 
 /** The reactive result of {@link useProjects}. */
 export interface UseProjects {

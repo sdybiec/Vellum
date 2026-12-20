@@ -1,5 +1,5 @@
-import { PresenceSession, Realtime, VellumTransport, VersionEventStream } from "@vellum/client";
-import type { Peer, VersionEvent } from "@vellum/client";
+import { PresenceSession, Realtime, VellumTransport, VersionEventStream } from "@emf-vellum/client";
+import type { Peer, VersionEvent } from "@emf-vellum/client";
 import { realtimeContract } from "../src/contract.js";
 import type { EventsHandle, PresenceHandle } from "../src/realtime-checks.js";
 import { MemoryRealtimeServer } from "../src/realtime.js";

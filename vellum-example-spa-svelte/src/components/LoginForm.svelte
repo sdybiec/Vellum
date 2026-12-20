@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { VellumClient, recordingFetch, type DiagnosticsRecorder } from "@vellum/client";
+  import { VellumClient, recordingFetch, type DiagnosticsRecorder } from "@emf-vellum/client";
   import { createEventDispatcher } from "svelte";
 
   /** The Sync Trace recorder in dev mode, so the login call itself is recorded — often the one that matters. */

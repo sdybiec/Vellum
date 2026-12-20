@@ -69,10 +69,10 @@ flowchart TB
   end
 
   subgraph L2["The framework adapter"]
-    BIND["@vellum/react · @vellum/svelte · @vellum/vue<br/>four bindings — workspace · projects · presence · versionEvents"]
+    BIND["@emf-vellum/react · @emf-vellum/svelte · @emf-vellum/vue<br/>four bindings — workspace · projects · presence · versionEvents"]
   end
 
-  subgraph L3["@vellum/client — main thread"]
+  subgraph L3["@emf-vellum/client — main thread"]
     WF["WorkspaceFacade<br/>checkout · edit · update<br/>commitWithRebase · resolve"]
     ADM["WorkspaceAdmin<br/>list · usage · revert<br/>forget · reset"]
     VC["VellumClient<br/>login · projects · acl<br/>history · realtime"]
@@ -461,7 +461,7 @@ composable rather than requiring you to tear it down.
 
 ## 8 · Test it, without a server
 
-Every recipe above is a thing your app does; this is how you keep it working. `@vellum/testkit`'s
+Every recipe above is a thing your app does; this is how you keep it working. `@emf-vellum/testkit`'s
 `openTestWorkspace` hands you a **real** `WorkspaceFacade`, over the real host, the real stores and the real worker
 RPC protocol — substituting only the two things a unit test cannot have, the J2CL engine bundle and the network. So
 there is no second implementation of the verbs to drift out of step with the first, and the scenarios that matter
@@ -504,7 +504,7 @@ Attachments come with it: `ws.files` is a real `AttachmentService` over `ws.serv
 durable side, so an attachment survives `reopen()` as it would a reload, and `ws.server.blobs.has(hash)` answers the
 question recipe 13 turns on — was the content up there before the reference was published?
 
-The contract those semantics are pinned by is published too, at `@vellum/testkit/contract`: run
+The contract those semantics are pinned by is published too, at `@emf-vellum/testkit/contract`: run
 `workspaceContract(name, open)` against your own workspace implementation if you build one. It is a contract that has
 been watched failing — the testkit's drift test breaks its own engine in four realistic ways and asserts which check
 catches each.
@@ -830,7 +830,7 @@ still works.
 
 ## See also
 
-- [`@vellum/testkit`](../vellum-testkit-web/README.md) — the testing kit: an offline workspace with no worker,
+- [`@emf-vellum/testkit`](../vellum-testkit-web/README.md) — the testing kit: an offline workspace with no worker,
   no engine bundle and no server, plus the conformance contract.
 - [`create-vellum-app`](../vellum-create-app/README.md) — the starter template: a working React / Svelte / Vue app
   with the engine worker already wired.

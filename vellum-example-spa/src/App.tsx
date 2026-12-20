@@ -6,7 +6,7 @@ import type {
   WorkspaceEntry,
   WorkspaceFacade,
   StorageReport,
-} from "@vellum/client";
+} from "@emf-vellum/client";
 import {
   WorkspaceRegistry,
   WorkspaceAdmin,
@@ -16,9 +16,9 @@ import {
   clearReadCache,
   connectMergeCoreWorker,
   workspaceFacade,
-} from "@vellum/client";
-import { VellumProvider } from "@vellum/react";
-import { DEFAULT_BRANCH, DiagnosticsRecorder, recordingRpc } from "@vellum/client";
+} from "@emf-vellum/client";
+import { VellumProvider } from "@emf-vellum/react";
+import { DEFAULT_BRANCH, DiagnosticsRecorder, recordingRpc } from "@emf-vellum/client";
 import { ENGINE_BUNDLE_URLS } from "./engine-bundles";
 import { LoginForm } from "./components/LoginForm";
 import { ProjectList } from "./components/ProjectList";
@@ -46,7 +46,7 @@ function readOnlyFacade(): never {
 }
 
 /**
- * The example SPA (ADR 0015 phase 4): a Rubric-model browser workspace on `@vellum/client` + `@vellum/react`. It
+ * The example SPA (ADR 0015 phase 4): a Rubric-model browser workspace on `@emf-vellum/client` + `@emf-vellum/react`. It
  * demonstrates the online + realtime surface end to end — connect, browse the server catalog and the local "opened"
  * catalog (`WorkspaceSdk.list` via `WorkspaceRegistry`), and open a Rubric project to see its schema/metadata, its
  * structure (`WorkspaceSdk.dir` via `WorkspaceDirectory`), version history, live collaborators, and auto-update on a

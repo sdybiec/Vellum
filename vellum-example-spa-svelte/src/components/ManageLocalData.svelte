@@ -14,7 +14,7 @@
 </script>
 
 <script lang="ts">
-  import type { StorageReport, WorkspaceEntry } from "@vellum/client";
+  import type { StorageReport, WorkspaceEntry } from "@emf-vellum/client";
   import { createEventDispatcher } from "svelte";
 
   /**

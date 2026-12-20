@@ -9,7 +9,7 @@
  */
 import { computed } from "vue";
 import { useWorkspace } from "../src/index.js";
-import type { WorkspaceFacade } from "@vellum/client";
+import type { WorkspaceFacade } from "@emf-vellum/client";
 
 // ---- recipe 7 · Vue --------------------------------------------------------------------------------------------
 

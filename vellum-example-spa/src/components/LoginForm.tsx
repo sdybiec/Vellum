@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { VellumClient, recordingFetch, type DiagnosticsRecorder } from "@vellum/client";
+import { VellumClient, recordingFetch, type DiagnosticsRecorder } from "@emf-vellum/client";
 
 /** How to open a client from a base URL — injectable so tests can supply one with a scripted transport. */
 export type Connect = (baseUrl: string) => VellumClient;

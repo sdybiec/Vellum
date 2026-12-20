@@ -1,4 +1,4 @@
-import { RepositoryGateway, AclGateway, HistoryGateway, MetamodelGateway, VellumTransport } from "@vellum/client";
+import { RepositoryGateway, AclGateway, HistoryGateway, MetamodelGateway, VellumTransport } from "@emf-vellum/client";
 import { gatewayContract } from "../src/contract.js";
 import { MemoryVellumServer } from "../src/memory-server.js";
 import { vellumServerFetch } from "../src/http.js";

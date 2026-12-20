@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { WorkspaceFacade } from "@vellum/client";
-  import { workspaceStore } from "@vellum/svelte";
+  import type { WorkspaceFacade } from "@emf-vellum/client";
+  import { workspaceStore } from "@emf-vellum/svelte";
   import { stringTargets } from "../targets";
 
   /**

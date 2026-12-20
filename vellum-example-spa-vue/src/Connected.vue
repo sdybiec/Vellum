@@ -8,7 +8,7 @@ import type {
   WorkspaceFacade,
   StorageReport,
   DiagnosticsRecorder,
-} from "@vellum/client";
+} from "@emf-vellum/client";
 import {
   WorkspaceRegistry,
   WorkspaceAdmin,
@@ -20,8 +20,8 @@ import {
   workspaceFacade,
   recordingRpc,
   DEFAULT_BRANCH,
-} from "@vellum/client";
-import { provideVellumClient } from "@vellum/vue";
+} from "@emf-vellum/client";
+import { provideVellumClient } from "@emf-vellum/vue";
 import { ENGINE_BUNDLE_URLS } from "./engine-bundles";
 import ProjectList from "./components/ProjectList.vue";
 import LocalCatalog from "./components/LocalCatalog.vue";

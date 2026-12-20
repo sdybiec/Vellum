@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { VellumClient } from "@vellum/client";
+  import type { VellumClient } from "@emf-vellum/client";
   import { engineWorkspace } from "../engineWorkspace";
   import EditPanel from "./EditPanel.svelte";
 

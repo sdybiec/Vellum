@@ -1,6 +1,6 @@
 # Vellum · Rubric SPA (reference example)
 
-The reference single-page app for `@vellum/client` + `@vellum/react` (ADR 0015 phase 4): a browser workspace over a
+The reference single-page app for `@emf-vellum/client` + `@emf-vellum/react` (ADR 0015 phase 4): a browser workspace over a
 live Vellum server that exercises the whole surface end to end — connect, browse the server and local catalogs, open a
 Rubric project to see its schema/structure/history/collaborators with auto-update, and **edit it offline** through the
 J2CL merge engine in a Web Worker.
@@ -18,7 +18,7 @@ npm test               # component tests (jsdom)
 
 ## What it shows
 
-- **Online + realtime** (`@vellum/react`): `useProjects` (server catalog), `useVersionEvents` (auto-update on a remote
+- **Online + realtime** (`@emf-vellum/react`): `useProjects` (server catalog), `useVersionEvents` (auto-update on a remote
   commit), `usePresence` ("also here"), and the local "opened" catalog via `WorkspaceRegistry`. A service-worker read
   cache keeps the catalog/history/metadata views alive across a network blip.
 - **Offline editing** (`useWorkspace` over a `WorkspaceFacade`): the `ProjectEditor` opens the offline engine in a Web

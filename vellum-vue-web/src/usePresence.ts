@@ -1,6 +1,6 @@
 import { ref, toValue, watch, type MaybeRefOrGetter, type Ref } from "vue";
-import { PresenceSession, type ConnectionStatus, type Peer } from "@vellum/client";
-import type { VellumClient } from "@vellum/client";
+import { PresenceSession, type ConnectionStatus, type Peer } from "@emf-vellum/client";
+import type { VellumClient } from "@emf-vellum/client";
 
 /** The reactive result of {@link usePresence}. */
 export interface UsePresence {

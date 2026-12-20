@@ -1,7 +1,7 @@
 # Vellum · Sapwood example
 
 A browser app that edits a Vellum project as a **live Ecore model**: [Sapwood](https://github.com/sdybiec/Sapwood), a
-TypeScript Ecore, holds the model, and [`@vellum/sapwood`](../vellum-sapwood-web/README.md) syncs it through a Vellum
+TypeScript Ecore, holds the model, and [`@emf-vellum/sapwood`](../vellum-sapwood-web/README.md) syncs it through a Vellum
 workspace. This is phase 5 of [ADR 0022](../docs/adr/0022-sapwood-as-the-browsers-live-model.md): the example app the
 record names, and the first time the binding runs in a browser.
 
@@ -33,7 +33,7 @@ project shared without one (the Rubric examples' projects, say) gets a message i
 | `src/metamodel.ts` | A project's `.ecore` bytes read into a Sapwood package, in memory. |
 | `src/view.ts` | A reflective view: any metamodel, edited through `eSet`, list `add` and a containment remove. |
 | `src/main.ts` | Log in, pick a project, open the engine and the binding, Sync. Plain DOM, no framework. |
-| `vite.config.ts` | One copy of Sapwood and of `@vellum/client` in the bundle (`resolve.dedupe`). |
+| `vite.config.ts` | One copy of Sapwood and of `@emf-vellum/client` in the bundle (`resolve.dedupe`). |
 
 The real-browser test is `vellum-client-web/e2e/run-spa-sapwood.mjs`: two Chromium clients edit one project, each
 syncs, and each must end holding the other's retitle, new item and delete, as the server's head does.
@@ -41,7 +41,7 @@ syncs, and each must end holding the other's retitle, new item and delete, as th
 ## What it does not do
 
 - **Ask about a conflict.** Sync uses the binding's default, `PreferLocal`; an app that wants to ask resolves through
-  the workspace, as `@vellum/sapwood`'s guide says.
+  the workspace, as `@emf-vellum/sapwood`'s guide says.
 - **Edit every kind of feature.** The view edits single-valued text attributes and containments. Numbers, enums,
   many-valued attributes and non-containment references are in the model and synced, but not offered as fields.
-- **Publish.** It is `private`, as `@vellum/sapwood` and `@vellum/client` are.
+- **Publish.** It is `private`, as `@emf-vellum/sapwood` and `@emf-vellum/client` are.

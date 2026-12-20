@@ -1,4 +1,4 @@
-import { BlobUnavailableError } from "@vellum/client";
+import { BlobUnavailableError } from "@emf-vellum/client";
 import { describe, expect, it } from "vitest";
 import { openTestWorkspace } from "../src/workspace.js";
 import { project } from "../src/model.js";

@@ -30,7 +30,7 @@ import { describe, expect, it, vi } from "vitest";
  * empty array. Sentinels make the call sites the only thing under test.
  */
 const sentinel = vi.hoisted(() => ({
-  DIST: { what: "@vellum/react's dist", source: "vellum-client-web/src/endpoint.ts", hint: "npm run build" },
+  DIST: { what: "@emf-vellum/react's dist", source: "vellum-client-web/src/endpoint.ts", hint: "npm run build" },
   SERVER: { what: "the server dist", source: "repository-server/src/main/X.java", hint: "mvn dist" },
   ENGINE: { what: "the transpiled engine bundle", source: "repository-core/src/main/Y.java", hint: "mvn engine" },
   seen: { dependants: null as string[] | null },

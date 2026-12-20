@@ -1,9 +1,9 @@
-# @vellum/svelte
+# @emf-vellum/svelte
 
 Thin **Svelte bindings** for the Vellum browser client (ADR 0015 phase 4) — Svelte stores over the framework-neutral
-[`@vellum/client`](../vellum-client-web). The client holds all the logic; these are just the Svelte glue (a context
+[`@emf-vellum/client`](../vellum-client-web). The client holds all the logic; these are just the Svelte glue (a context
 helper + [readable stores](https://svelte.dev/docs/svelte-store) whose start/stop lifecycle opens and closes the
-underlying streams), mirroring the RCP "headless kit + thin UI" split — and the sibling [`@vellum/react`](../vellum-react-web)
+underlying streams), mirroring the RCP "headless kit + thin UI" split — and the sibling [`@emf-vellum/react`](../vellum-react-web)
 adapter. It's the proof the phase-1 client is genuinely framework-neutral: the same core drives React hooks and Svelte
 stores unchanged.
 
@@ -23,12 +23,12 @@ Then add them to your app's `package.json`, with `svelte` from npm as usual:
 
 ```json
 "dependencies": {
-    "@vellum/client": "file:<checkout>/vellum-client-web",
-    "@vellum/svelte": "file:<checkout>/vellum-svelte-web"
+    "@emf-vellum/client": "file:<checkout>/vellum-client-web",
+    "@emf-vellum/svelte": "file:<checkout>/vellum-svelte-web"
 }
 ```
 
-`svelte` is a peer dependency (4 or 5); `@vellum/client` is the core. For the full API surface, see the
+`svelte` is a peer dependency (4 or 5); `@emf-vellum/client` is the core. For the full API surface, see the
 [Web SDK reference](../docs/vellum-web-sdk-reference.md).
 
 ## Usage
@@ -36,8 +36,8 @@ Then add them to your app's `package.json`, with `svelte` from npm as usual:
 ```svelte
 <!-- App.svelte -->
 <script lang="ts">
-  import { VellumClient } from "@vellum/client";
-  import { setVellumClient } from "@vellum/svelte";
+  import { VellumClient } from "@emf-vellum/client";
+  import { setVellumClient } from "@emf-vellum/svelte";
 
   const client = VellumClient.open("https://vellum.example");
   setVellumClient(client); // descendants read it with getVellumClient()
@@ -49,7 +49,7 @@ Then add them to your app's `package.json`, with `svelte` from npm as usual:
 ```svelte
 <!-- Workspace.svelte -->
 <script lang="ts">
-  import { getVellumClient, projectsStore, versionEventsStore, presenceStore } from "@vellum/svelte";
+  import { getVellumClient, projectsStore, versionEventsStore, presenceStore } from "@emf-vellum/svelte";
   export let projectId: string;
 
   const client = getVellumClient();
@@ -98,8 +98,8 @@ can merge and then reject. `resolve` (finish an aborted update), `mergeFrom` (me
 there is nothing left to read, and a read already in flight when it ran is discarded rather than repainting the
 deleted workspace.
 Prefer `commitWithRebase` over `sync` to push — it commits first, so a lost-ack retry de-duplicates via the idempotency
-token before an update could double-apply a non-idempotent edit. This is the Svelte counterpart of `@vellum/react`'s
-`useWorkspace`; the `@vellum/vue` composable follows.
+token before an update could double-apply a non-idempotent edit. This is the Svelte counterpart of `@emf-vellum/react`'s
+`useWorkspace`; the `@emf-vellum/vue` composable follows.
 
 ## Develop
 
@@ -112,4 +112,4 @@ npm run build       # tsc → dist/
 
 The tests need no Svelte compiler or DOM: a Svelte store is just an object with a `subscribe` method, so they drive the
 stores directly (`store.subscribe` / `get(store)`) against a real `VellumClient` wired to a scripted `fetch` and fake
-`EventSource`/`WebSocket` — the same harness the `@vellum/react` hook tests use.
+`EventSource`/`WebSocket` — the same harness the `@emf-vellum/react` hook tests use.

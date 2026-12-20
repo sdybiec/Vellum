@@ -1,5 +1,5 @@
 {
-  "name": "@vellum/example-rubric-spa",
+  "name": "@emf-vellum/example-rubric-spa",
   "version": "0.1.0",
   "license": "EPL-2.0",
   "private": true,
@@ -13,8 +13,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@vellum/client": "file:../vellum-client-web",
-    "@vellum/react": "file:../vellum-react-web",
+    "@emf-vellum/client": "file:../vellum-client-web",
+    "@emf-vellum/react": "file:../vellum-react-web",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

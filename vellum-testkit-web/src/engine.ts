@@ -1,9 +1,9 @@
-import type { MergeCoreBundle } from "@vellum/client";
+import type { MergeCoreBundle } from "@emf-vellum/client";
 
 /**
- * The transpiled merge engine as the testkit uses it: `@vellum/client`'s {@link MergeCoreBundle}, plus the two entry
+ * The transpiled merge engine as the testkit uses it: `@emf-vellum/client`'s {@link MergeCoreBundle}, plus the two entry
  * points a test server needs and a browser app does not — applying operations to a state, and judging a commit the
- * way a governed server would. `loadEngineBundle` from `@vellum/testkit/engine` returns one.
+ * way a governed server would. `loadEngineBundle` from `@emf-vellum/testkit/engine` returns one.
  */
 export interface EngineBundle extends MergeCoreBundle {
   /** Applies a WireCodec operation list to a WireCodec project and returns the result, through the real operations. */

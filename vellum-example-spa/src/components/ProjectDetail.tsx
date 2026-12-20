@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import type { DiagnosticsRecorder, ProjectDetails, VersionSummary, WorkspaceRegistry, WorkspaceDirectory, DirTree } from "@vellum/client";
-import { WorkspaceDirectory as Directory } from "@vellum/client";
-import { useVellumClient, usePresence, useVersionEvents } from "@vellum/react";
+import type { DiagnosticsRecorder, ProjectDetails, VersionSummary, WorkspaceRegistry, WorkspaceDirectory, DirTree } from "@emf-vellum/client";
+import { WorkspaceDirectory as Directory } from "@emf-vellum/client";
+import { useVellumClient, usePresence, useVersionEvents } from "@emf-vellum/react";
 import { ProjectEditor } from "./ProjectEditor";
 
 /**

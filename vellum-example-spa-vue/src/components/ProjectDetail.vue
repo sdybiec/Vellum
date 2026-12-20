@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import type { DiagnosticsRecorder, ProjectDetails, VersionSummary, WorkspaceRegistry, WorkspaceDirectory } from "@vellum/client";
-import { WorkspaceDirectory as Directory } from "@vellum/client";
-import { useVellumClient, usePresence, useVersionEvents } from "@vellum/vue";
+import type { DiagnosticsRecorder, ProjectDetails, VersionSummary, WorkspaceRegistry, WorkspaceDirectory } from "@emf-vellum/client";
+import { WorkspaceDirectory as Directory } from "@emf-vellum/client";
+import { useVellumClient, usePresence, useVersionEvents } from "@emf-vellum/vue";
 import DirTreeView from "./DirTreeView.vue";
 import ProjectEditor from "./ProjectEditor.vue";
 

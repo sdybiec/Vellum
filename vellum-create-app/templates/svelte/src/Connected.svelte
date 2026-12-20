@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { VellumClient } from "@vellum/client";
-  import { setVellumClient } from "@vellum/svelte";
+  import type { VellumClient } from "@emf-vellum/client";
+  import { setVellumClient } from "@emf-vellum/svelte";
   import { createEventDispatcher } from "svelte";
   import ProjectPicker from "./components/ProjectPicker.svelte";
   import ProjectEditor from "./components/ProjectEditor.svelte";

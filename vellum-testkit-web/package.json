@@ -1,9 +1,9 @@
 {
-  "name": "@vellum/testkit",
+  "name": "@emf-vellum/testkit",
   "version": "0.1.0",
   "license": "EPL-2.0",
   "private": true,
-  "description": "Test doubles and a conformance contract for apps built on @vellum/client \u2014 an offline workspace with no worker, no engine bundle and no server.",
+  "description": "Test doubles and a conformance contract for apps built on @emf-vellum/client \u2014 an offline workspace with no worker, no engine bundle and no server.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -33,7 +33,7 @@
     "test:engine": "node ../vellum-client-web/e2e/run-testkit-engine.mjs"
   },
   "dependencies": {
-    "@vellum/client": "file:../vellum-client-web"
+    "@emf-vellum/client": "file:../vellum-client-web"
   },
   "devDependencies": {
     "typescript": "^5.5.4",

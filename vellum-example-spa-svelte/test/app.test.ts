@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { VellumClient } from "@vellum/client";
+import { VellumClient } from "@emf-vellum/client";
 import App from "../src/App.svelte";
 import LoginForm from "../src/components/LoginForm.svelte";
 import LocalCatalog from "../src/components/LocalCatalog.svelte";

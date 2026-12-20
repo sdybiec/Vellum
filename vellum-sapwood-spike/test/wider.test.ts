@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { create, type EObject, type EPackage } from "@emf-sapwood/core";
-import { conformanceProblems, structuralProblems } from "@vellum/testkit";
+import { conformanceProblems, structuralProblems } from "@emf-vellum/testkit";
 import { projectOf } from "../../vellum-sapwood-web/src/model.js";
 import { PROJECT, SCHEMA, engine, metamodel, server, sync, user, type Model } from "./support.js";
 

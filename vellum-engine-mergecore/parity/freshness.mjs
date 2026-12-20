@@ -191,7 +191,7 @@ export function describe({ what, source, hint }, label = "STALE") {
 /**
  * The JavaScript packages in this checkout, as a graph: what each one publishes and what it links by `file:`.
  *
- * <p>`@vellum/client` compiles to `vellum-client-web/dist`, and five packages depend on it as
+ * <p>`@emf-vellum/client` compiles to `vellum-client-web/dist`, and five packages depend on it as
  * `file:../vellum-client-web`; three more depend on those. Every one of them consumes its dependency through
  * `dist` — `exports` and `types` both point there — so a dist is a prebuilt artifact in exactly the sense the
  * engine bundle is, and a consumer reading a stale one is testing against code that is not in the tree.

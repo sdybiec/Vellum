@@ -1,5 +1,5 @@
-import { VellumClient } from "@vellum/client";
-import type { VellumClientOptions } from "@vellum/client";
+import { VellumClient } from "@emf-vellum/client";
+import type { VellumClientOptions } from "@emf-vellum/client";
 import { LocalVellumServer } from "./sidecar.js";
 import type { SidecarConfig } from "./sidecar.js";
 
@@ -21,7 +21,7 @@ export interface BootstrapDeps {
 
 /**
  * Start the loopback sidecar and return a logged-in client bound to it — the headless "zero engine port" path.
- * `@vellum/client` runs unchanged; only its base URL differs (localhost instead of a remote server).
+ * `@emf-vellum/client` runs unchanged; only its base URL differs (localhost instead of a remote server).
  */
 export async function startLocalVellum(
   config: SidecarConfig,

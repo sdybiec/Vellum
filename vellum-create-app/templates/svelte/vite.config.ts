@@ -12,7 +12,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["test/**/*.test.ts"],
-    // `@vellum/svelte` publishes its components as source; let vitest compile them.
+    // `@emf-vellum/svelte` publishes its components as source; let vitest compile them.
     server: { deps: { inline: [/\.svelte$/] } },
   },
 });

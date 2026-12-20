@@ -2,7 +2,7 @@
 
 The companion to [ADR 0016](../adr/0016-workspace-admin-facade.md). The ADR argues for **one conceptual
 `WorkspaceAdmin` surface** — inspect / reset / bound / session / config — presented by both client kits so a team
-moving between the desktop (Java: `repository-client` + `repository-clientkit`) and the web (`@vellum/client`) keeps a
+moving between the desktop (Java: `repository-client` + `repository-clientkit`) and the web (`@emf-vellum/client`) keeps a
 single mental model. This note is the **contract that pins the two surfaces together**: a capability-by-capability map
 of what each kit exposes today, and the deliberate asymmetries. Unlike the ADR (a fixed decision record), this is a
 design note that **stays in step with the code** — when a capability lands in one kit, flip its row and either match it

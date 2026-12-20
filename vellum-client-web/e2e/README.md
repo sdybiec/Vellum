@@ -23,7 +23,7 @@ Chromium), in three families:
 - **Framework adapters** — `run-adapters-live.mjs` drives the Svelte + Vue **offline** bindings against the real engine,
   and `run-adapters-online.mjs` the **online** ones (catalog / SSE / presence) against the real server
   ([below](#framework-adapters-run-adapters-livemjs)).
-- **Client-over-HTTP** — no engine and no UI, just `@vellum/client` against the live server:
+- **Client-over-HTTP** — no engine and no UI, just `@emf-vellum/client` against the live server:
   `run-endpoint-contract.mjs` (the sync-endpoint conformance contract, the live half of a TCK the in-memory server
   runs too — see [below](#endpoint-conformance-contract-run-endpoint-contractmjs)),
   `run-gateway-contract.mjs` (the same for the project-administration gateways — see
@@ -377,7 +377,7 @@ npm run test:spa:conflict   # → "two-client conflict exercise: 5/5 checks pass
 
 ## Framework adapters (`run-adapters-live.mjs`)
 
-The example SPA proves `@vellum/react`'s offline-editing binding in a real browser; this closes the same gap for the
+The example SPA proves `@emf-vellum/react`'s offline-editing binding in a real browser; this closes the same gap for the
 **Svelte** (`workspaceStore`) and **Vue** (`useWorkspace`) bindings — the other two the ADR names. `adapters-live.browser.ts`
 imports each binding from its package **source** (so `svelte/store` / `vue` resolve from each adapter's own
 `node_modules` — no framework dep is added here, and the *published* binding logic is what runs), opens the real J2CL
@@ -420,7 +420,7 @@ branch named `"default"`, but the server's default branch is `Branch.DEFAULT = "
 lands on) — so `details` / `history` / `head` with no explicit branch 404'd, and the SPA could not open *any* project it
 had shared. Fixed by aligning `DEFAULT_BRANCH` in `gateways.ts` to `"trunk"`.
 
-Standing up the real loop earlier surfaced two more bugs the in-memory Node harnesses could not, now fixed in `@vellum/client`:
+Standing up the real loop earlier surfaced two more bugs the in-memory Node harnesses could not, now fixed in `@emf-vellum/client`:
 
 - **`VellumTransport` unbound `fetch`** — the global `fetch` was called as a bare method reference, which a
   `WorkerGlobalScope` rejects with *"Illegal invocation"* (a `window` tolerates it). Now bound to `globalThis`.

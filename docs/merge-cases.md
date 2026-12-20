@@ -12,7 +12,7 @@ Every case below is one of the **33 merge fixtures** this project's merge is hel
 
 *The model afterwards* is what changed between the starting model and the merged one, your kept edits included. *Left for you to commit* is what the merge kept of your edits, rewritten against their changes; "nothing" means your edit was dropped or was already there.
 
-This page is generated from the fixtures and a test fails if it falls behind them. To try a case on your own model, see `@vellum/testkit`'s README: "Merging for real" and "Do my app's edits converge?".
+This page is generated from the fixtures and a test fails if it falls behind them. To try a case on your own model, see `@emf-vellum/testkit`'s README: "Merging for real" and "Do my app's edits converge?".
 
 ## The same attribute, and different ones
 

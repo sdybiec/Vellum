@@ -1,9 +1,9 @@
-# `@vellum/testkit` — the testing kit
+# `@emf-vellum/testkit` — the testing kit
 
 Test an offline-first Vellum app without a Web Worker, a J2CL engine bundle, or a server.
 
 ```ts
-import { openTestWorkspace, project, edit, attribute } from "@vellum/testkit";
+import { openTestWorkspace, project, edit, attribute } from "@emf-vellum/testkit";
 
 const ws = await openTestWorkspace({ initial: project({ book: { title: "orig" } }) });
 
@@ -41,8 +41,8 @@ test is about, do not approximate it: run the real engine.
 ## Merging for real
 
 ```ts
-import { loadEngineBundle } from "@vellum/testkit/engine";   // Node only
-import { openTestWorkspace, expectWellFormed } from "@vellum/testkit";
+import { loadEngineBundle } from "@emf-vellum/testkit/engine";   // Node only
+import { openTestWorkspace, expectWellFormed } from "@emf-vellum/testkit";
 
 const engine = loadEngineBundle(BUNDLE_DIR);   // the directory your app's engine-bundle-dir.mjs names
 const ws = await openTestWorkspace({ engine, initial });
@@ -120,11 +120,11 @@ subject.
 
 ## The conformance contract
 
-`@vellum/testkit/contract` publishes what a browser workspace must do, as a suite you can run against any
+`@emf-vellum/testkit/contract` publishes what a browser workspace must do, as a suite you can run against any
 implementation:
 
 ```ts
-import { workspaceContract } from "@vellum/testkit/contract";
+import { workspaceContract } from "@emf-vellum/testkit/contract";
 workspaceContract("my workspace", async () => ({ facade, commitAsAnotherClient, serverState, reopen }));
 ```
 
@@ -158,8 +158,8 @@ Scripted two-user tests check the collisions you thought of. This runs the ones 
 real workspace, make **your app's own edits** in a seeded random order, stay offline for a while, reload, and sync.
 
 ```ts
-import { expectConvergence } from "@vellum/testkit";
-import { loadEngineBundle } from "@vellum/testkit/engine";
+import { expectConvergence } from "@emf-vellum/testkit";
+import { loadEngineBundle } from "@emf-vellum/testkit/engine";
 
 await expectConvergence({
   seeds: [1, 2, 3, 4, 5, 6],
@@ -191,7 +191,7 @@ other. Nothing in the client repairs that, because only your app knows which fea
 not first remove the references to the item. Head was left citing a missing element — but only sometimes: a merge
 removed the leftover references on the way, a plain commit from an up-to-date workspace did not, so a scripted test
 of "delete an item" passed or failed by accident of what else was going on. The server accepts such a delete (its
-check is on references a package *adds*). Since then `@vellum/client` removes, at every commit, the references to
+check is on references a package *adds*). Since then `@emf-vellum/client` removes, at every commit, the references to
 whatever the batch deletes, as the desktop client does. This package's tests pin it both ways, on the real engine.
 The stand-in engine has no such step.
 
@@ -214,8 +214,8 @@ exist nowhere else. If you write your own `WorkspaceStore` or `PendingLogStore`,
 the test. This is:
 
 ```ts
-import { powerCutContract } from "@vellum/testkit/contract";
-import { PowerCutDisk, callBoundaryMachine } from "@vellum/testkit";
+import { powerCutContract } from "@emf-vellum/testkit/contract";
+import { PowerCutDisk, callBoundaryMachine } from "@emf-vellum/testkit";
 
 // A pending log built on OPFS-style synchronous access handles, on a disk that tears writes.
 powerCutContract("MyLogStore", async () =>

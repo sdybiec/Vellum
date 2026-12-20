@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { StorageReport, WorkspaceEntry } from "@vellum/client";
+import type { StorageReport, WorkspaceEntry } from "@emf-vellum/client";
 
 /**
- * The "Manage local data" panel — the example SPA's window onto `@vellum/client`'s `WorkspaceAdmin` (ADR 0016). It
+ * The "Manage local data" panel — the example SPA's window onto `@emf-vellum/client`'s `WorkspaceAdmin` (ADR 0016). It
  * renders the local storage footprint (per-project snapshot bytes + the origin's storage estimate) and the destructive
  * levers an app needs to give users control of what a browser keeps: forget one project, forget all, factory-reset, and
  * clear derived caches. This component is presentational — App owns the `WorkspaceAdmin` and passes a report, the

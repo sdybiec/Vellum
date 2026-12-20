@@ -58,7 +58,7 @@ if (!existsSync(bundles)) {
 }
 
 /**
- * A generated app depends on `@vellum/client` and its framework adapter through `file:` specs into this checkout,
+ * A generated app depends on `@emf-vellum/client` and its framework adapter through `file:` specs into this checkout,
  * and resolves both through their built `dist/` — so a stale dist here means this verifies a starter template
  * against an adapter nobody is shipping. The example app whose `node_modules` each generated app borrows has the
  * same two links, which is what makes the set checkable without naming it: the table below is `FRAMEWORKS`.

@@ -1,9 +1,9 @@
 {
-  "name": "@vellum/sapwood",
+  "name": "@emf-vellum/sapwood",
   "version": "0.0.0",
   "private": true,
   "license": "EPL-2.0",
-  "description": "A Sapwood live model synced through a Vellum workspace (ADR 0022). Unpublished, as @vellum/client is: outside every workflow and release; see README.md.",
+  "description": "A Sapwood live model synced through a Vellum workspace (ADR 0022). Unpublished, as @emf-vellum/client is: outside every workflow and release; see README.md.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -18,8 +18,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "@vellum/client": "file:../vellum-client-web",
-    "@vellum/testkit": "file:../vellum-testkit-web",
+    "@emf-vellum/client": "file:../vellum-client-web",
+    "@emf-vellum/testkit": "file:../vellum-testkit-web",
     "typescript": "^5.5.4",
     "vitest": "^2.0.5"
   }
