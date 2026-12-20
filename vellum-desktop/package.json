@@ -1,6 +1,7 @@
 {
   "name": "@emf-vellum/desktop",
   "version": "0.1.0",
+  "private": true,
   "description": "Web-tech desktop host for Vellum (ADR 0015 phase 5, Option D) \u2014 supervises a bundled Vellum server as a loopback sidecar and points @emf-vellum/client at it, with zero engine port.",
   "type": "module",
   "license": "EPL-2.0",

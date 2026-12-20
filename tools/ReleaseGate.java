@@ -62,11 +62,13 @@ import java.util.regex.Pattern;
  * says one number, the Maven artifacts say another, and an adopter's target platform resolves a
  * bundle whose version does not match the jar they compiled against.
  *
- * <p><b>The npm packages are deliberately not checked.</b> They are published to a different registry
- * on their own cadence, and an adopter of {@code @emf-vellum/client} never sees a Maven coordinate, so
- * requiring one number across both would be inventing a coupling rather than recording one. Said here
- * rather than held in a constant nothing reads — which is what the Python version did, and a flag no
- * branch consults is documentation wearing code's clothes.
+ * <p><b>The npm packages are checked since 2026-12-20, and were deliberately not before.</b> While they
+ * were unpublished, requiring one number across npm and Maven would have been inventing a coupling. When
+ * the owner decided to publish them, the decision was that they move in lockstep with the Maven version:
+ * {@code @emf-vellum/engine} carries the bundles the Maven build transpiles, so its version is that
+ * build's, and one number across every artifact of a release is what an adopter can reason about. Rule 7
+ * holds every package that is not {@code "private": true} to the Maven version; the bump profile rewrites
+ * them.
  *
  * <p>{@code --tag v0.2.0} adds the release-day question: does the tag name the version this commit
  * actually states? A tag is then a <b>claim about a commit</b> rather than an instruction to mutate
@@ -109,6 +111,8 @@ public final class ReleaseGate {
       Pattern.compile("<artifactId>repository-parent</artifactId>\\s*<version>([^<]+)</version>");
   private static final Pattern PARENT_BLOCK = Pattern.compile("(?s)<parent>(.*?)</parent>");
   private static final Pattern ANY_VERSION = Pattern.compile("<version>([^<]+)</version>");
+  private static final Pattern NPM_PRIVATE = Pattern.compile("(?m)^  \"private\":\\s*true");
+  private static final Pattern NPM_VERSION = Pattern.compile("(?m)^  \"version\":\\s*\"([^\"]+)\"");
   private static final Pattern BUNDLE_VERSION = Pattern.compile("(?m)^Bundle-Version:\\s*(\\S+)");
   private static final Pattern ROOT_ELEMENT = Pattern.compile("(?s)<(feature|product)\\s[^>]*>");
   private static final Pattern VERSION_ATTRIBUTE = Pattern.compile("\\sversion=\"([^\"]+)\"");
@@ -320,6 +324,26 @@ public final class ReleaseGate {
       }
     }
 
+    // 7. The npm packages that can be published: every package.json not marked private. Derived from
+    //    `private` rather than listed, so a new package is held to the version the day it stops being
+    //    private, and the bump profile's list of names is checked by this rule rather than trusted.
+    //    Read at the top level only (npm writes it two spaces in), so a dependency's "version" field in
+    //    some nested object can never be mistaken for the package's own.
+    for (String relative : tree.walk("package.json")) {
+      if (!relative.equals("package.json") && !relative.endsWith("/package.json")) {
+        continue;
+      }
+      String manifest = tree.read(relative);
+      if (NPM_PRIVATE.matcher(manifest).find()) {
+        continue;
+      }
+      Matcher stated = NPM_VERSION.matcher(manifest);
+      String own = stated.find() ? stated.group(1) : "(none)";
+      if (!own.equals(version)) {
+        found.add(new Disagreement(relative, own, version));
+      }
+    }
+
     return found;
   }
 
@@ -426,7 +450,9 @@ public final class ReleaseGate {
         new Case("a literal dependency on our own module", "repository-rcp/workbench-sdk-jars/pom.xml",
             "<artifactId>repository-clientkit</artifactId>\\s*<version>" + mavenVersion + "</version>"),
         new Case("the target platform's coordinates", TARGET_FILE,
-            "<artifactId>repository-clientkit</artifactId>\\s*<version>" + mavenVersion + "</version>"));
+            "<artifactId>repository-clientkit</artifactId>\\s*<version>" + mavenVersion + "</version>"),
+        new Case("a publishable npm package's version", "vellum-engine-npm/package.json",
+            "\"version\":\\s*\"" + mavenVersion + "\""));
 
     List<String> unanchored = new ArrayList<>();
     List<String> wrong = new ArrayList<>();
