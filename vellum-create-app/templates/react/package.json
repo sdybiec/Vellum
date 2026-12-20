@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@emf-vellum/client": "__VELLUM_CLIENT__",
+    "@emf-vellum/engine": "__VELLUM_ENGINE__",
     "@emf-vellum/react": "__VELLUM_ADAPTER__",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

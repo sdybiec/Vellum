@@ -1,6 +1,6 @@
 /// <reference types="vitest" />
 import { defineConfig } from "vite";
-import { vellumEngine } from "./vite-plugin-vellum-engine.mjs";
+import { vellumEngine } from "@emf-vellum/engine/vite";
 
 export default defineConfig({
   // The engine wiring is the other examples': `vellumEngine` serves the Maven-built merge-core bundles (copied into

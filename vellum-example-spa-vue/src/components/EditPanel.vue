@@ -32,11 +32,15 @@ const message = ref("edit from the browser");
 const targets = computed(() => stringTargets(ws.project.value));
 const target = computed(() => targets.value[Math.min(pick.value, targets.value.length - 1)]);
 
-// Seed the input with the current value whenever the selected target changes.
+// Seed the input from the target, and re-seed when the target changes — including when a commit or a remote update
+// moves its current value out from under an untouched draft. Watched by element, feature and current value, as the
+// React and Svelte panels key theirs, and not by the target object: every re-read of the project builds a new object
+// for the same attribute, and watching the object reset whatever the user had typed on each one.
+const targetKey = computed(() => (target.value ? `${target.value.element}\u0000${target.value.feature}\u0000${target.value.current}` : ""));
 watch(
-  target,
-  (t) => {
-    if (t) value.value = t.current;
+  targetKey,
+  () => {
+    if (target.value) value.value = target.value.current;
   },
   { immediate: true },
 );

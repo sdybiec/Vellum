@@ -191,6 +191,22 @@ Dispatch only, like Tessera's, because CENTRAL VERSIONS ARE PERMANENT: a publish
 deleted or re-published, and the sources jar makes the source public. The validated deployment then waits in the
 Portal for someone to press Publish, unless `auto_publish` is ticked.
 
+## npm.yml
+
+### npm.yml §1
+
+Above: `name: npm`
+
+Publish a released version's browser packages to npm under `@emf-vellum` (RELEASING.md, "Publish to npm").
+
+Dispatch only, and a real publish only from a release TAG, because npm versions are permanent. `dry_run` is ticked by
+default and may run on any ref: it does everything a publish does, ending in `npm publish --dry-run`, so the workflow
+can be rehearsed before the first release that uses it. The logic is in `tools/` (`npm-pack.mjs`,
+`npm-rehearsal.mjs`, `npm-publish.mjs`), which run locally as well; the workflow is wiring. `id-token: write` is for
+npm's trusted publishing and the provenance statements, and `NPM_TOKEN` is used only when set, for a first publish
+before npm trusts the workflow for a package. npm 11.5.1 or later is installed because trusted publishing needs it
+and Node 22 ships npm 10.
+
 ## desktop-installers.yml
 
 ### desktop-installers.yml §1
@@ -1328,3 +1344,43 @@ import of Sapwood and of `@emf-vellum/client` to the app's copy: two copies of S
 from one not an `EObject` to the other, which is how the spike's tests once all failed (ADR 0022 §11j).
 
 What this does not cover: the binding's own test suite, which still runs only by hand.
+
+SINCE THE NPM PREPARATION THE BINDING IS BUILT. `@emf-vellum/sapwood` now publishes `dist/`, like the other packages, so
+both steps run its `build` after its install and before the app's: the app resolves the binding through `dist`, and the
+dist freshness guard covers it as it covers every `file:`-linked dist.
+
+## The engine package
+
+Written 2026-12-20, not moved from a workflow comment. Above: `@emf-vellum/engine — test` in the `web` job.
+
+`vellum-engine-npm` is `@emf-vellum/engine`: the three transpiled J2CL bundles, packed into the package by `prepack`,
+and the `vellumEngine()` Vite plugin that serves them. Until it, each of the four example apps and the `_base` template
+held its own copy of the plugin, of a `src/engine-bundles.ts` holding the bundle URLs, and of an `engine-bundle-dir.mjs`
+naming the Maven output; a drift test kept the copies equal. Now they import the plugin and the URLs from the package,
+and the package is the one place the bundle directory is named. In this repository it finds the Maven output; an
+installed copy finds the `bundles/` that `prepack` wrote.
+
+Its tests are pure (the URL list, the ordering of hashed and packaged names, the refusals), so the step needs no
+install and no engine build. The apps' own steps are what show the plugin works: `create-vellum-app`'s `verify`
+asserts each generated app's build emits the three bundles, and the `run-spa-*` tiers load them in a browser.
+
+## The npm rehearsal
+
+Written 2026-12-20, not moved from a workflow comment. Above: `npm rehearsal: the packed packages, installed into an
+empty project` in the `browser` job.
+
+EVERY OTHER CHECK SEES THE PACKAGES THROUGH `file:`. The example apps, the starter templates' `verify` and every test
+link `@emf-vellum/*` by path, so a file left out of a package's `files`, a `file:` link left in a published
+`package.json`, a type that resolves only from source, or an engine that loads only from the Maven output pass all of
+them. `tools/npm-rehearsal.mjs` packs every publishable package with `tools/npm-pack.mjs` (which replaces the scoped
+`file:` links with the lockstep version, as a publish will), installs the tarballs together into an empty project with
+their peers from the registry, imports every export, typechecks every typed entry point, loads the engine through the
+installed testkit and applies an edit with it, and builds a `create-vellum-app` React app whose `@emf-vellum` links
+point at the tarballs, checking the build emitted the three engine bundles.
+
+IT IS IN `browser` because that job alone has the engine bundle, which `@emf-vellum/engine`'s `prepack` copies into the
+package. It builds the testkit first, the one package the job otherwise installs without building, and it refuses to
+pack a stale dist or a stale engine bundle. It needs the npm registry for third-party packages; it publishes nothing.
+
+What it does not cover: a browser. The packaged engine is loaded in Node and the starter app is built, not run; the
+`run-spa-*` tiers run the same bundles in Chromium, through `file:` links.

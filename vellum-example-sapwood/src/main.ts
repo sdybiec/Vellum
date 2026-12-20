@@ -1,7 +1,7 @@
 import "./styles.css";
 import { VellumClient, connectMergeCoreWorker, workspaceFacade, type WorkspaceFacade } from "@emf-vellum/client";
 import { SapwoodBinding } from "@emf-vellum/sapwood";
-import { ENGINE_BUNDLE_URLS } from "./engine-bundles";
+import { ENGINE_BUNDLE_URLS } from "@emf-vellum/engine";
 import { emptyResource, loadMetamodel } from "./metamodel";
 import { renderModel } from "./view";
 

@@ -3,7 +3,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CHECKOUT_ROOT, ENGINE_BUNDLE_DIR, FRAMEWORKS, scaffold } from "../src/scaffold.mjs";
+import { REPOSITORY_BUNDLE_DIR } from "../../vellum-engine-npm/engine-bundle-dir.mjs";
+import { CHECKOUT_ROOT, FRAMEWORKS, scaffold } from "../src/scaffold.mjs";
 import { OVERRIDE, dependencyDistStaleness, describe, lenient }
   from "../../vellum-engine-mergecore/parity/freshness.mjs";
 
@@ -48,7 +49,7 @@ function distLines(out) {
   return lines.length ? `\n${lines.join("\n")}` : "(vite printed NO dist/ lines on stdout)";
 }
 
-const bundles = join(CHECKOUT_ROOT, ENGINE_BUNDLE_DIR);
+const bundles = REPOSITORY_BUNDLE_DIR;
 if (!existsSync(bundles)) {
   process.stderr.write(
     `the transpiled engine is not built at ${bundles}\n` +

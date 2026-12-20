@@ -128,6 +128,28 @@ export const freePort = () =>
     });
     s.on("error", rej);
   });
+/**
+ * `n` free loopback ports, all different. Two calls to `freePort` can return the same port, because each closes its
+ * socket before the next opens one and the OS may hand the number out again; holding every socket open until all `n`
+ * are known makes them distinct. A CI run lost a tier to exactly that: the server refused to start with "repository
+ * and admin ports must differ".
+ */
+export const freePorts = async (n) => {
+  const sockets = [];
+  try {
+    for (let i = 0; i < n; i++) {
+      const s = net.createServer();
+      sockets.push(s);
+      await new Promise((res, rej) => {
+        s.on("error", rej);
+        s.listen(0, "127.0.0.1", res);
+      });
+    }
+    return sockets.map((s) => s.address().port);
+  } finally {
+    await Promise.all(sockets.map((s) => new Promise((res) => (s.listening ? s.close(() => res()) : res()))));
+  }
+};
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -223,12 +245,12 @@ export async function buildAssets({ pages }) {
  * `extraEnv` merges additional `VELLUM_*` env (e.g. `VELLUM_UI_DIR` to have the server serve a built SPA at `/`).
  */
 export async function startServer(extraEnv = {}) {
-  const serverPort = await freePort();
+  // Both ports in one call, so they cannot coincide (see freePorts).
+  const [serverPort, adminPort] = await freePorts(2);
   const serverUrl = `http://127.0.0.1:${serverPort}`;
   // The admin port is claimed too, and returned. It used to take its default (8081) because nothing here
   // named it — fine while no tier called it, and a collision waiting for the first one that did. The CORS
   // tier reaches it, because `vellum.allowed-origins` governs BOTH ports and only one of them was ever asked.
-  const adminPort = await freePort();
   const adminUrl = `http://127.0.0.1:${adminPort}`;
   const server = spawn(
     "java",

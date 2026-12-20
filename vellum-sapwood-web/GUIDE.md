@@ -2,7 +2,7 @@
 
 For an app that edits an Ecore model in the browser and wants it shared: several people, offline edits, merges, a
 server that keeps every version. The app works on a Sapwood resource, as it would on an EMF resource on the desktop;
-a `SapwoodBinding` does the Vellum side. *Unpublished: see [README.md](README.md).*
+a `SapwoodBinding` does the Vellum side. *Not yet on npm: see [README.md](README.md).*
 
 ## Open
 

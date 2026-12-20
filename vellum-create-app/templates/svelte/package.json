@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@emf-vellum/client": "__VELLUM_CLIENT__",
+    "@emf-vellum/engine": "__VELLUM_ENGINE__",
     "@emf-vellum/svelte": "__VELLUM_ADAPTER__",
     "svelte": "^4.2.19"
   },

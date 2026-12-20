@@ -128,6 +128,7 @@ nav:
   - Home: index.md
   - Get started:
       - Build from source: getting-started/build.md
+      - Use the browser packages: getting-started/browser-packages.md
   - Guides:
       - Share a model and sync it: guides/share-and-sync.md
       - Make a generated editor Vellum-aware: guides/generated-editors.md

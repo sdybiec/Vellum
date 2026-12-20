@@ -48652,3 +48652,174 @@ its place. Dropping the options in the host made 2 of them fail.
 id, and a client that needs one has to know it another way.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 16 ledger entries ago.
+
+## 2026-12-20 — `@emf-vellum/engine`, and the JavaScript packages made ready for npm
+
+On 2026-12-17 the owner kept the JavaScript packages off npm; on 2026-12-20 the owner decided to publish them, after
+the scope rename above, and accepted a four-step plan: (1) a package for the engine and every package made publishable,
+(2) the packages' versions moved in lockstep with the Maven version by the bump and checked by the release gate, (3) a
+CI tier that installs the packed tarballs into an empty project, and (4) a publish workflow with npm trusted publishing
+and provenance. This entry is step 1. Nothing is published by it.
+
+**The engine is a package, `@emf-vellum/engine` (`vellum-engine-npm`).** The three J2CL bundles were never anything an
+app could install: each of the four example apps and `create-vellum-app`'s `_base` template carried its own copy of a
+Vite plugin (`vite-plugin-vellum-engine.mjs`), of the bundle URLs (`src/engine-bundles.ts`) and of a per-checkout
+`engine-bundle-dir.mjs`, and a drift test kept the copies equal. The package now carries the plugin
+(`@emf-vellum/engine/vite`), the URLs (`@emf-vellum/engine`) and the lookup (`@emf-vellum/engine/bundles`). `npm pack`
+copies the Maven output into `bundles/` under fixed names and removes it afterwards; in this repository the package
+reads the Maven output directly, and prefers it whenever it exists, so a `bundles/` left by an interrupted pack is never
+loaded in place of the engine the tree builds. The bundle directory is now named in one file,
+`vellum-engine-npm/engine-bundle-dir.mjs`, which the bump's existing `**/*.mjs` rewrite covers; `create-vellum-app`'s
+`scaffold.mjs` no longer names it. The directory is `vellum-engine-npm` rather than the `vellum-*-web` the other packages
+use, because `vellum-engine-web` is the Maven module that transpiles the engine.
+
+**The apps and templates import it.** Twelve copied files are gone (three per example) and three from the template.
+The examples link the package by `file:`; a generated app gets a `file:` link to the checkout's `vellum-engine-npm` in
+place of its `engine-bundle-dir.mjs`, so its one local detail is now a `package.json` line. `scaffold.test.mjs`'s
+"does not claim to share the per-checkout file" test, whose file no longer exists, became a test that the generated app
+links the package, imports the plugin from it, and holds none of the three removed files. Its first run failed on a real
+leftover: `_base/src/engine-bundles.ts` had survived the first pass, and the test is what found it. The drift test's
+floor on the number of shared files moved from more than four to at least four, because two of the five it counted
+are the ones now in the package; that is a change to what a check asserts, made because the files it counted moved
+rather than to make it pass.
+
+**The testkit is publishable and finds the engine itself.** `loadEngineBundle()` with no argument now uses
+`@emf-vellum/engine`'s bundles when that package is installed (an optional peer; a devDependency here), after an
+explicit directory and `VELLUM_ENGINE_BUNDLE_DIR`. `private` is gone. The new test that it loads with neither was
+falsified by removing the default: it failed, and passed again once restored (`cmp`-checked).
+
+**The Sapwood binding builds to `dist/`.** `@emf-vellum/sapwood` exported its TypeScript sources, which only a bundler
+configured for it could read. It now builds with `tsconfig.build.json`, exports `dist/`, is `0.1.0` and not `private`,
+and takes `@emf-sapwood/core` as a peer (`^0.5.0`) so an app holds one copy of Sapwood (ADR 0022 §11j). Both CI steps
+that install it now build it before the example, and `CLAUDE.md`'s provisioning loop builds it after the testkit. The
+example resolves the binding through `dist`, so the dist freshness guard covers it with no change to the guard.
+
+**One check added.** `@emf-vellum/engine — test` in the `web` job runs the package's five pure tests; `--list` says 64.
+`CLAUDE.md`'s count and `docs/design/ci.md` ("The engine package") moved with it.
+
+**What ran.** The engine package's tests and dry-run pack (12 files, 590 kB packed, 6.3 MB unpacked); the four examples'
+typechecks and tests; `create-vellum-app`'s tests (24) and `verify` (12 of 12, each generated app's build emitting the
+three bundles through the package's plugin); the testkit's suites (240, and 5 engine-backed loader tests); the
+binding's typecheck, tests (12) and dry-run pack; the example's Vite build with the bundles emitted; the release gate.
+The first full sweep, on `ec07097c`, passed 62 of 64 and failed two, both this entry's: the testkit's new test used
+`process`, which the engine tests' typecheck does not type, and `run-testkit-engine.mjs` ran 42 checks where the
+verification map said 41. The test reaches the environment through `globalThis`; the map's row, its live-browser total
+(now 361 + 78 torture = 439) and the falsification row that injects into that total moved by one.
+
+**What it does not do.** Publish anything, or make the packages installable from a registry: `@emf-vellum/react`,
+`svelte`, `vue` and `testkit` still depend on `@emf-vellum/client` by `file:`, which steps 2 and 3 turn into version
+ranges and test from the packed tarballs.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 17 ledger entries ago.
+
+## 2026-12-20 — The npm packages move in lockstep with the Maven version
+
+Step 2 of the npm plan the owner accepted (entry above). Nothing is published by it.
+
+**The versions.** The seven publishable packages (`client`, `engine`, `react`, `sapwood`, `svelte`, `testkit`, `vue`)
+went from `0.1.0` to `1.1.0`, the Maven version, and so did every lockfile entry that links one of them (43 fields
+in 20 files). `npm install --package-lock-only` writes the same entries; in one lockfile it also re-sorted a link the
+scope rename had left out of alphabetical order, which is kept as npm writes it. `npm ci` was checked first and does
+not refuse a linked package whose version disagrees with the consumer's lockfile, so the lockfiles are rewritten for
+consistency, not because anything breaks without it.
+
+**The gate.** `tools/ReleaseGate.java` said, in its docstring, that the npm packages were deliberately not checked,
+because requiring one number across two registries for unpublished packages would invent a coupling. The decision to
+publish them in lockstep reverses that, and the docstring now says so and why. Rule 7 holds every `package.json` not
+marked `private` to the Maven version, reading the top-level `version` only. Derived from `private` rather than
+listed, it found one package nobody had meant to publish: `@emf-vellum/desktop`, the desktop host, which had no
+`private` flag. It is now `private`, which is the conservative reading of a package outside the plan; if it is to be
+published, removing the flag puts it under rule 7 at once. The self-test has an eighth case, an injected version in
+`vellum-engine-npm/package.json`, and detects it.
+
+**The bump.** One more `replaceregexp` in the `bump` profile, anchored on `"name": "@emf-vellum/<one of the seven>",
+"version": "…"`, so a single pattern rewrites each package's manifest, its own lockfile and every lockfile entry that
+links it, and never a private example app or a third-party package. The seven names are a list; the gate's rule is
+not, so a package added without updating the list is caught at the bump. A round trip to `1.1.1` and back moved 168
+lines in 99 files (the npm half: 43 in 20), the gate passed at each end, and `git status` was empty afterwards.
+
+**What it does not do.** The packages still link one another by `file:`, which no registry install can resolve;
+step 3 turns those into version ranges in the packed tarballs and installs them into an empty project.
+
+**The sweep on `f50fa358` failed one check, and it was a real defect in the Vue example, not in this change.**
+`run-spa-server-ui.mjs` passed React and Svelte and then timed out on the Vue app: the *Record edit* button stayed
+disabled for 30 s after the tier had filled the input. Six reruns of the tier passed. Nothing in this step reaches the
+app (versions, lockfiles, the gate, documents), so the cause had to be a race, and the button's condition named it:
+disabled while the input equals the target's current value. The Vue panel re-seeded the input from a `watch` on the
+target **object**, and every re-read of the project builds a new object for the same attribute, so any re-read between
+the tier's fill and its click (an update that found nothing, a refresh) replaced what had been typed with the current
+value. A user typing while a remote event arrives loses the text the same way. The React panel keys its draft on
+element, feature and current value, and the Svelte panel keys its seeding the same way; the Vue example and the Vue
+starter template now watch that key instead of the object. A new test types into the panel, has the project re-read
+unchanged, and asserts the text and the enabled button survive; it failed before the change (`expected 'orig' to be
+'typed by the user'`) and passes after. This is the intermittent failure `CLAUDE.md` records in this tier at
+`544b2c03` ("a single wait in `run-spa-server-ui.mjs`"), or one like it; that run's log is not available to say which.
+
+**Then CI on `d9b06bdd` failed the `browser` job on a harness defect, also not this change's.** In
+`run-spa-conflict.mjs` the Svelte "pulled" server never started: `repository and admin ports must differ: 46079`. The
+harness's `startServer` took its two ports from two calls to `freePort()`, each of which opens a socket on port 0,
+reads the number and closes it, so the second call can be handed the number the first just released. `freePorts(n)`
+now holds all `n` sockets open until every number is known, and `startServer` takes both ports from one call. Two
+hundred paired allocations gave no collision, and the tier passes locally; the collision itself is too rare to
+reproduce on demand, so the fix is argued from the error message and the code, not from a reproduction.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 18 ledger entries ago.
+
+## 2026-12-20 — The packed npm packages, installed the way an adopter will
+
+Step 3 of the npm plan. Nothing is published by it.
+
+**Why a separate check.** Every check in this repository reaches the `@emf-vellum` packages through `file:` links, so
+none of them could see a package as it would be published. `tools/npm-pack.mjs` packs every publishable package (derived
+from `private`, as the release gate's rule 7 is) in dependency order, replacing each scoped `file:` link with the
+lockstep version and restoring `package.json` byte for byte afterwards. `tools/npm-rehearsal.mjs` installs the tarballs
+together into an empty project, with their peers from the registry at the example apps' versions, and checks 28 things:
+each packed manifest installs nothing by `file:`, the install, nothing installed links back into the checkout, every
+export of every package imports, TypeScript resolves every typed entry point, the testkit loads the engine from the
+installed `@emf-vellum/engine` and applies an edit with it, and a `create-vellum-app` React app linked to the tarballs
+installs, builds with the three engine bundles emitted, typechecks and passes its own tests. It runs in the `browser`
+job, the only one with the engine bundle; `--list` says 65.
+
+**It found two defects on its first run.** (1) `@emf-vellum/testkit/contract` imports `vitest`, which the testkit did not
+declare; in an adopter's project it failed with `Cannot find package 'vitest'`. `vitest` is now an optional peer, and
+the rehearsal imports the contract from inside a vitest run, the only place it can load (vitest throws *failed to access
+its internal state* anywhere else). (2) The first version of the pack step left scoped `file:` links in
+`devDependencies`. npm never installs a dependency's devDependencies, so nothing broke, but a published manifest would
+have named paths on the maintainer's disk; the pack step now rewrites all three dependency fields.
+
+**Falsified.** With `dist` removed from `@emf-vellum/react`'s `files`, the rehearsal failed four checks (the import, the
+typecheck, the starter app's build and its emitted bundles) and exited 1; the manifest was restored and `cmp`-checked.
+
+**What it does not cover.** A browser: the packaged engine runs in Node and the starter app is built, not served. The
+`run-spa-*` tiers run the same bundles in Chromium, through `file:`. And it cannot prove a publish; step 4's workflow
+has a dry run for that.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 19 ledger entries ago.
+
+## 2026-12-20 — A workflow that publishes the npm packages, and has not yet published anything
+
+Step 4 of the npm plan, the last. Nothing is published by it: the workflow runs only by hand, and a real publish only
+from a release tag.
+
+**The shape.** `npm.yml` is dispatch-only, like `central.yml`, because npm versions are permanent. It has one input,
+`dry_run`, ticked by default and allowed on any ref, so the workflow can be rehearsed before the release that first
+uses it; unticked it refuses anything but a `vX.Y.Z` tag. It runs the release gate (with `--tag` when publishing),
+builds the engine bundle and every package, runs `tools/npm-rehearsal.mjs`, and then `tools/npm-publish.mjs`, which packs
+with `tools/npm-pack.mjs` (so what is published is what the rehearsal installed) and publishes dependencies first. A
+version npm already has is skipped, so a run that stopped between two packages is finished by running it again. The
+logic is in `tools/` and runs locally; the workflow is wiring, which is `ReleaseGate.java`'s rule for the same reason.
+
+**Authentication is trusted publishing**, with `id-token: write` and npm 11.5.1 or later installed over Node 22's
+npm 10, so no token is stored and every publish carries a provenance statement. When this was written npm offered its
+trusted-publisher setting only on a package's own settings page, which a package has only once it exists, so the first
+publish takes a granular token from an `NPM_TOKEN` secret and `RELEASING.md` says to delete it afterwards. That is a
+reading of npm's documentation at the time and not something this session could try: if npm allows a trusted publisher
+before the first version, the token is never needed, and `RELEASING.md` says so.
+
+**What ran.** `node tools/npm-publish.mjs --dry-run` locally: all seven packages packed, none on the registry (each
+`npm view` answered 404, which the script reads as "not published" and any other failure as an error), and
+`npm publish --dry-run` for each. The docs site builds strict with the new page, "Use the browser packages", which
+says the packages are not on npm yet; that note has to go when the first publish happens. The workflow itself has not
+run: a dispatch from this branch is the next check, and only the owner can make the first real publish.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 20 ledger entries ago.

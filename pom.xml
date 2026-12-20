@@ -944,6 +944,17 @@ Import-Package:       ${bnd.optional.imports}*
                       <fileset dir="${project.basedir}" includes="**/*.mjs,**/*.ts,**/*.js"
                                excludes="**/node_modules/**,**/target/**,**/dist/**"/>
                     </replaceregexp>
+                    <!-- The published npm packages, which move in lockstep with the Maven version
+                         (tools/ReleaseGate.java rule 7). Anchored on the package's own name so one
+                         pattern rewrites its package.json, its own lockfile and every lockfile entry
+                         that links it, and never a private example app or a third-party package.
+                         The names are listed; the gate derives the set from `private`, so a new
+                         package missing here is a bump the gate refuses, not one that ships. -->
+                    <replaceregexp match="(&quot;name&quot;:\s*&quot;@emf-vellum/(?:client|engine|react|sapwood|svelte|testkit|vue)&quot;,\s*&quot;version&quot;:\s*&quot;)[^&quot;]+(&quot;)"
+                                   replace="\1${newversion}\2" flags="g">
+                      <fileset dir="${project.basedir}" includes="**/package.json,**/package-lock.json"
+                               excludes="**/node_modules/**,**/target/**,**/dist/**"/>
+                    </replaceregexp>
                     <replaceregexp match="repository-server-\d+\.\d+\.\d+"
                                    replace="repository-server-${newversion}" flags="g">
                       <fileset dir="${project.basedir}" includes="**/*.java"

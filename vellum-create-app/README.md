@@ -22,12 +22,11 @@ your app:
 
 | File | What it does | Where it comes from |
 | --- | --- | --- |
-| `vite-plugin-vellum-engine.mjs` | Locates the three transpiled bundles, orders them (bootstrap → jre → app), serves them at stable URLs in dev and copies them into `dist/engine/` on build. | verbatim |
+| `vite.config.ts` | Adds `vellumEngine()` from `@emf-vellum/engine/vite`, which serves the three transpiled bundles at stable URLs in dev and copies them into `dist/engine/` on build. | the template |
 | `src/engine.worker.ts` | The classic Web Worker that `importScripts` those bundles and runs the engine. | verbatim |
-| `src/engine-bundles.ts` | Those URLs, shared by the plugin and the app. | verbatim |
 | `src/targets.ts` | Picks a string attribute out of the working state, so the starter's edit carries a faithful `oldValue`. | verbatim |
 | `src/useEngineWorkspace.ts` (React) · `src/engineWorkspace.ts` (Svelte, Vue) | Opens the worker, checks out the project, owns the teardown; reports `busy` for the single-writer lock and `unavailable` for a missing bundle. | verbatim |
-| `engine-bundle-dir.mjs` | Where the Maven-built bundles live. | **the one local detail** |
+| `package.json` | Links `@emf-vellum/engine` (and the client and adapter) to this checkout with `file:` specs. | **the one local detail** |
 
 "Verbatim" is literal: those files are byte-identical to the ones in this repository's example apps, and
 `test/scaffold.test.mjs` fails if they diverge. A starter whose wiring silently rots is worse than no starter,
@@ -54,8 +53,9 @@ for a starter nobody built.
 
 One check there earns its place by not following from the exit code: `vite build` succeeds even when the engine
 bundles are absent — the plugin logs a hint and emits nothing, so the app still builds and runs read-only — so the
-runner asserts the three bundles appear in the build output. Pointing the template's `engine-bundle-dir.mjs` at a
-nonexistent path makes `vite build` pass and that check fail, which is how it was confirmed to be doing work.
+runner asserts the three bundles appear in the build output. Pointing the bundle directory at a nonexistent path
+makes `vite build` pass and that check fail, which is how it was confirmed to be doing work. (The directory is named
+once, in `vellum-engine-npm/engine-bundle-dir.mjs`; until the engine became a package each app carried its own copy.)
 
 ## Dependencies of a generated app
 

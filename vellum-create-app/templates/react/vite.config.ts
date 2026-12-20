@@ -1,7 +1,7 @@
 /// <reference types="vitest" />
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import { vellumEngine } from "./vite-plugin-vellum-engine.mjs";
+import { vellumEngine } from "@emf-vellum/engine/vite";
 
 export default defineConfig({
   // `vellumEngine` bridges in the Maven-built J2CL merge-core bundle (served in dev, copied on build).

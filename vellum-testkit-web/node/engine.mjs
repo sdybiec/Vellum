@@ -4,11 +4,11 @@
 // build, so the testkit's browser-safe sources never see a Node type.
 //
 //   import { loadEngineBundle } from "@emf-vellum/testkit/engine";
-//   const engine = loadEngineBundle("/path/to/vellum-engine-mergecore/target/vellum-engine-mergecore-<version>");
+//   const engine = loadEngineBundle();
 //   const ws = await openTestWorkspace({ engine, initial });
 //
-// The directory is the one the `vellum-engine` Vite plugin already points at (an app's `engine-bundle-dir.mjs`), or
-// the `VELLUM_ENGINE_BUNDLE_DIR` environment variable. Nothing is fetched or built here: a missing or incomplete
+// The bundles are the ones `@emf-vellum/engine` carries — the package whose Vite plugin already serves them to the
+// app — unless a directory is passed or `VELLUM_ENGINE_BUNDLE_DIR` names one. Nothing is fetched or built here: a missing or incomplete
 // directory is refused with the command that produces it, because a test that quietly fell back to the stand-in
 // engine would pass for the wrong reason.
 import vm from "node:vm";
@@ -16,6 +16,9 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const BUILD = "mvn -Pweb-engine-mergecore -pl vellum-engine-mergecore clean package";
+
+/** `@emf-vellum/engine`'s bundle lookup, when the app has that package installed (an optional peer). */
+const enginePackage = await import("@emf-vellum/engine/bundles").catch(() => null);
 const ROLES = ["the goog bootstrap", "the JRE emulation", "the app closure"];
 
 /** goog bootstrap first, then the JRE emulation, then the app closure: the order they must be evaluated in. */
@@ -53,11 +56,11 @@ const REQUIRED = ["mergeJson", "openSession", "applyOps", "validateJson", "judge
  * `new MemoryVellumServer({ engine })` take. Each call evaluates the bundle in a fresh context, so two engines never
  * share state; one engine can serve any number of workspaces and servers.
  */
-export function loadEngineBundle(dir = process.env.VELLUM_ENGINE_BUNDLE_DIR) {
+export function loadEngineBundle(dir = process.env.VELLUM_ENGINE_BUNDLE_DIR || enginePackage?.bundleDir()) {
   if (!dir) {
     throw new Error(
-      "loadEngineBundle needs the directory of the built engine: pass it, or set VELLUM_ENGINE_BUNDLE_DIR. It is " +
-        `the directory an app's engine-bundle-dir.mjs names. Build it with:  ${BUILD}`,
+      "loadEngineBundle needs the built engine: install @emf-vellum/engine beside the testkit, pass the directory " +
+        "of the bundles, or set VELLUM_ENGINE_BUNDLE_DIR.",
     );
   }
   if (!existsSync(dir)) {

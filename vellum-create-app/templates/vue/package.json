@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@emf-vellum/client": "__VELLUM_CLIENT__",
+    "@emf-vellum/engine": "__VELLUM_ENGINE__",
     "@emf-vellum/vue": "__VELLUM_ADAPTER__",
     "vue": "^3.5.6"
   },

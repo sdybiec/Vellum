@@ -26,6 +26,18 @@ describe("loadEngineBundle", () => {
     expect(() => loadEngineBundle(`${BUNDLE_DIR}-absent`)).toThrow(/no engine bundle at .*-absent.*mvn -Pweb-engine-mergecore/s);
   });
 
+  it("finds the bundles through @emf-vellum/engine when it is given no directory", () => {
+    // The engine tests are typechecked without Node's types, so the environment is reached through globalThis.
+    const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+    const saved = env.VELLUM_ENGINE_BUNDLE_DIR;
+    delete env.VELLUM_ENGINE_BUNDLE_DIR;
+    try {
+      expect(typeof loadEngineBundle().mergeJson).toBe("function");
+    } finally {
+      if (saved !== undefined) env.VELLUM_ENGINE_BUNDLE_DIR = saved;
+    }
+  });
+
   it("gives each load its own engine: a workspace opened on one is unknown to another", () => {
     const one = loadEngineBundle(BUNDLE_DIR);
     const two = loadEngineBundle(BUNDLE_DIR);

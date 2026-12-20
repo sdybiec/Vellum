@@ -34,7 +34,7 @@ npm test               # component tests (jsdom)
 ## The engine bundle bridge
 
 The offline engine is three transpiled `goog` bundles produced by Maven (`vellum-engine-mergecore`), not part of the
-Vite build. The `vellum-engine` Vite plugin (`vite-plugin-vellum-engine.mjs`) locates them under
+Vite build. The `vellum-engine` Vite plugin (`vellumEngine()` from `@emf-vellum/engine/vite`) locates them under
 `vellum-engine-mergecore/target/…`, orders them (bootstrap → jre → app), and serves them at stable `/engine/*.bundle.js`
 URLs — in memory during `vite dev`, copied into `dist/engine/` on `vite build`. The app hands those URLs to the classic
 engine Web Worker (`worker.format: "iife"` in `vite.config.ts`), which `importScripts` them at startup.
