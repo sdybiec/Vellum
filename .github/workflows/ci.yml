@@ -700,6 +700,14 @@ jobs:
           npm --prefix vellum-create-app ci
           npm --prefix vellum-create-app run verify
 
+      # Why: docs/design/ci.md, "The npm rehearsal". After the starter templates, whose install it reuses; the testkit is
+      # the one package this job installs without building.
+      - name: 'npm rehearsal: the packed packages, installed into an empty project'
+        if: ${{ !cancelled() }}
+        run: |
+          npm --prefix vellum-testkit-web run build
+          node tools/npm-rehearsal.mjs
+
       # Why: docs/design/ci.md, "The Maven cache". A failed job saves what it downloaded under a key of its own, so it
       # never takes the key a complete set would be saved under.
       - name: Save this job's Maven repository cache

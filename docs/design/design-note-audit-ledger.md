@@ -48741,3 +48741,34 @@ hundred paired allocations gave no collision, and the tier passes locally; the c
 reproduce on demand, so the fix is argued from the error message and the code, not from a reproduction.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 17 ledger entries ago.
+
+## 2026-12-20 — The packed npm packages, installed the way an adopter will
+
+Step 3 of the npm plan. Nothing is published by it.
+
+**Why a separate check.** Every check in this repository reaches the `@emf-vellum` packages through `file:` links, so
+none of them could see a package as it would be published. `tools/npm-pack.mjs` packs every publishable package (derived
+from `private`, as the release gate's rule 7 is) in dependency order, replacing each scoped `file:` link with the
+lockstep version and restoring `package.json` byte for byte afterwards. `tools/npm-rehearsal.mjs` installs the tarballs
+together into an empty project, with their peers from the registry at the example apps' versions, and checks 28 things:
+each packed manifest installs nothing by `file:`, the install, nothing installed links back into the checkout, every
+export of every package imports, TypeScript resolves every typed entry point, the testkit loads the engine from the
+installed `@emf-vellum/engine` and applies an edit with it, and a `create-vellum-app` React app linked to the tarballs
+installs, builds with the three engine bundles emitted, typechecks and passes its own tests. It runs in the `browser`
+job, the only one with the engine bundle; `--list` says 65.
+
+**It found two defects on its first run.** (1) `@emf-vellum/testkit/contract` imports `vitest`, which the testkit did not
+declare; in an adopter's project it failed with `Cannot find package 'vitest'`. `vitest` is now an optional peer, and
+the rehearsal imports the contract from inside a vitest run, the only place it can load (vitest throws *failed to access
+its internal state* anywhere else). (2) The first version of the pack step left scoped `file:` links in
+`devDependencies`. npm never installs a dependency's devDependencies, so nothing broke, but a published manifest would
+have named paths on the maintainer's disk; the pack step now rewrites all three dependency fields.
+
+**Falsified.** With `dist` removed from `@emf-vellum/react`'s `files`, the rehearsal failed four checks (the import, the
+typecheck, the starter app's build and its emitted bundles) and exited 1; the manifest was restored and `cmp`-checked.
+
+**What it does not cover.** A browser: the packaged engine runs in Node and the starter app is built, not served. The
+`run-spa-*` tiers run the same bundles in Chromium, through `file:`. And it cannot prove a publish; step 4's workflow
+has a dry run for that.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 18 ledger entries ago.

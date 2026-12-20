@@ -1347,3 +1347,24 @@ installed copy finds the `bundles/` that `prepack` wrote.
 Its tests are pure (the URL list, the ordering of hashed and packaged names, the refusals), so the step needs no
 install and no engine build. The apps' own steps are what show the plugin works: `create-vellum-app`'s `verify`
 asserts each generated app's build emits the three bundles, and the `run-spa-*` tiers load them in a browser.
+
+## The npm rehearsal
+
+Written 2026-12-20, not moved from a workflow comment. Above: `npm rehearsal: the packed packages, installed into an
+empty project` in the `browser` job.
+
+EVERY OTHER CHECK SEES THE PACKAGES THROUGH `file:`. The example apps, the starter templates' `verify` and every test
+link `@emf-vellum/*` by path, so a file left out of a package's `files`, a `file:` link left in a published
+`package.json`, a type that resolves only from source, or an engine that loads only from the Maven output pass all of
+them. `tools/npm-rehearsal.mjs` packs every publishable package with `tools/npm-pack.mjs` (which replaces the scoped
+`file:` links with the lockstep version, as a publish will), installs the tarballs together into an empty project with
+their peers from the registry, imports every export, typechecks every typed entry point, loads the engine through the
+installed testkit and applies an edit with it, and builds a `create-vellum-app` React app whose `@emf-vellum` links
+point at the tarballs, checking the build emitted the three engine bundles.
+
+IT IS IN `browser` because that job alone has the engine bundle, which `@emf-vellum/engine`'s `prepack` copies into the
+package. It builds the testkit first, the one package the job otherwise installs without building, and it refuses to
+pack a stale dist or a stale engine bundle. It needs the npm registry for third-party packages; it publishes nothing.
+
+What it does not cover: a browser. The packaged engine is loaded in Node and the starter app is built, not run; the
+`run-spa-*` tiers run the same bundles in Chromium, through `file:` links.
