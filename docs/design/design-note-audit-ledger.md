@@ -48566,3 +48566,39 @@ none of its checks reads either package, and nothing else in the repository depe
 change is in `@emf-sapwood/sync`, which neither package uses. The spike's measurements were not rerun.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 13 ledger entries ago.
+
+## 2026-12-19 — ADR 0022 phase 5's example app: a Sapwood model in a browser
+
+The owner asked for ADR 0022's next step. Every phase of its §8 was built except one named piece of phase 5: an example
+app on the binding. The record says to move an existing example; asked, the owner chose a **new** one, so the three
+Rubric examples stay the plain-model reference. `vellum-example-sapwood` is that app, and ADR 0022 §11o records it.
+
+**What it is.** A Vite app, no framework. It logs in, lists projects, fetches the opened project's own `.ecore` from the
+server (`metamodels.contentOf`), reads it with Sapwood in memory, opens the offline engine in a Web Worker, and opens a
+`SapwoodBinding`. A reflective view edits the Sapwood model (text attributes, an add per containment, a delete) and Sync
+calls the binding. The page writes no operation and ships no metamodel.
+
+**What it found.** Two things, neither a defect in the binding. The binding is linked by `file:` and resolves Sapwood
+and `@vellum/client` from its own `node_modules`, so the app needs `resolve.dedupe` in Vite and `paths` in `tsconfig`
+to hold one copy; without the dedupe the page throws `eContents is not a function` on open, the spike's §11j failure
+again, now in a browser. And in this container the binding's `node_modules` held Sapwood 0.1.0 against a manifest
+naming 0.5.0: the typecheck reported two incompatible `Resource` types until `npm ci` there. Nothing provisioned the
+binding before, because nothing in CI used it; both CI steps now install it first.
+
+**What ran.** The typecheck and 7 unit tests (the loader against the binding's `.ecore`; the view against a real Sapwood
+model). `run-spa-sapwood.mjs`, 16 checks, passed on its first run: two Chromium clients retitle `i0` and `i1`, each
+syncs, A takes B's; A adds an item, B deletes `i0`; each page ends with the other's changes, the head lists two items
+without `i0`, and no page threw. The gate goes from 60 to 63 checks (two in `web`, one in `browser`). CLAUDE.md's
+count had said 59 while `--list` said 60; the 60th was not traced. The map's live-browser total moves 422 to 438, and
+its falsification row (`browser-total-is-what-ci-runs`) was re-anchored and replayed red.
+
+**Falsified**, recorded here rather than as manifest rows (the manifest is at its budget, and each needs a Vite build
+and a live server): the binding's `record` dropping its operations instead of sending them failed 12 of the 16 checks,
+every commit and every cross-client read among them; the app built without `resolve.dedupe` failed all 16 (17 counting
+the page error the tier reports). Both reverted with `git checkout HEAD --`.
+
+**What it does not say.** Nothing about conflicts that ask (Sync uses `PreferLocal`), nor about features the view does
+not offer (numbers, enums, many-valued attributes, non-containment references), though the binding records them. The
+binding's own test suite still runs only by hand. Nothing is published.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 14 ledger entries ago.

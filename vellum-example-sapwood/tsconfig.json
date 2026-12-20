@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@emf-sapwood/core": [
+        "./node_modules/@emf-sapwood/core"
+      ],
+      "@emf-sapwood/xmi": [
+        "./node_modules/@emf-sapwood/xmi"
+      ],
+      "@vellum/client": [
+        "./node_modules/@vellum/client"
+      ]
+    }
+  },
+  "include": [
+    "src",
+    "test"
+  ]
+}

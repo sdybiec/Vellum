@@ -54,7 +54,9 @@ so a sync costs about the size of the change, not of the model: one remote edit 
 - **Answer a conflict that needs a person.** Under `PreferLocal` or `PreferIncoming` the merge decides; under a policy
   that asks, `sync` returns the update's status and commits nothing. Resolve through the workspace, then `update`.
 - **Show who changed what.** The workspace has that; the resource holds the model.
-- **Bundle for a browser.** Nothing here has been built or run in a browser yet; it runs in Node against the real engine.
+- **Bundle itself.** The package ships TypeScript sources. An app's bundler builds it, and must load one copy of
+  Sapwood and of `@vellum/client`: [`vellum-example-sapwood`](../vellum-example-sapwood/README.md) does it with Vite's
+  `resolve.dedupe`, and is the browser app this binding runs in, in CI, against the live server.
 
 ## The example
 

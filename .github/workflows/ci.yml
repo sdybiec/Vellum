@@ -395,6 +395,8 @@ jobs:
             vellum-example-spa/package-lock.json
             vellum-example-spa-svelte/package-lock.json
             vellum-example-spa-vue/package-lock.json
+            vellum-example-sapwood/package-lock.json
+            vellum-sapwood-web/package-lock.json
             vellum-create-app/package-lock.json
             vellum-testkit-web/package-lock.json
 
@@ -462,6 +464,14 @@ jobs:
           npm --prefix vellum-example-spa-vue ci
           npm --prefix vellum-example-spa-vue run typecheck
           npm --prefix vellum-example-spa-vue test
+
+      # Why: docs/design/ci.md, "The Sapwood example".
+      - name: '@vellum/example-sapwood — install, typecheck, test'
+        run: |
+          npm --prefix vellum-sapwood-web ci
+          npm --prefix vellum-example-sapwood ci
+          npm --prefix vellum-example-sapwood run typecheck
+          npm --prefix vellum-example-sapwood test
 
       # Why: docs/design/ci.md, "web-ci.yml §5".
       - name: 'create-vellum-app — install, test (drift guards)'
@@ -648,6 +658,8 @@ jobs:
           npm --prefix vellum-example-spa ci
           npm --prefix vellum-example-spa-svelte ci
           npm --prefix vellum-example-spa-vue ci
+          npm --prefix vellum-sapwood-web ci
+          npm --prefix vellum-example-sapwood ci
 
       - name: 'SPA: offline editor through its UI (proxy)'
         if: ${{ !cancelled() }}
@@ -668,6 +680,11 @@ jobs:
       - name: 'SPA: two-user presence ("also here")'
         if: ${{ !cancelled() }}
         run: npm --prefix vellum-client-web/e2e run test:spa:presence
+
+      # Why: docs/design/ci.md, "The Sapwood example".
+      - name: 'Sapwood example: two browsers edit one project as a Sapwood model'
+        if: ${{ !cancelled() }}
+        run: npm --prefix vellum-client-web/e2e run test:spa:sapwood
 
       # Enforces a floor of 12 checks (3 frameworks × scaffold/build/test/typecheck), so a FRAMEWORKS map that
       # quietly lost an entry fails rather than reporting a shorter green — nobody reads the count here now.

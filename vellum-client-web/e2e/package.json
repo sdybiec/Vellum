@@ -16,6 +16,7 @@
     "test:spa:two-client": "node run-spa-two-client.mjs",
     "test:spa:conflict": "node run-spa-conflict.mjs",
     "test:spa:presence": "node run-spa-presence.mjs",
+    "test:spa:sapwood": "node run-spa-sapwood.mjs",
     "test:adapters": "node run-adapters-live.mjs",
     "test:adapters:online": "node run-adapters-online.mjs",
     "test:tags": "node run-tags.mjs",

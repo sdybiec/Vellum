@@ -560,6 +560,39 @@ attention, the protocol version every sync `open` now carries, is in `@emf-sapwo
 Run against the published packages: the binding's typecheck, its 12 tests and its example, and the spike's typecheck and
 its 40 gate tests, all pass. The measurements were not rerun. This changes nothing that §11k decided.
 
+### 11o. The example app, in a browser (2026-12-19)
+
+Phase 5's last named piece: an example app moved onto the binding. At the owner's decision it is a **new** app,
+`vellum-example-sapwood`, not a move of an existing one: the three Rubric examples show the plain-model API and stay a
+working reference for it. It is the first time the binding runs in a browser.
+
+**What it is.** A Vite app with no framework. It logs in, lists projects, and for the one opened fetches the project's
+own `.ecore` from the server (`metamodels.contentOf`), reads it with Sapwood in memory, opens the offline engine in a Web
+Worker as the other examples do, and opens a `SapwoodBinding` over an empty resource. The page edits that Sapwood model
+through a reflective view (text attributes, an add per containment, a delete) and calls `sync`. It holds no metamodel
+and writes no operation: both come from the project and from the binding's recorder.
+
+**What it took.** One copy of Sapwood and of `@vellum/client` in the bundle and in the typecheck: the binding is linked
+by `file:` and resolves both from its own `node_modules`, so the app sets Vite's `resolve.dedupe` and `tsconfig` `paths`
+to its own copies, for §11j's reason. In the container used, the binding's `node_modules` still held Sapwood 0.1.0
+against a manifest naming 0.5.0, which made the typecheck report two incompatible `Resource` types until it was
+reinstalled. Nothing in the binding changed.
+
+**What ran.** The app's typecheck and its 7 unit tests (the metamodel loader against the binding's own `.ecore`, and the
+view against a real Sapwood model). And `run-spa-sapwood.mjs`, 16 checks, passing on its first run: the app built by
+Vite and served by the live server; two Chromium clients log in and open a project seeded with its `.ecore`; A retitles
+`i0` and syncs, B retitles `i1` and syncs (merging A's), A syncs and takes B's; A adds an item and B deletes `i0`, each
+syncing; each page ends holding the other's changes, and the server's head lists two items, without `i0`, with B's title
+for `i1`. All three checks run in CI from this date: the typecheck and tests in `web`, the browser tier in `browser`.
+
+**What it does not show.** A conflict that asks: `sync` uses `PreferLocal`. Edits to numbers, enums, many-valued
+attributes and non-containment references, which the view does not offer, though the binding records them. A project
+whose server holds no `.ecore`, which the app declines. And it publishes nothing: the app is `private`, as the binding
+and `@vellum/client` are.
+
+**Where that leaves this record.** Every phase of §8 is built and run, phase 5 in a browser. What stays is §9.3 to §9.5,
+and publishing, which waits on `@vellum/client`.
+
 ## 12. References
 
 - Sapwood: `README.md`, `docs/spec/sapwood-spec.md` (the vision, *Notifications, adapters and change recording*,
