@@ -48732,4 +48732,12 @@ unchanged, and asserts the text and the enabled button survive; it failed before
 'typed by the user'`) and passes after. This is the intermittent failure `CLAUDE.md` records in this tier at
 `544b2c03` ("a single wait in `run-spa-server-ui.mjs`"), or one like it; that run's log is not available to say which.
 
+**Then CI on `d9b06bdd` failed the `browser` job on a harness defect, also not this change's.** In
+`run-spa-conflict.mjs` the Svelte "pulled" server never started: `repository and admin ports must differ: 46079`. The
+harness's `startServer` took its two ports from two calls to `freePort()`, each of which opens a socket on port 0,
+reads the number and closes it, so the second call can be handed the number the first just released. `freePorts(n)`
+now holds all `n` sockets open until every number is known, and `startServer` takes both ports from one call. Two
+hundred paired allocations gave no collision, and the tier passes locally; the collision itself is too rare to
+reproduce on demand, so the fix is argued from the error message and the code, not from a reproduction.
+
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 17 ledger entries ago.
