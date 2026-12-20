@@ -191,6 +191,22 @@ Dispatch only, like Tessera's, because CENTRAL VERSIONS ARE PERMANENT: a publish
 deleted or re-published, and the sources jar makes the source public. The validated deployment then waits in the
 Portal for someone to press Publish, unless `auto_publish` is ticked.
 
+## npm.yml
+
+### npm.yml §1
+
+Above: `name: npm`
+
+Publish a released version's browser packages to npm under `@emf-vellum` (RELEASING.md, "Publish to npm").
+
+Dispatch only, and a real publish only from a release TAG, because npm versions are permanent. `dry_run` is ticked by
+default and may run on any ref: it does everything a publish does, ending in `npm publish --dry-run`, so the workflow
+can be rehearsed before the first release that uses it. The logic is in `tools/` (`npm-pack.mjs`,
+`npm-rehearsal.mjs`, `npm-publish.mjs`), which run locally as well; the workflow is wiring. `id-token: write` is for
+npm's trusted publishing and the provenance statements, and `NPM_TOKEN` is used only when set, for a first publish
+before npm trusts the workflow for a package. npm 11.5.1 or later is installed because trusted publishing needs it
+and Node 22 ships npm 10.
+
 ## desktop-installers.yml
 
 ### desktop-installers.yml §1

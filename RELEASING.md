@@ -144,3 +144,40 @@ unzip -l target/central-publishing/central-bundle.zip
 The plugin wants a `<server>` with id `central` in `~/.m2/settings.xml` even then; dummy credentials
 do. Check the list against the eighteen above, and that no published POM depends (outside test scope)
 on an artifact the bundle leaves out: such a POM would not resolve from Central.
+
+## Publish to npm
+
+The browser packages (`@emf-vellum/client`, `engine`, `react`, `svelte`, `vue`, `testkit`, `sapwood`: every
+`package.json` not marked `private`) go to npm under the `@emf-vellum` organization, at the release's version: they
+move in lockstep with Maven, and the bump and the gate cover them. Run **npm** (Actions → npm → Run workflow) on the
+release's tag `vX.Y.Z` with **dry run** unticked. It refuses to publish from any ref that is not a `vX.Y.Z` tag, runs
+the gate with `--tag`, builds the engine bundle and every package, runs the same rehearsal CI runs (the packed
+packages installed into an empty project and checked), and publishes them dependencies first with
+`tools/npm-publish.mjs`. A version already on npm is skipped, so a run that stopped half way is finished by running
+it again.
+
+**npm versions are permanent**: a published version can be deprecated but never replaced, and unpublishing is
+limited and leaves the version number used. Every publish from the workflow carries a **provenance** statement
+linking the tarball to the run that built it.
+
+**Rehearse** with **dry run** ticked, on any branch or tag: everything above, then `npm publish --dry-run` for each
+package. Locally, `node tools/npm-rehearsal.mjs` and `node tools/npm-publish.mjs --dry-run` do the same without the
+workflow.
+
+### One-time setup
+
+The workflow authenticates by **trusted publishing**: npm accepts a short-lived token GitHub Actions issues to this
+repository's `npm.yml`, so nothing is stored. npm trusts a workflow per package, and when this was written npm's
+settings page for that existed only for a package already on the registry. So the first publish uses a token:
+
+1. On npmjs.com, as an owner of the `emf-vellum` organization, create a **granular access token** with read and
+   write access to the `@emf-vellum` scope's packages (and permission to bypass two-factor authentication for
+   publishing, which an automated publish needs). Add it to this repository as the secret **`NPM_TOKEN`**.
+2. Run **npm** on the release tag with **dry run** unticked. It publishes all seven.
+3. For each of the seven packages, on npmjs.com: *Settings → Trusted publishing → GitHub Actions*, with
+   organization or user `sdybiec`, repository `Vellum` and workflow `npm.yml`.
+4. Delete the `NPM_TOKEN` secret, and revoke the token on npmjs.com. Later releases publish through trusted
+   publishing alone.
+
+If npm lets you add a trusted publisher before a package's first version, skip the token: do step 3 first.
+

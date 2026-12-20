@@ -48772,3 +48772,31 @@ typecheck, the starter app's build and its emitted bundles) and exited 1; the ma
 has a dry run for that.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 18 ledger entries ago.
+
+## 2026-12-20 — A workflow that publishes the npm packages, and has not yet published anything
+
+Step 4 of the npm plan, the last. Nothing is published by it: the workflow runs only by hand, and a real publish only
+from a release tag.
+
+**The shape.** `npm.yml` is dispatch-only, like `central.yml`, because npm versions are permanent. It has one input,
+`dry_run`, ticked by default and allowed on any ref, so the workflow can be rehearsed before the release that first
+uses it; unticked it refuses anything but a `vX.Y.Z` tag. It runs the release gate (with `--tag` when publishing),
+builds the engine bundle and every package, runs `tools/npm-rehearsal.mjs`, and then `tools/npm-publish.mjs`, which packs
+with `tools/npm-pack.mjs` (so what is published is what the rehearsal installed) and publishes dependencies first. A
+version npm already has is skipped, so a run that stopped between two packages is finished by running it again. The
+logic is in `tools/` and runs locally; the workflow is wiring, which is `ReleaseGate.java`'s rule for the same reason.
+
+**Authentication is trusted publishing**, with `id-token: write` and npm 11.5.1 or later installed over Node 22's
+npm 10, so no token is stored and every publish carries a provenance statement. When this was written npm offered its
+trusted-publisher setting only on a package's own settings page, which a package has only once it exists, so the first
+publish takes a granular token from an `NPM_TOKEN` secret and `RELEASING.md` says to delete it afterwards. That is a
+reading of npm's documentation at the time and not something this session could try: if npm allows a trusted publisher
+before the first version, the token is never needed, and `RELEASING.md` says so.
+
+**What ran.** `node tools/npm-publish.mjs --dry-run` locally: all seven packages packed, none on the registry (each
+`npm view` answered 404, which the script reads as "not published" and any other failure as an error), and
+`npm publish --dry-run` for each. The docs site builds strict with the new page, "Use the browser packages", which
+says the packages are not on npm yet; that note has to go when the first publish happens. The workflow itself has not
+run: a dispatch from this branch is the next check, and only the owner can make the first real publish.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 19 ledger entries ago.

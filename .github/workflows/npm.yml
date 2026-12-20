@@ -1,0 +1,79 @@
+# Why: docs/design/ci.md, "npm.yml §1".
+name: npm
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build, rehearse and ask npm what it would publish, without publishing (any branch or tag)'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write                # npm trusted publishing and provenance: an OIDC token, nothing stored
+
+concurrency:
+  group: npm-${{ github.ref }}
+  cancel-in-progress: false      # never cancel a run that may be half-published
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the ref
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$DRY_RUN" != "true" ] && { [ "$REF_TYPE" != "tag" ] || ! [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; }; then
+            echo "::error::Publish only from a release tag vX.Y.Z (Use workflow from: Tags), not '$REF_NAME'. npm versions are permanent. A dry run may use any ref."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
+      - name: npm with trusted publishing
+        run: npm install -g npm@^11.5.1 && npm --version
+
+      - name: Every stated version agrees (and with the tag, when publishing)
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then java tools/ReleaseGate.java; else java tools/ReleaseGate.java --tag "$GITHUB_REF_NAME"; fi
+
+      - name: Build the transpiled engine bundle
+        run: mvn -B -ntp -Pweb-engine-mergecore -pl vellum-engine-mergecore package -DskipTests
+
+      - name: Install and build every package, dependencies first
+        run: |
+          for p in client react svelte vue testkit sapwood; do
+            npm --prefix "vellum-$p-web" ci
+            npm --prefix "vellum-$p-web" run build
+          done
+
+      - name: 'Rehearse: install the packed packages into an empty project'
+        run: node tools/npm-rehearsal.mjs
+
+      - name: Publish
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          # Only for a first publish, before npm trusts this workflow for a package (RELEASING.md, "Publish to npm").
+          # Empty otherwise, and trusted publishing is used.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then node tools/npm-publish.mjs --dry-run; else node tools/npm-publish.mjs; fi
