@@ -48678,7 +48678,10 @@ example resolves the binding through `dist`, so the dist freshness guard covers 
 typechecks and tests; `create-vellum-app`'s tests (24) and `verify` (12 of 12, each generated app's build emitting the
 three bundles through the package's plugin); the testkit's suites (240, and 5 engine-backed loader tests); the
 binding's typecheck, tests (12) and dry-run pack; the example's Vite build with the bundles emitted; the release gate.
-The full sweep follows.
+The first full sweep, on `ec07097c`, passed 62 of 64 and failed two, both this entry's: the testkit's new test used
+`process`, which the engine tests' typecheck does not type, and `run-testkit-engine.mjs` ran 42 checks where the
+verification map said 41. The test reaches the environment through `globalThis`; the map's row, its live-browser total
+(now 361 + 78 torture = 439) and the falsification row that injects into that total moved by one.
 
 **What it does not do.** Publish anything, or make the packages installable from a registry: `@emf-vellum/react`,
 `svelte`, `vue` and `testkit` still depend on `@emf-vellum/client` by `file:`, which steps 2 and 3 turn into version

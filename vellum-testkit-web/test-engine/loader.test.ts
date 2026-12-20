@@ -27,12 +27,14 @@ describe("loadEngineBundle", () => {
   });
 
   it("finds the bundles through @emf-vellum/engine when it is given no directory", () => {
-    const saved = process.env.VELLUM_ENGINE_BUNDLE_DIR;
-    delete process.env.VELLUM_ENGINE_BUNDLE_DIR;
+    // The engine tests are typechecked without Node's types, so the environment is reached through globalThis.
+    const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+    const saved = env.VELLUM_ENGINE_BUNDLE_DIR;
+    delete env.VELLUM_ENGINE_BUNDLE_DIR;
     try {
       expect(typeof loadEngineBundle().mergeJson).toBe("function");
     } finally {
-      if (saved !== undefined) process.env.VELLUM_ENGINE_BUNDLE_DIR = saved;
+      if (saved !== undefined) env.VELLUM_ENGINE_BUNDLE_DIR = saved;
     }
   });
 
