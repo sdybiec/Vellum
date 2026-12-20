@@ -16,6 +16,7 @@
     "@emf-sapwood/core": "0.5.0",
     "@emf-sapwood/xmi": "0.5.0",
     "@emf-vellum/client": "file:../vellum-client-web",
+    "@emf-vellum/engine": "file:../vellum-engine-npm",
     "@emf-vellum/sapwood": "file:../vellum-sapwood-web"
   },
   "devDependencies": {

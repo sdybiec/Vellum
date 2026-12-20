@@ -19,9 +19,6 @@ const TEMPLATES = fileURLToPath(new URL("../templates/", import.meta.url));
 /** The checkout this scaffolder ships inside — the source of the `@emf-vellum/*` packages a generated app links to. */
 export const CHECKOUT_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
-/** The J2CL bundle output directory, relative to the checkout root. Mirrors the examples' `engine-bundle-dir.mjs`. */
-export const ENGINE_BUNDLE_DIR = "vellum-engine-mergecore/target/vellum-engine-mergecore-1.1.0/";
-
 /**
  * The three supported frameworks. `adapterDir` and `exampleDir` name this checkout's packages: the first is what a
  * generated app depends on, the second is what its shared wiring is copied from (and drift-checked against).
@@ -65,10 +62,8 @@ export const FRAMEWORKS = {
  */
 export const BASE_SHARED = {
   "public/sw.js": "vellum-example-spa/public/sw.js",
-  "src/engine-bundles.ts": "vellum-example-spa/src/engine-bundles.ts",
   "src/engine.worker.ts": "vellum-example-spa/src/engine.worker.ts",
   "src/targets.ts": "vellum-example-spa-vue/src/targets.ts",
-  "vite-plugin-vellum-engine.mjs": "vellum-example-spa/vite-plugin-vellum-engine.mjs",
 };
 
 /** npm package names are lowercase, and the app name also becomes an IndexedDB database name — keep it boring. */
@@ -150,7 +145,7 @@ export function scaffold({
     __SERVER_URL__: serverUrl,
     __VELLUM_CLIENT__: `file:${linkPath(dir, join(checkoutRoot, "vellum-client-web"), checkoutRoot)}`,
     __VELLUM_ADAPTER__: `file:${linkPath(dir, join(checkoutRoot, spec.adapterDir), checkoutRoot)}`,
-    __ENGINE_BUNDLE_DIR__: `${linkPath(dir, join(checkoutRoot, ENGINE_BUNDLE_DIR), checkoutRoot)}/`,
+    __VELLUM_ENGINE__: `file:${linkPath(dir, join(checkoutRoot, "vellum-engine-npm"), checkoutRoot)}`,
     __FRAMEWORK__: framework,
     __MAIN_EXT__: spec.mainExt,
   };

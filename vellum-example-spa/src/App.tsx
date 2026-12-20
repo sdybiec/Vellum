@@ -19,7 +19,7 @@ import {
 } from "@emf-vellum/client";
 import { VellumProvider } from "@emf-vellum/react";
 import { DEFAULT_BRANCH, DiagnosticsRecorder, recordingRpc } from "@emf-vellum/client";
-import { ENGINE_BUNDLE_URLS } from "./engine-bundles";
+import { ENGINE_BUNDLE_URLS } from "@emf-vellum/engine";
 import { LoginForm } from "./components/LoginForm";
 import { ProjectList } from "./components/ProjectList";
 import { LocalCatalog } from "./components/LocalCatalog";

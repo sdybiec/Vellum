@@ -465,10 +465,15 @@ jobs:
           npm --prefix vellum-example-spa-vue run typecheck
           npm --prefix vellum-example-spa-vue test
 
-      # Why: docs/design/ci.md, "The Sapwood example".
+      # Why: docs/design/ci.md, "The engine package". No install: it has no dependencies.
+      - name: '@emf-vellum/engine — test'
+        run: npm --prefix vellum-engine-npm test
+
+      # Why: docs/design/ci.md, "The Sapwood example". The example links the binding's dist, so it is built first.
       - name: '@emf-vellum/example-sapwood — install, typecheck, test'
         run: |
           npm --prefix vellum-sapwood-web ci
+          npm --prefix vellum-sapwood-web run build
           npm --prefix vellum-example-sapwood ci
           npm --prefix vellum-example-sapwood run typecheck
           npm --prefix vellum-example-sapwood test
@@ -659,6 +664,7 @@ jobs:
           npm --prefix vellum-example-spa-svelte ci
           npm --prefix vellum-example-spa-vue ci
           npm --prefix vellum-sapwood-web ci
+          npm --prefix vellum-sapwood-web run build
           npm --prefix vellum-example-sapwood ci
 
       - name: 'SPA: offline editor through its UI (proxy)'

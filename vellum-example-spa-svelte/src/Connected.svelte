@@ -22,7 +22,7 @@
   } from "@emf-vellum/client";
   import { setVellumClient } from "@emf-vellum/svelte";
   import { createEventDispatcher, onMount } from "svelte";
-  import { ENGINE_BUNDLE_URLS } from "./engine-bundles";
+  import { ENGINE_BUNDLE_URLS } from "@emf-vellum/engine";
   import ProjectList from "./components/ProjectList.svelte";
   import LocalCatalog from "./components/LocalCatalog.svelte";
   import ProjectDetail from "./components/ProjectDetail.svelte";

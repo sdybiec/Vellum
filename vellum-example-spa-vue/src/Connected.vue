@@ -22,7 +22,7 @@ import {
   DEFAULT_BRANCH,
 } from "@emf-vellum/client";
 import { provideVellumClient } from "@emf-vellum/vue";
-import { ENGINE_BUNDLE_URLS } from "./engine-bundles";
+import { ENGINE_BUNDLE_URLS } from "@emf-vellum/engine";
 import ProjectList from "./components/ProjectList.vue";
 import LocalCatalog from "./components/LocalCatalog.vue";
 import ProjectDetail from "./components/ProjectDetail.vue";

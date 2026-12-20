@@ -1,0 +1,51 @@
+{
+  "name": "@emf-vellum/engine",
+  "version": "0.1.0",
+  "license": "EPL-2.0",
+  "description": "Vellum's transpiled merge engine for the browser (the three J2CL bundles @emf-vellum/client runs in a Web Worker), and a Vite plugin that serves them.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.mjs"
+    },
+    "./vite": {
+      "types": "./vite.d.ts",
+      "default": "./vite.mjs"
+    },
+    "./bundles": {
+      "types": "./bundles.d.ts",
+      "default": "./bundles.mjs"
+    }
+  },
+  "files": [
+    "bundles",
+    "index.mjs",
+    "index.d.ts",
+    "vite.mjs",
+    "vite.d.ts",
+    "bundles.mjs",
+    "bundles.d.ts",
+    "engine-bundle-dir.mjs",
+    "README.md"
+  ],
+  "scripts": {
+    "prepack": "node prepack.mjs",
+    "postpack": "node -e \"require('node:fs').rmSync('bundles',{recursive:true,force:true})\"",
+    "test": "node --test test/engine.test.mjs"
+  },
+  "peerDependencies": {
+    "vite": ">=5"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sdybiec/Vellum.git",
+    "directory": "vellum-engine-npm"
+  },
+  "homepage": "https://sdybiec.github.io/Vellum/"
+}

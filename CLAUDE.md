@@ -31,7 +31,7 @@ mvn -B -ntp install -DskipTests                      # ~/.m2 + every module's ta
 mvn -Pweb-engine-mergecore -pl vellum-engine-mergecore clean package -DskipTests
 mvn -pl repository-dist -am package -DskipTests       # the SERVER dist — a second freshness guard
 npm --prefix vellum-client-web/e2e ci                # NOT vellum-client-web — see below
-for p in client react svelte vue testkit; do npm --prefix vellum-$p-web run build; done   # in THAT order
+for p in client react svelte vue testkit sapwood; do npm --prefix vellum-$p-web run build; done   # in THAT order
 ```
 
 - **No `~/.m2/toolchains.xml`** → both Tycho tiers fail at 10–80 s with `No toolchain found for type jdk`. The
@@ -198,7 +198,7 @@ not `verify`.**
 means the job it became: `java`/`postgres`/`checks`, `workbench`, `browser`, `web`, `browser`, `browser`,
 `windows`. That consolidation replaced checks rather than adding any, so the count below did not move.
 
-The number of checks in the gate is whatever `--list` says — **63 at the commit that added the Sapwood example's three checks**, from 60, which
+The number of checks in the gate is whatever `--list` says — **64 at the commit that added the `@emf-vellum/engine` package's tests**, from 63 at the commit that added the Sapwood example's three checks, from 60, which
 this paragraph had not caught up with (it still said 59), from 59 at the commit that added the testkit's real-engine suite to `browser-e2e`, from 58 at
 the commit that removed the in-place merge and its two off-switch runs, from 60
 at the commit that added the merge-overlay runs to `supply-chain` and `rcp-resolve`, from 58 at the commit that added
@@ -206,7 +206,7 @@ the project-settings browser tier to `browser-e2e`, from 57 at the commit that a
 the docs site's build to `supply-chain`, from 56 at the
 commit that gave `repository-rcp/emf-codegen` its own job in `rcp-resolve`, from 55 at the commit that made live models the default and added their off-switch run to it, from 54 at the commit that added `DisplayThreadTransportCallsTest` to it, from 53, from 52 at
 `6a5c2490`, from 51, from 50 for most of this branch's life. Do not maintain a
-list of them by hand; it was wrong in both directions when it was hand-maintained. Treat the 63 as a dated
+list of them by hand; it was wrong in both directions when it was hand-maintained. Treat the 64 as a dated
 observation and `--list` as the authority, for the same reason the torture totals below are dated: this
 paragraph said 50 while the tree held 51, because a tier was added (`run-parity-conformance.mjs`, in `8d9fe69`)
 and the sentence warning against hand-maintained lists was itself a hand-maintained count. **It then did it
@@ -237,7 +237,8 @@ which is the only workflow with both the Maven-built engine bundle and the npm-i
 61st, 62nd and 63rd are the Sapwood example's (`vellum-example-sapwood`, ADR 0022 phase 5): its typecheck and its tests in
 the `web` job, and `run-spa-sapwood.mjs` in `browser`, two Chromium clients editing one project as a Sapwood model. The
 paragraph had stood at 59 while `--list` said 60, one more count here gone stale; the 60th was not traced. Both
-halves moved. The
+halves moved. The 64th is `@emf-vellum/engine`'s own tests in the `web` job: the package that carries the engine's bundles and
+its Vite plugin, which the example apps and the templates import instead of each holding a copy. Both halves moved. The
 anchor is a commit reference rather than a hash because the count changes *in* the commit that adds a
 tier, so a hash written here would always name the state before the change it describes. The workflow count is the stable half
 — a new *workflow* is a change to what the gate is, a new check inside one is Tuesday.

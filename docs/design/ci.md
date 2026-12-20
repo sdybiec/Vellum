@@ -1328,3 +1328,22 @@ import of Sapwood and of `@emf-vellum/client` to the app's copy: two copies of S
 from one not an `EObject` to the other, which is how the spike's tests once all failed (ADR 0022 §11j).
 
 What this does not cover: the binding's own test suite, which still runs only by hand.
+
+SINCE THE NPM PREPARATION THE BINDING IS BUILT. `@emf-vellum/sapwood` now publishes `dist/`, like the other packages, so
+both steps run its `build` after its install and before the app's: the app resolves the binding through `dist`, and the
+dist freshness guard covers it as it covers every `file:`-linked dist.
+
+## The engine package
+
+Written 2026-12-20, not moved from a workflow comment. Above: `@emf-vellum/engine — test` in the `web` job.
+
+`vellum-engine-npm` is `@emf-vellum/engine`: the three transpiled J2CL bundles, packed into the package by `prepack`,
+and the `vellumEngine()` Vite plugin that serves them. Until it, each of the four example apps and the `_base` template
+held its own copy of the plugin, of a `src/engine-bundles.ts` holding the bundle URLs, and of an `engine-bundle-dir.mjs`
+naming the Maven output; a drift test kept the copies equal. Now they import the plugin and the URLs from the package,
+and the package is the one place the bundle directory is named. In this repository it finds the Maven output; an
+installed copy finds the `bundles/` that `prepack` wrote.
+
+Its tests are pure (the URL list, the ordering of hashed and packaged names, the refusals), so the step needs no
+install and no engine build. The apps' own steps are what show the plugin works: `create-vellum-app`'s `verify`
+asserts each generated app's build emits the three bundles, and the `run-spa-*` tiers load them in a browser.

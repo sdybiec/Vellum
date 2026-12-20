@@ -39,7 +39,8 @@ describe.each(Object.keys(FRAMEWORKS))("the %s template", (framework) => {
     for (const [templatePath, examplePath] of Object.entries(spec.shared)) {
       shared[templatePath] = `${spec.exampleDir}/${examplePath}`;
     }
-    expect(Object.keys(shared).length).toBeGreaterThan(4);
+    // Three from `_base` and one per framework since the engine plugin moved into `@emf-vellum/engine`.
+    expect(Object.keys(shared).length).toBeGreaterThanOrEqual(4);
 
     for (const [generated, source] of Object.entries(shared)) {
       const mine = readFileSync(join(app, generated), "utf8");
@@ -49,14 +50,15 @@ describe.each(Object.keys(FRAMEWORKS))("the %s template", (framework) => {
     }
   });
 
-  it("does not claim to share the one file that is genuinely per-checkout", () => {
-    // The other half of the guard above: `engine-bundle-dir.mjs` is deliberately *not* in the shared set, and it had
-    // better actually differ — otherwise the shared set is understating what is copied and the comparison above is
-    // proving less than it looks.
-    const mine = readFileSync(join(app, "engine-bundle-dir.mjs"), "utf8");
-    const theirs = readFileSync(join(CHECKOUT_ROOT, spec.exampleDir, "engine-bundle-dir.mjs"), "utf8");
-    expect(mine).not.toBe(theirs);
-    expect(Object.keys(BASE_SHARED)).not.toContain("engine-bundle-dir.mjs");
+  it("takes the engine and its Vite plugin from the checkout's @emf-vellum/engine, not from a copy", () => {
+    // Until the engine became a package, the plugin and a per-checkout `engine-bundle-dir.mjs` were copied into every
+    // app. Neither may come back: the package is the one place the bundle directory is named.
+    const pkg = JSON.parse(readFileSync(join(app, "package.json"), "utf8"));
+    expect(pkg.dependencies["@emf-vellum/engine"]).toBe(`file:${join(CHECKOUT_ROOT, "vellum-engine-npm").split("\\").join("/")}`);
+    expect(readFileSync(join(app, "vite.config.ts"), "utf8")).toContain('from "@emf-vellum/engine/vite"');
+    for (const gone of ["engine-bundle-dir.mjs", "vite-plugin-vellum-engine.mjs", "src/engine-bundles.ts"]) {
+      expect(existsSync(join(app, gone)), `${gone} is back`).toBe(false);
+    }
   });
 
   it("pins the same dependency versions as the example app", () => {
@@ -140,9 +142,7 @@ describe("the scaffolder's contract", () => {
       scaffold({ target: inside, framework: "react", appName: "app", force: true });
       const pkg = JSON.parse(readFileSync(join(inside, "package.json"), "utf8"));
       expect(pkg.dependencies["@emf-vellum/client"]).toBe("file:../vellum-client-web");
-      expect(readFileSync(join(inside, "engine-bundle-dir.mjs"), "utf8")).toContain(
-        '"../vellum-engine-mergecore/target/',
-      );
+      expect(pkg.dependencies["@emf-vellum/engine"]).toBe("file:../vellum-engine-npm");
     } finally {
       rmSync(inside, { recursive: true, force: true });
     }

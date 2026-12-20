@@ -28,17 +28,18 @@ cd <your vellum checkout>
 mvn -Pweb-engine-mergecore -pl vellum-engine-mergecore package -DskipTests
 ```
 
-`engine-bundle-dir.mjs` points at the output directory of the checkout this app was generated from. If you move
-either one, that file is the single line to fix.
+`package.json` links `@emf-vellum/engine`, `@emf-vellum/client` and the adapter to the checkout this app was
+generated from with `file:` specs, and the engine package finds the bundles in that checkout. If you move either
+one, those three lines are what to fix.
 
-Three files carry the wiring, and they are copied verbatim from Vellum's own example apps — a drift test in the
-Vellum repository fails if they diverge, so they are safe to leave alone:
+The wiring is the engine package's Vite plugin (`vellumEngine()` in `vite.config.ts`, which serves the three
+transpiled bundles at stable URLs in dev and copies them into `dist/engine/` on build) and two files copied verbatim
+from Vellum's own example apps — a drift test in the Vellum repository fails if they diverge, so they are safe to
+leave alone:
 
 | File | What it does |
 | --- | --- |
-| `vite-plugin-vellum-engine.mjs` | Finds the three transpiled bundles, orders them, and serves them at stable URLs (in dev; copies them into `dist/engine/` on build). |
 | `src/engine.worker.ts` | The classic Web Worker that `importScripts` those bundles and runs the engine. |
-| `src/engine-bundles.ts` | The bundle URLs, shared by the plugin and the app. |
 
 `worker.format: "iife"` in `vite.config.ts` is what keeps the worker *classic* — a module worker cannot
 `importScripts`, and the failure is a runtime error rather than a build error, so leave that setting alone too.

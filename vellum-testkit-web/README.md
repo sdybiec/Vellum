@@ -44,7 +44,7 @@ test is about, do not approximate it: run the real engine.
 import { loadEngineBundle } from "@emf-vellum/testkit/engine";   // Node only
 import { openTestWorkspace, expectWellFormed } from "@emf-vellum/testkit";
 
-const engine = loadEngineBundle(BUNDLE_DIR);   // the directory your app's engine-bundle-dir.mjs names
+const engine = loadEngineBundle();   // the bundles @emf-vellum/engine carries; or pass a directory
 const ws = await openTestWorkspace({ engine, initial });
 ```
 

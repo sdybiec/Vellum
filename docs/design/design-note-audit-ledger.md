@@ -48629,3 +48629,59 @@ an npm token as a repository secret, a publish step in the release workflow, and
 before the packages that depend on it).
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 15 ledger entries ago.
+
+## 2026-12-20 — `@emf-vellum/engine`, and the JavaScript packages made ready for npm
+
+On 2026-12-17 the owner kept the JavaScript packages off npm; on 2026-12-20 the owner decided to publish them, after
+the scope rename above, and accepted a four-step plan: (1) a package for the engine and every package made publishable,
+(2) the packages' versions moved in lockstep with the Maven version by the bump and checked by the release gate, (3) a
+CI tier that installs the packed tarballs into an empty project, and (4) a publish workflow with npm trusted publishing
+and provenance. This entry is step 1. Nothing is published by it.
+
+**The engine is a package, `@emf-vellum/engine` (`vellum-engine-npm`).** The three J2CL bundles were never anything an
+app could install: each of the four example apps and `create-vellum-app`'s `_base` template carried its own copy of a
+Vite plugin (`vite-plugin-vellum-engine.mjs`), of the bundle URLs (`src/engine-bundles.ts`) and of a per-checkout
+`engine-bundle-dir.mjs`, and a drift test kept the copies equal. The package now carries the plugin
+(`@emf-vellum/engine/vite`), the URLs (`@emf-vellum/engine`) and the lookup (`@emf-vellum/engine/bundles`). `npm pack`
+copies the Maven output into `bundles/` under fixed names and removes it afterwards; in this repository the package
+reads the Maven output directly, and prefers it whenever it exists, so a `bundles/` left by an interrupted pack is never
+loaded in place of the engine the tree builds. The bundle directory is now named in one file,
+`vellum-engine-npm/engine-bundle-dir.mjs`, which the bump's existing `**/*.mjs` rewrite covers; `create-vellum-app`'s
+`scaffold.mjs` no longer names it. The directory is `vellum-engine-npm` rather than the `vellum-*-web` the other packages
+use, because `vellum-engine-web` is the Maven module that transpiles the engine.
+
+**The apps and templates import it.** Twelve copied files are gone (three per example) and three from the template.
+The examples link the package by `file:`; a generated app gets a `file:` link to the checkout's `vellum-engine-npm` in
+place of its `engine-bundle-dir.mjs`, so its one local detail is now a `package.json` line. `scaffold.test.mjs`'s
+"does not claim to share the per-checkout file" test, whose file no longer exists, became a test that the generated app
+links the package, imports the plugin from it, and holds none of the three removed files. Its first run failed on a real
+leftover: `_base/src/engine-bundles.ts` had survived the first pass, and the test is what found it. The drift test's
+floor on the number of shared files moved from more than four to at least four, because two of the five it counted
+are the ones now in the package; that is a change to what a check asserts, made because the files it counted moved
+rather than to make it pass.
+
+**The testkit is publishable and finds the engine itself.** `loadEngineBundle()` with no argument now uses
+`@emf-vellum/engine`'s bundles when that package is installed (an optional peer; a devDependency here), after an
+explicit directory and `VELLUM_ENGINE_BUNDLE_DIR`. `private` is gone. The new test that it loads with neither was
+falsified by removing the default: it failed, and passed again once restored (`cmp`-checked).
+
+**The Sapwood binding builds to `dist/`.** `@emf-vellum/sapwood` exported its TypeScript sources, which only a bundler
+configured for it could read. It now builds with `tsconfig.build.json`, exports `dist/`, is `0.1.0` and not `private`,
+and takes `@emf-sapwood/core` as a peer (`^0.5.0`) so an app holds one copy of Sapwood (ADR 0022 §11j). Both CI steps
+that install it now build it before the example, and `CLAUDE.md`'s provisioning loop builds it after the testkit. The
+example resolves the binding through `dist`, so the dist freshness guard covers it with no change to the guard.
+
+**One check added.** `@emf-vellum/engine — test` in the `web` job runs the package's five pure tests; `--list` says 64.
+`CLAUDE.md`'s count and `docs/design/ci.md` ("The engine package") moved with it.
+
+**What ran.** The engine package's tests and dry-run pack (12 files, 590 kB packed, 6.3 MB unpacked); the four examples'
+typechecks and tests; `create-vellum-app`'s tests (24) and `verify` (12 of 12, each generated app's build emitting the
+three bundles through the package's plugin); the testkit's suites (240, and 5 engine-backed loader tests); the
+binding's typecheck, tests (12) and dry-run pack; the example's Vite build with the bundles emitted; the release gate.
+The full sweep follows.
+
+**What it does not do.** Publish anything, or make the packages installable from a registry: `@emf-vellum/react`,
+`svelte`, `vue` and `testkit` still depend on `@emf-vellum/client` by `file:`, which steps 2 and 3 turn into version
+ranges and test from the packed tarballs.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 16 ledger entries ago.
