@@ -9,7 +9,7 @@ import {
   writeEntry,
 } from "../workspace/snapshot-journal.js";
 import type { PendingLogStore, PendingLogHeader } from "../pending/store.js";
-import type { CommitReceipt } from "../endpoint.js";
+import type { CommitReceipt, ShareOptions } from "../endpoint.js";
 import { ConflictError, LeaseExpiredError, SyncNotConvergedError } from "../errors.js";
 import { SyncRetry } from "./sync-retry.js";
 import type { EngineHost } from "./host.js";
@@ -96,8 +96,11 @@ export interface SyncEndpoint {
   checkout(projectId: string, branch: string): Promise<{ project: unknown; version: string }>;
   /** Materializes the full project state at a specific past `version` — `{ project, version }`. */
   checkoutVersion(projectId: string, version: string): Promise<{ project: unknown; version: string }>;
-  /** Creates a new project from an initial state — returns its first `{ version }`. */
-  share(projectId: string, initial: unknown, log: WireLog): Promise<{ version: string }>;
+  /**
+   * Creates a new project from an initial state — returns its first `{ version }`. `options` records the project's
+   * metamodel id, content-type and containment policy ({@link ShareOptions}); an endpoint may ignore what it can't keep.
+   */
+  share(projectId: string, initial: unknown, log: WireLog, options?: ShareOptions): Promise<{ version: string }>;
   commit(
     projectId: string,
     branch: string,
@@ -392,14 +395,20 @@ export class WorkspaceHost {
    * Creates a new project on the server from `initial` (`WorkspaceSdk.share`), then opens the local workspace at the
    * returned first version. Refuses if a workspace already exists locally for this project (share creates; use
    * {@link checkout} / {@link open} for one you already have). Returns the new project's version.
+   *
+   * `options` records the project's metamodel id (ADR 0008), content-type (ADR 0014) and containment policy, as the
+   * Java client's share does; without a metamodel id, a client that opens the project later can't tell which
+   * metamodel to read it with.
    */
-  async share(initial: unknown, message = "share"): Promise<{ version: string }> {
+  async share(initial: unknown, message = "share", options?: ShareOptions): Promise<{ version: string }> {
     if (this.session) throw new Error(`workspace ${this.deps.projectId} is already open — share creates a new project`);
     if (await this.deps.store.readSnapshot(this.slot)) {
       throw new Error(`project ${this.deps.projectId} already exists locally — checkout/open instead of share`);
     }
     const log: WireLog = { author: this.author, timestamp: null, message };
-    const receipt = await this.deps.endpoint.share(this.deps.projectId, initial, log);
+    const receipt = options === undefined
+      ? await this.deps.endpoint.share(this.deps.projectId, initial, log)
+      : await this.deps.endpoint.share(this.deps.projectId, initial, log, options);
     await this.open(initial, receipt.version);
     return { version: receipt.version };
   }
@@ -1245,6 +1254,17 @@ export class WorkspaceHost {
 /** The host verbs that mutate the workspace / touch the server and must run under the write lock (see {@link createWorkspaceHostEngine}). */
 export const WORKSPACE_HOST_MUTATING_METHODS: readonly string[] = ["open", "share", "checkout", "checkoutVersion", "record", "update", "resolve", "resolveKeepingTheirs", "commit", "commitWithRebase", "syncLocked", "revert", "clearStuckCommit", "forget", "createBranch", "mergeFrom"];
 
+/** The {@link ShareOptions} an engine call carried, keeping only the string fields it may hold. */
+function shareOptions(options: unknown): ShareOptions | undefined {
+  if (options === undefined || options === null || typeof options !== "object") return undefined;
+  const given = options as Record<string, unknown>;
+  const out: ShareOptions = {};
+  for (const key of ["metamodel", "contentType", "containment"] as const) {
+    if (typeof given[key] === "string") out[key] = given[key] as string;
+  }
+  return out;
+}
+
 /**
  * Builds the worker {@link EngineHost} over a {@link WorkspaceHost}: the high-level SDK verb table `serveEngine`
  * dispatches to — `open` / `share` / `checkout` / `checkoutVersion` / `record` / `update` / `resolve` / `commit` /
@@ -1257,8 +1277,8 @@ export function createWorkspaceHostEngine(host: WorkspaceHost): EngineHost {
   return {
     open: (initialBase?: unknown, initialVersion?: unknown): Promise<void> =>
       host.open(initialBase, initialVersion === undefined ? undefined : String(initialVersion)),
-    share: (initial: unknown, message?: unknown): Promise<{ version: string }> =>
-      host.share(initial, message === undefined ? undefined : String(message)),
+    share: (initial: unknown, message?: unknown, options?: unknown): Promise<{ version: string }> =>
+      host.share(initial, message === undefined ? undefined : String(message), shareOptions(options)),
     checkout: (): Promise<void> => host.checkout(),
     checkoutVersion: (version: unknown): Promise<{ version: string }> => host.checkoutVersion(String(version)),
     revert: (): Promise<void> => host.revert(),

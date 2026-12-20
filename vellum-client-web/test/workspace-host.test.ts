@@ -15,6 +15,7 @@ import {
 } from "../src/runtime/workspace-host.js";
 import { FakeBundle, FakeSession } from "./fake-engine.js";
 import { SnapshotJournalError, entrySlot } from "../src/workspace/snapshot-journal.js";
+import type { ShareOptions } from "../src/endpoint.js";
 import type { WorkspaceSession } from "../src/runtime/engine.js";
 import {
   ConflictError,
@@ -68,9 +69,9 @@ class FakeEndpoint implements SyncEndpoint {
     this.checkoutVersionArgs = version;
     return { project: { elements: ["old"] }, version };
   }
-  shared: { initial: unknown; log: WireLog } | null = null;
-  async share(_projectId: string, initial: unknown, log: WireLog): Promise<{ version: string }> {
-    this.shared = { initial, log };
+  shared: { initial: unknown; log: WireLog; options?: ShareOptions } | null = null;
+  async share(_projectId: string, initial: unknown, log: WireLog, options?: ShareOptions): Promise<{ version: string }> {
+    this.shared = options === undefined ? { initial, log } : { initial, log, options };
     return { version: "v1" };
   }
   keys: Array<string | undefined> = [];
@@ -243,6 +244,20 @@ describe("WorkspaceHost — async stores around the session", () => {
     expect(decoder.decode((await store.readSnapshot(store.projectSlot("proj")))!)).toBe(
       JSON.stringify({ elements: ["seed"] }),
     );
+  });
+
+  it("share records the metamodel id, content-type and containment it's given", async () => {
+    const { host, endpoint } = makeHost();
+    await host.share({ elements: [] }, "first", { metamodel: "http://example.com/library", contentType: "library" });
+    expect(endpoint.shared?.options).toEqual({ metamodel: "http://example.com/library", contentType: "library" });
+  });
+
+  it("the engine's share passes the options a worker call carried, keeping only their string fields", async () => {
+    const { host, endpoint } = makeHost();
+    const engine = createWorkspaceHostEngine(host);
+    await engine.share!({ elements: [] }, undefined, { metamodel: "http://example.com/library", containment: 3 });
+    expect(endpoint.shared?.options).toEqual({ metamodel: "http://example.com/library" });
+    expect(endpoint.shared?.log.message).toBe("share");
   });
 
   it("share refuses when a workspace already exists locally", async () => {
