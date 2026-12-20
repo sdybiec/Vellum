@@ -384,7 +384,10 @@ test). Believe the list, not the docstring.
 Cambium's shape, so both projects are bumped the same way. `tycho-versions-plugin` does the 62 structural files
 (every pom, 13 `MANIFEST.MF`, 6 `feature.xml`/`.product`) and Ant does the 16 the gate lists and no plugin owns
 (this project's own coordinates in the IDE's target definition, the engine-bundle directory in the scripts, the
-server jar's name in `ChildProcessLauncherTest`). Ant runs inside Maven, so no `sed`, no `sh`, no second `mvn`. It
+server jar's name in `ChildProcessLauncherTest`), plus the publishable npm packages' versions and every lockfile
+entry that links them, which move in lockstep with Maven since 2026-12-20 (the gate's rule 7 holds every `package.json`
+not marked `private` to the Maven version, so a new package missing from the profile's list of names is a bump the
+gate refuses). Ant runs inside Maven, so no `sed`, no `sh`, no second `mvn`. It
 refuses a missing `-Dnewversion` and a version this project already states, both before anything is rewritten.
 Then run the gate: it is the check that the bump was complete, and this is what makes it complete.
 

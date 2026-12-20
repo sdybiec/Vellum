@@ -48688,3 +48688,34 @@ verification map said 41. The test reaches the environment through `globalThis`;
 ranges and test from the packed tarballs.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 16 ledger entries ago.
+
+## 2026-12-20 — The npm packages move in lockstep with the Maven version
+
+Step 2 of the npm plan the owner accepted (entry above). Nothing is published by it.
+
+**The versions.** The seven publishable packages (`client`, `engine`, `react`, `sapwood`, `svelte`, `testkit`, `vue`)
+went from `0.1.0` to `1.1.0`, the Maven version, and so did every lockfile entry that links one of them (43 fields
+in 20 files). `npm install --package-lock-only` writes the same entries; in one lockfile it also re-sorted a link the
+scope rename had left out of alphabetical order, which is kept as npm writes it. `npm ci` was checked first and does
+not refuse a linked package whose version disagrees with the consumer's lockfile, so the lockfiles are rewritten for
+consistency, not because anything breaks without it.
+
+**The gate.** `tools/ReleaseGate.java` said, in its docstring, that the npm packages were deliberately not checked,
+because requiring one number across two registries for unpublished packages would invent a coupling. The decision to
+publish them in lockstep reverses that, and the docstring now says so and why. Rule 7 holds every `package.json` not
+marked `private` to the Maven version, reading the top-level `version` only. Derived from `private` rather than
+listed, it found one package nobody had meant to publish: `@emf-vellum/desktop`, the desktop host, which had no
+`private` flag. It is now `private`, which is the conservative reading of a package outside the plan; if it is to be
+published, removing the flag puts it under rule 7 at once. The self-test has an eighth case, an injected version in
+`vellum-engine-npm/package.json`, and detects it.
+
+**The bump.** One more `replaceregexp` in the `bump` profile, anchored on `"name": "@emf-vellum/<one of the seven>",
+"version": "…"`, so a single pattern rewrites each package's manifest, its own lockfile and every lockfile entry that
+links it, and never a private example app or a third-party package. The seven names are a list; the gate's rule is
+not, so a package added without updating the list is caught at the bump. A round trip to `1.1.1` and back moved 168
+lines in 99 files (the npm half: 43 in 20), the gate passed at each end, and `git status` was empty afterwards.
+
+**What it does not do.** The packages still link one another by `file:`, which no registry install can resolve;
+step 3 turns those into version ranges in the packed tarballs and installs them into an empty project.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 17 ledger entries ago.

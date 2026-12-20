@@ -31,7 +31,9 @@ reproducible from its tag: check it out, build it, get those artifacts. A workfl
 reviewed.
 
 The version lives in more places than Maven's own poms — the transpiled engine's coordinates and the
-server image's tag among them — which is why the bump is one command rather than `versions:set`. The
+server image's tag among them, and since 2026-12-20 the publishable npm packages (`@emf-vellum/*`, every
+`package.json` not marked `private`), which move in lockstep with the Maven version — which is why the bump is one
+command rather than `versions:set`. The
 gate knows every place and names each one that disagrees; it has a `--self-test` that breaks each
 surface in memory and checks it notices, and it runs on every ordinary build through `ci.yml`'s `checks` job,
 so it is not first exercised on the one commit where being wrong is least recoverable.
