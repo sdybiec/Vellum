@@ -48718,4 +48718,18 @@ lines in 99 files (the npm half: 43 in 20), the gate passed at each end, and `gi
 **What it does not do.** The packages still link one another by `file:`, which no registry install can resolve;
 step 3 turns those into version ranges in the packed tarballs and installs them into an empty project.
 
+**The sweep on `f50fa358` failed one check, and it was a real defect in the Vue example, not in this change.**
+`run-spa-server-ui.mjs` passed React and Svelte and then timed out on the Vue app: the *Record edit* button stayed
+disabled for 30 s after the tier had filled the input. Six reruns of the tier passed. Nothing in this step reaches the
+app (versions, lockfiles, the gate, documents), so the cause had to be a race, and the button's condition named it:
+disabled while the input equals the target's current value. The Vue panel re-seeded the input from a `watch` on the
+target **object**, and every re-read of the project builds a new object for the same attribute, so any re-read between
+the tier's fill and its click (an update that found nothing, a refresh) replaced what had been typed with the current
+value. A user typing while a remote event arrives loses the text the same way. The React panel keys its draft on
+element, feature and current value, and the Svelte panel keys its seeding the same way; the Vue example and the Vue
+starter template now watch that key instead of the object. A new test types into the panel, has the project re-read
+unchanged, and asserts the text and the enabled button survive; it failed before the change (`expected 'orig' to be
+'typed by the user'`) and passes after. This is the intermittent failure `CLAUDE.md` records in this tier at
+`544b2c03` ("a single wait in `run-spa-server-ui.mjs`"), or one like it; that run's log is not available to say which.
+
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 17 ledger entries ago.

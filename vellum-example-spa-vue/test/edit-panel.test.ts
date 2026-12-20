@@ -116,6 +116,31 @@ describe("EditPanel", () => {
     );
     expect(facade.pulled).toBeGreaterThan(0);
   });
+  it("keeps what the user typed when the project is re-read unchanged", async () => {
+    // A re-read builds new objects for the same attribute. The panel used to watch the target object, so any re-read
+    // (an update that found nothing, a refresh) reset the box to the current value and disabled Record edit: the
+    // server-UI tier failed once on exactly that, between its fill and its click.
+    class Rereading extends FakeFacade {
+      override async project(): Promise<unknown> {
+        return JSON.parse(JSON.stringify(await super.project()));
+      }
+    }
+    const facade = new Rereading(project);
+    const event = (version: string) => ({ projectId: "p", branch: "trunk", version });
+    const { rerender } = render(EditPanel, { props: { facade: asFacade(facade), remoteEvent: event("v0") } });
+    await waitFor(() => expect(screen.getByText(/base v0/)).toBeDefined());
+
+    const input = screen.getByLabelText(/new value/i) as HTMLInputElement;
+    await fireEvent.update(input, "typed by the user");
+    const pulls = facade.pulled;
+    await rerender({ facade: asFacade(facade), remoteEvent: event("v0-again") });
+    await waitFor(() => expect(facade.pulled).toBeGreaterThan(pulls));
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(input.value).toBe("typed by the user");
+    expect((screen.getByRole("button", { name: /record edit/i }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("records an edit and then commits it with rebase", async () => {
     const facade = new FakeFacade(project);
     render(EditPanel, { props: { facade: asFacade(facade) } });
