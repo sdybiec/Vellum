@@ -1,8 +1,8 @@
 {
-  "name": "@vellum/client-e2e",
+  "name": "@emf-vellum/client-e2e",
   "version": "0.1.0",
   "license": "EPL-2.0",
-  "description": "Real-browser + live-server exercise for @vellum/client's offline-first loop (ADR 0015 phase 2). Opt-in; not part of the default vitest suite.",
+  "description": "Real-browser + live-server exercise for @emf-vellum/client's offline-first loop (ADR 0015 phase 2). Opt-in; not part of the default vitest suite.",
   "private": true,
   "type": "module",
   "scripts": {

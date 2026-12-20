@@ -67,8 +67,8 @@ describe.each(Object.keys(FRAMEWORKS))("the %s template", (framework) => {
     for (const field of ["dependencies", "devDependencies"]) {
       for (const [name, version] of Object.entries(mine[field] ?? {})) {
         const expected = theirs[field]?.[name];
-        // `@vellum/*` are `file:` links into this checkout rather than versions, so they are not comparable.
-        if (!expected || name.startsWith("@vellum/")) continue;
+        // `@emf-vellum/*` are `file:` links into this checkout rather than versions, so they are not comparable.
+        if (!expected || name.startsWith("@emf-vellum/")) continue;
         compared += 1;
         expect(version, `${name} drifted from ${spec.exampleDir}`).toBe(expected);
       }
@@ -76,9 +76,9 @@ describe.each(Object.keys(FRAMEWORKS))("the %s template", (framework) => {
     expect(compared, "no versions were actually compared").toBeGreaterThan(5);
   });
 
-  it("links @vellum/client and the framework adapter into this checkout", () => {
+  it("links @emf-vellum/client and the framework adapter into this checkout", () => {
     const pkg = JSON.parse(readFileSync(join(app, "package.json"), "utf8"));
-    expect(pkg.dependencies["@vellum/client"]).toBe(`file:${join(CHECKOUT_ROOT, "vellum-client-web")}`);
+    expect(pkg.dependencies["@emf-vellum/client"]).toBe(`file:${join(CHECKOUT_ROOT, "vellum-client-web")}`);
     expect(pkg.dependencies[spec.adapter]).toBe(`file:${join(CHECKOUT_ROOT, spec.adapterDir)}`);
   });
 
@@ -139,7 +139,7 @@ describe("the scaffolder's contract", () => {
     try {
       scaffold({ target: inside, framework: "react", appName: "app", force: true });
       const pkg = JSON.parse(readFileSync(join(inside, "package.json"), "utf8"));
-      expect(pkg.dependencies["@vellum/client"]).toBe("file:../vellum-client-web");
+      expect(pkg.dependencies["@emf-vellum/client"]).toBe("file:../vellum-client-web");
       expect(readFileSync(join(inside, "engine-bundle-dir.mjs"), "utf8")).toContain(
         '"../vellum-engine-mergecore/target/',
       );

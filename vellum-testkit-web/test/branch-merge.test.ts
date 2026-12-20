@@ -1,4 +1,4 @@
-import { DEFAULT_BRANCH } from "@vellum/client";
+import { DEFAULT_BRANCH } from "@emf-vellum/client";
 import { describe, expect, it } from "vitest";
 import { openTestWorkspace } from "../src/workspace.js";
 import { MemoryVellumServer } from "../src/memory-server.js";

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { StorageReport, WorkspaceEntry } from "@vellum/client";
+import type { StorageReport, WorkspaceEntry } from "@emf-vellum/client";
 import { ManageLocalData, formatBytes } from "../src/components/ManageLocalData";
 
 afterEach(() => cleanup());

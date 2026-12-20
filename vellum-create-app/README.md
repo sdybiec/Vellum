@@ -59,7 +59,7 @@ nonexistent path makes `vite build` pass and that check fail, which is how it wa
 
 ## Dependencies of a generated app
 
-`@vellum/client` and the framework adapter resolve through `file:` specs into this checkout, because they are not
+`@emf-vellum/client` and the framework adapter resolve through `file:` specs into this checkout, because they are not
 published to a registry. The path is relative when the generated app sits inside the checkout (so moving the pair
 together keeps working) and absolute when it does not. When those packages are published, the two `file:` specs in
 the generated `package.json` become version ranges and nothing else changes.

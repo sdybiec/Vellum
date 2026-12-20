@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MergeCoreBundle, WorkspaceSession } from "@vellum/client";
+import type { MergeCoreBundle, WorkspaceSession } from "@emf-vellum/client";
 import { WORKSPACE_CONTRACT, type ContractCheck } from "../src/contract-checks.js";
 import { MemoryMergeCoreBundle, openTestWorkspace, project } from "../src/index.js";
 import { asSubject, CONTRACT_PROJECT } from "./support.js";

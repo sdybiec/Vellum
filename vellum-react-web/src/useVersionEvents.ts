@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { VersionEventStream, type ConnectionStatus, type VersionEvent } from "@vellum/client";
+import { VersionEventStream, type ConnectionStatus, type VersionEvent } from "@emf-vellum/client";
 import { useVellumClient } from "./context.js";
 
 export interface UseVersionEventsResult {

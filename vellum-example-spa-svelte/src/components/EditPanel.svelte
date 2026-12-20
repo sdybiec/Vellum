@@ -32,8 +32,8 @@
 </script>
 
 <script lang="ts">
-  import type { VersionEvent, WorkspaceFacade } from "@vellum/client";
-  import { workspaceStore } from "@vellum/svelte";
+  import type { VersionEvent, WorkspaceFacade } from "@emf-vellum/client";
+  import { workspaceStore } from "@emf-vellum/svelte";
   import { createEventDispatcher, onDestroy } from "svelte";
 
   /**

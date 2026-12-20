@@ -1,4 +1,4 @@
-import type { DiagnosticsRecorder, VellumClient, VersionEvent } from "@vellum/client";
+import type { DiagnosticsRecorder, VellumClient, VersionEvent } from "@emf-vellum/client";
 import { useEngineWorkspace } from "../useEngineWorkspace";
 import { EditPanel } from "./EditPanel";
 

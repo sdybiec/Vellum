@@ -12,8 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@vellum/client": "__VELLUM_CLIENT__",
-    "@vellum/svelte": "__VELLUM_ADAPTER__",
+    "@emf-vellum/client": "__VELLUM_CLIENT__",
+    "@emf-vellum/svelte": "__VELLUM_ADAPTER__",
     "svelte": "^4.2.19"
   },
   "devDependencies": {

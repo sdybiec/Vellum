@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { registerReadCache } from "@vellum/client";
+import { registerReadCache } from "@emf-vellum/client";
 import { App } from "./App";
 import "./styles.css";
 

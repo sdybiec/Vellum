@@ -1,4 +1,4 @@
-import { sha256Hex, type BlobTransport } from "@vellum/client";
+import { sha256Hex, type BlobTransport } from "@emf-vellum/client";
 
 /**
  * The server's blob store, in memory — content-addressed and deduplicating, like the real one behind

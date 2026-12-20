@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import type { VersionEvent, WorkspaceFacade } from "@vellum/client";
-import { useWorkspace } from "@vellum/vue";
+import type { VersionEvent, WorkspaceFacade } from "@emf-vellum/client";
+import { useWorkspace } from "@emf-vellum/vue";
 import { stringTargets } from "../targets";
 
 /**

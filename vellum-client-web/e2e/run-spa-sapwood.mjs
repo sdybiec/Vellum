@@ -2,7 +2,7 @@
  * The **Sapwood example in a real browser** (ADR 0022 phase 5): two Chromium clients edit one Vellum project as a live
  * Ecore model, through `vellum-example-sapwood`, against the real server.
  *
- * <p>Until this tier the binding (`@vellum/sapwood`) had run only in Node, on the testkit's engine and in-memory server.
+ * <p>Until this tier the binding (`@emf-vellum/sapwood`) had run only in Node, on the testkit's engine and in-memory server.
  * Here the app is built by Vite (Sapwood's core and XMI reader, the binding and the engine worker in one bundle), served
  * by the server at its own origin, and driven as a user would: log in, open the project, edit, Sync. Nothing in the
  * page writes an operation; every one comes from the binding's recorder.

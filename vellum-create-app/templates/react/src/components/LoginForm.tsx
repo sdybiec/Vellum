@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { VellumClient } from "@vellum/client";
+import { VellumClient } from "@emf-vellum/client";
 
 /** How to open a client from a base URL — injectable so a test can supply one with a scripted transport. */
 export type Connect = (baseUrl: string) => VellumClient;

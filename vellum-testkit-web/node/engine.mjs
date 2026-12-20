@@ -3,7 +3,7 @@
 // workspace merges exactly as the browser will. Node-only, and a plain module rather than part of the TypeScript
 // build, so the testkit's browser-safe sources never see a Node type.
 //
-//   import { loadEngineBundle } from "@vellum/testkit/engine";
+//   import { loadEngineBundle } from "@emf-vellum/testkit/engine";
 //   const engine = loadEngineBundle("/path/to/vellum-engine-mergecore/target/vellum-engine-mergecore-<version>");
 //   const ws = await openTestWorkspace({ engine, initial });
 //

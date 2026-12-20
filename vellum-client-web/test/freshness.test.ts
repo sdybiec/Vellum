@@ -13,7 +13,7 @@ import { REPO_ROOT, engineBundleSources, engineBundleStaleness, linkedPackages, 
  *
  * The engine bundle and the server dist each refuse loudly when they are behind their sources, naming the file
  * that aged them. The JavaScript dists had no such rule, and the gap had a shape the other two do not: the only
- * way an unbuilt dist announced itself was `Cannot find module '@vellum/svelte'`, which is the *missing* case.
+ * way an unbuilt dist announced itself was `Cannot find module '@emf-vellum/svelte'`, which is the *missing* case.
  * A dist that is present but was built before `vellum-client-web/src` last changed let every check that reads it
  * pass against the previous version of the client and say nothing at all.
  *
@@ -28,7 +28,7 @@ import { REPO_ROOT, engineBundleSources, engineBundleStaleness, linkedPackages, 
 
 /** A package as the rule sees it. `at` values are relative numbers — only their order matters. */
 function pkg(dir: string, { links = [] as string[], srcAt = 0, srcPath = `${dir}/src/index.ts`, distAt = null as number | null } = {}) {
-  return [dir, { dir, name: `@vellum/${dir}`, links, source: { at: srcAt, path: srcPath }, distAt }] as const;
+  return [dir, { dir, name: `@emf-vellum/${dir}`, links, source: { at: srcAt, path: srcPath }, distAt }] as const;
 }
 
 const graph = (...entries: ReturnType<typeof pkg>[]) => new Map(entries as unknown as [string, unknown][]);
@@ -42,7 +42,7 @@ describe("staleLinkedDists", () => {
   it("names the package, the source file that aged it, and the one command that fixes it", () => {
     const g = graph(pkg("client", { srcAt: 30, srcPath: "client/src/endpoint.ts", distAt: 20 }));
     expect(staleLinkedDists(g, ["client"])).toEqual([
-      { what: "@vellum/client's dist", source: "client/src/endpoint.ts", hint: "npm --prefix client run build" },
+      { what: "@emf-vellum/client's dist", source: "client/src/endpoint.ts", hint: "npm --prefix client run build" },
     ]);
   });
 
@@ -54,7 +54,7 @@ describe("staleLinkedDists", () => {
       pkg("svelte", { links: ["client"], srcAt: 10, distAt: 20 }),
     );
     expect(staleLinkedDists(g, ["svelte"]).map((s: { what: string; source: string }) => [s.what, s.source]))
-      .toEqual([["@vellum/svelte's dist", "client/src/endpoint.ts"]]);
+      .toEqual([["@emf-vellum/svelte's dist", "client/src/endpoint.ts"]]);
   });
 
   it("propagates through a chain, deepest dependency first, so the rebuilds come out runnable in order", () => {
@@ -141,9 +141,9 @@ describe("staleDependencyDists", () => {
 });
 
 describe("linkedPackages, against this checkout", () => {
-  it("finds the packages by reading the directory, with @vellum/client among them", () => {
+  it("finds the packages by reading the directory, with @emf-vellum/client among them", () => {
     const found = linkedPackages();
-    expect(found.get("vellum-client-web").name).toBe("@vellum/client");
+    expect(found.get("vellum-client-web").name).toBe("@emf-vellum/client");
     expect(found.get("vellum-client-web").links).toEqual([]);
   });
 

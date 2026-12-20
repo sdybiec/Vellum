@@ -1,12 +1,12 @@
 import { create, type EClass, type EList, type EObject, type EPackage, type Resource } from "@emf-sapwood/core";
-import { MemoryVellumServer, openTestWorkspace, type EngineBundle } from "@vellum/testkit";
+import { MemoryVellumServer, openTestWorkspace, type EngineBundle } from "@emf-vellum/testkit";
 import { SapwoodBinding } from "../src/index.js";
 
 /**
  * Two librarians, one library: an app whose model is a Sapwood resource, synced through Vellum.
  *
  * It is written as an app would be. The only stand-ins are where the workspaces come from — an in-memory server and
- * testkit workspaces here, where an app opens a `WorkspaceFacade` from `@vellum/client` against its Vellum server — and
+ * testkit workspaces here, where an app opens a `WorkspaceFacade` from `@emf-vellum/client` against its Vellum server — and
  * the metamodel, which an app loads from its `.ecore` (or gets from generated classes) and passes in.
  *
  * Returns what happened, one line a step, so `two-librarians.test.ts` can check the story and print it.

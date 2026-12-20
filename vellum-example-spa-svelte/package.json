@@ -1,9 +1,9 @@
 {
-  "name": "@vellum/example-rubric-spa-svelte",
+  "name": "@emf-vellum/example-rubric-spa-svelte",
   "version": "0.1.0",
   "license": "EPL-2.0",
   "private": true,
-  "description": "The Rubric example SPA in Svelte, on @vellum/client + @vellum/svelte (ADR 0015 phase 4).",
+  "description": "The Rubric example SPA in Svelte, on @emf-vellum/client + @emf-vellum/svelte (ADR 0015 phase 4).",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,8 +13,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@vellum/client": "file:../vellum-client-web",
-    "@vellum/svelte": "file:../vellum-svelte-web",
+    "@emf-vellum/client": "file:../vellum-client-web",
+    "@emf-vellum/svelte": "file:../vellum-svelte-web",
     "svelte": "^4.2.19"
   },
   "devDependencies": {

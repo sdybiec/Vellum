@@ -1,5 +1,5 @@
 import { getContext, setContext } from "svelte";
-import type { VellumClient } from "@vellum/client";
+import type { VellumClient } from "@emf-vellum/client";
 
 /** The Svelte context key the client is stored under (a symbol, so it can't collide with a string key). */
 const VELLUM_CLIENT_KEY = Symbol("vellum-client");

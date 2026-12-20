@@ -4,18 +4,18 @@ The browser client tier for Vellum (ADR 0015), mirroring the headless Java
 [`WorkspaceSdk`](../repository-client/src/main/java/com/humanfactor/emf/repository/client/workspace/WorkspaceSdk.java)
 so the mental model transfers between the two. Two packages:
 
-- **`@vellum/client`** ([`vellum-client-web`](../vellum-client-web)) — the framework-neutral core: transport, the
+- **`@emf-vellum/client`** ([`vellum-client-web`](../vellum-client-web)) — the framework-neutral core: transport, the
   gateway contracts, the sync endpoint, realtime consumption, the browser storage seams, and the offline engine runtime
   (the J2CL transpile has landed) with the typed `WorkspaceFacade` over it.
-- **`@vellum/react`** ([`vellum-react-web`](../vellum-react-web)) — thin React hooks over the core;
-  **`@vellum/svelte`** ([`vellum-svelte-web`](../vellum-svelte-web)) — Svelte stores; **`@vellum/vue`**
+- **`@emf-vellum/react`** ([`vellum-react-web`](../vellum-react-web)) — thin React hooks over the core;
+  **`@emf-vellum/svelte`** ([`vellum-svelte-web`](../vellum-svelte-web)) — Svelte stores; **`@emf-vellum/vue`**
   ([`vellum-vue-web`](../vellum-vue-web)) — Vue composables. The same surface, three reactivity models.
 
 A runnable **example SPA** ([`vellum-example-spa`](../vellum-example-spa)) wires both packages together — login →
 catalog → a Rubric project's schema/history/presence with auto-update — as the copy-me starting point for a new app.
 
-For a **web-tech desktop** app (ADR 0015 phase 5, Option D), [`@vellum/desktop`](../vellum-desktop) runs the real
-Vellum server as a loopback sidecar and points `@vellum/client` at it — full server fidelity with zero engine port.
+For a **web-tech desktop** app (ADR 0015 phase 5, Option D), [`@emf-vellum/desktop`](../vellum-desktop) runs the real
+Vellum server as a loopback sidecar and points `@emf-vellum/client` at it — full server fidelity with zero engine port.
 
 ## Mental model
 
@@ -38,7 +38,7 @@ VellumClient.open(baseUrl)          // open + addServer
 
 | Mark | Meaning |
 | --- | --- |
-| **✅ now** | Implemented and tested in `@vellum/client` today (online baseline + realtime). |
+| **✅ now** | Implemented and tested in `@emf-vellum/client` today (online baseline + realtime). |
 | **✅ engine** | Delivered by the transpiled offline engine in a Web Worker and exposed by the typed `WorkspaceFacade` — the J2CL transpile has landed and the loop is verified in real Chromium (ADR 0015 phase 2 complete). |
 | **⚙️ engine** | Provided by the offline engine, but not yet exposed on the façade — the remaining façade compositions (they need a further engine verb or server endpoint). |
 | **🚫 n/a** | Desktop-only (local filesystem); not applicable to a browser, or replaced by a browser idiom. |
@@ -78,7 +78,7 @@ VellumClient.open(baseUrl)          // open + addServer
 ## `VellumClient` — open, auth, readiness (✅ now)
 
 ```ts
-import { VellumClient } from "@vellum/client";
+import { VellumClient } from "@emf-vellum/client";
 
 const client = VellumClient.open("https://vellum.example", options?);
 ```
@@ -188,7 +188,7 @@ The transports mint a short-lived, single-use stream ticket (a browser `EventSou
 header), then connect with `?ticket=`.
 
 ```ts
-import { VersionEventStream, PresenceSession } from "@vellum/client";
+import { VersionEventStream, PresenceSession } from "@emf-vellum/client";
 
 const events = VersionEventStream.open(client.realtime, projectId, {
   onEvent: (e) => engine.update(e.projectId, e.branch), // e = { projectId, branch, version }
@@ -215,11 +215,11 @@ The worker script calls `installReadCache(self)`; the page registers it and drop
 
 ```ts
 // sw.js (the service-worker script)
-import { installReadCache } from "@vellum/client";
+import { installReadCache } from "@emf-vellum/client";
 installReadCache(self); // network-first over the read allowlist; clears on a postMessage
 
 // in the app
-import { registerReadCache, clearReadCache } from "@vellum/client";
+import { registerReadCache, clearReadCache } from "@emf-vellum/client";
 await registerReadCache("/sw.js"); // null (no-op) where service workers are unavailable
 // …on logout:
 await clearReadCache(); // asks the worker to drop its cache, and purges local buckets
@@ -246,7 +246,7 @@ Promise-RPC channel (`call(method, …args)`); **`WorkspaceFacade`** is the type
 verb names:
 
 ```ts
-import { connectMergeCoreWorker, workspaceFacade } from "@vellum/client";
+import { connectMergeCoreWorker, workspaceFacade } from "@emf-vellum/client";
 
 const client = await connectMergeCoreWorker(new Worker("./vellum-worker.js"), workerConfig);
 const ws = workspaceFacade(client);
@@ -285,7 +285,7 @@ browser seams: `OpfsPendingLogStore` (the durable pending-op log), `IndexedDbWor
 
 Both store seams can be replaced: `PendingLogStore` and `WorkspaceStore` are interfaces. A replacement owes an offline
 user more than reading back what it wrote, because the base snapshot, the pending log and the log's header only mean
-something together and the pending edits exist nowhere else. `@vellum/testkit` ships the test for that as a contract:
+something together and the pending edits exist nowhere else. `@emf-vellum/testkit` ships the test for that as a contract:
 `powerCutContract` cuts the power at every write your stores make during an edit, a merging update, a revert, a commit
 and a reopen, and holds the reopened workspace to the state before the operation or the state after it. Its
 `PowerCutDisk` is the disk model the shipped stores were made crash-safe against, torn writes included. See the
@@ -373,7 +373,7 @@ own worker, so the app owns worker lifecycle); the persisted `settings` / `confl
 `ConnectivityMonitor` default in.
 
 ```ts
-import { WorkspaceAdmin } from "@vellum/client";
+import { WorkspaceAdmin } from "@emf-vellum/client";
 
 const admin = new WorkspaceAdmin({ registry, store, facadeFor: (id) => facades.get(id)! });
 
@@ -399,7 +399,7 @@ The browser counterpart of the Java tour's scene 13. Until this landed neither o
 the *server* before it was in the browser.
 
 ```ts
-import { DEFAULT_BRANCH } from "@vellum/client";
+import { DEFAULT_BRANCH } from "@emf-vellum/client";
 
 await ws.branches();                            // [{ name, head }] — a picker, and where a merge starts
 await ws.createBranch("second-edition");        // forks at this workspace's current base
@@ -421,7 +421,7 @@ would strand the pending log, whose operations were recorded against that branch
 workspace for you:
 
 ```ts
-import { BranchWorkspaces, branchSlot } from "@vellum/client";
+import { BranchWorkspaces, branchSlot } from "@emf-vellum/client";
 
 const branches = new BranchWorkspaces({
   projectId: "proj",
@@ -464,7 +464,7 @@ whole design — an attachment versions, checks out and merges like any element,
 attribute conflict on `blobHash` with no merge machinery of its own.
 
 ```ts
-import { AttachmentService, IndexedDbBlobCache } from "@vellum/client";
+import { AttachmentService, IndexedDbBlobCache } from "@emf-vellum/client";
 
 const files = new AttachmentService(ws, client.blobs, { cache: await IndexedDbBlobCache.open() });
 
@@ -491,7 +491,7 @@ serve. **Removing drops the reference, not the content** — an older version ma
 is what collects an unreferenced blob. `uploadPending` also verifies the server filed the content under the hash the
 reference was recorded with, and fails rather than leave a dangling reference.
 
-`@vellum/testkit` covers this end to end: `openTestWorkspace()` hands back a real `AttachmentService` in `files`, over
+`@emf-vellum/testkit` covers this end to end: `openTestWorkspace()` hands back a real `AttachmentService` in `files`, over
 `server.blobs` and a blob cache on the durable side, so an attachment survives `reopen()` exactly as it would a reload.
 
 ## `DiagnosticsRecorder` — the Sync Trace (✅ now)
@@ -501,7 +501,7 @@ operations, fed by thin decorators over seams the client already has — **nothi
 so the normal path pays nothing.
 
 ```ts
-import { DiagnosticsRecorder, recordingFetch, recordingRpc } from "@vellum/client";
+import { DiagnosticsRecorder, recordingFetch, recordingRpc } from "@emf-vellum/client";
 
 const recorder = new DiagnosticsRecorder();                                   // default capacity 200
 const client = VellumClient.open(baseUrl, { fetch: recordingFetch(fetch, recorder) });
@@ -528,12 +528,12 @@ and one exported from the workbench read the same way.
 All three example apps render it as a **dev-mode** panel (`?dev`, or any `vite dev` server), so a production
 bundle never constructs a recorder at all.
 
-## `@vellum/react` — hooks (✅ now)
+## `@emf-vellum/react` — hooks (✅ now)
 
 Runnable example: [`vellum-example-spa`](../vellum-example-spa/README.md) — the same SPA in each framework.
 
 ```tsx
-import { VellumProvider, useProjects, useVersionEvents, usePresence, useWorkspace } from "@vellum/react";
+import { VellumProvider, useProjects, useVersionEvents, usePresence, useWorkspace } from "@emf-vellum/react";
 ```
 
 | Hook | Returns |
@@ -548,17 +548,17 @@ The offline-editing binding is at parity across all three adapters: `useWorkspac
 `workspaceStore` (Svelte store), each binding a `WorkspaceFacade`'s working reads + edit verbs to that framework's
 reactivity model.
 
-## `@vellum/svelte` — stores (✅ now)
+## `@emf-vellum/svelte` — stores (✅ now)
 
 Runnable example: [`vellum-example-spa-svelte`](../vellum-example-spa-svelte/README.md) — the same SPA in each framework.
 
-The same surface as `@vellum/react`, as Svelte stores — one of three adapters over the one framework-neutral core (React
+The same surface as `@emf-vellum/react`, as Svelte stores — one of three adapters over the one framework-neutral core (React
 hooks, Svelte stores, Vue composables). Each store opens its work lazily (fetch/SSE/WebSocket on the first subscriber) and closes it when the
 last subscriber leaves, which Svelte's `$store` auto-subscription drives on component mount/teardown.
 
 ```svelte
 <script lang="ts">
-  import { setVellumClient, getVellumClient, projectsStore, versionEventsStore, presenceStore } from "@vellum/svelte";
+  import { setVellumClient, getVellumClient, projectsStore, versionEventsStore, presenceStore } from "@emf-vellum/svelte";
   // setVellumClient(client) in a parent; then:
   const projects = projectsStore(getVellumClient());
 </script>
@@ -574,7 +574,7 @@ last subscriber leaves, which Svelte's `$store` auto-subscription drives on comp
 `setVellumClient` / `getVellumClient` pass the client through Svelte context (the equivalent of `<VellumProvider>`); the
 stores also take the client explicitly, so context is a convenience.
 
-## `@vellum/vue` — composables (✅ now)
+## `@emf-vellum/vue` — composables (✅ now)
 
 Runnable example: [`vellum-example-spa-vue`](../vellum-example-spa-vue/README.md) — the same SPA in each framework.
 
@@ -584,7 +584,7 @@ composables re-open on change and clean up on unmount via a scoped `watch`.
 
 ```vue
 <script setup lang="ts">
-import { useVellumClient, useProjects, useVersionEvents, usePresence } from "@vellum/vue";
+import { useVellumClient, useProjects, useVersionEvents, usePresence } from "@emf-vellum/vue";
 // provideVellumClient(client) in a parent; then:
 const { projects } = useProjects(useVellumClient());
 </script>

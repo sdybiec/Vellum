@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useProjects, useVellumClient } from "@vellum/vue";
+import { useProjects, useVellumClient } from "@emf-vellum/vue";
 
 /**
  * The server catalog. `useProjects` loads on mount and re-exposes `reload` — worth a button, because a reload that

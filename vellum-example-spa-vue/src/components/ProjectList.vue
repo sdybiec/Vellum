@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useProjects, useVellumClient } from "@vellum/vue";
+import { useProjects, useVellumClient } from "@emf-vellum/vue";
 
 /** The project catalog sidebar — the projects the logged-in caller can read, with the current selection highlighted. */
 defineProps<{ selected: string | null }>();

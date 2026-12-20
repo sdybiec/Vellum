@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import type { WorkspaceFacade } from "@vellum/client";
-import { useWorkspace } from "@vellum/react";
+import type { WorkspaceFacade } from "@emf-vellum/client";
+import { useWorkspace } from "@emf-vellum/react";
 import { stringTargets } from "../targets";
 
 /**

@@ -7,7 +7,7 @@
     WorkspaceFacade,
     StorageReport,
     DiagnosticsRecorder,
-  } from "@vellum/client";
+  } from "@emf-vellum/client";
   import {
     WorkspaceRegistry,
     WorkspaceAdmin,
@@ -19,8 +19,8 @@
     workspaceFacade,
     recordingRpc,
     DEFAULT_BRANCH,
-  } from "@vellum/client";
-  import { setVellumClient } from "@vellum/svelte";
+  } from "@emf-vellum/client";
+  import { setVellumClient } from "@emf-vellum/svelte";
   import { createEventDispatcher, onMount } from "svelte";
   import { ENGINE_BUNDLE_URLS } from "./engine-bundles";
   import ProjectList from "./components/ProjectList.svelte";

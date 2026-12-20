@@ -5,7 +5,7 @@ import {
   type PendingLogHeader,
   type PendingLogStore,
   type WorkspaceStore,
-} from "@vellum/client";
+} from "@emf-vellum/client";
 import {
   PowerCutDisk,
   callBoundaryMachine,

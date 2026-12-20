@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { get } from "svelte/store";
-import { VellumClient } from "@vellum/client";
-import type { VersionEvent } from "@vellum/client";
+import { VellumClient } from "@emf-vellum/client";
+import type { VersionEvent } from "@emf-vellum/client";
 import { projectsStore } from "../src/projects.js";
 import { versionEventsStore } from "../src/versionEvents.js";
 import { presenceStore } from "../src/presence.js";
 import { workspaceStore } from "../src/workspace.js";
 import type { ProjectsState, PresenceState, VersionEventsState, WorkspaceState } from "../src/index.js";
-import type { WorkspaceFacade } from "@vellum/client";
+import type { WorkspaceFacade } from "@emf-vellum/client";
 
 const BASE = "https://vellum.example";
 

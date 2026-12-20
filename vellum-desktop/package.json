@@ -1,7 +1,7 @@
 {
-  "name": "@vellum/desktop",
+  "name": "@emf-vellum/desktop",
   "version": "0.1.0",
-  "description": "Web-tech desktop host for Vellum (ADR 0015 phase 5, Option D) \u2014 supervises a bundled Vellum server as a loopback sidecar and points @vellum/client at it, with zero engine port.",
+  "description": "Web-tech desktop host for Vellum (ADR 0015 phase 5, Option D) \u2014 supervises a bundled Vellum server as a loopback sidecar and points @emf-vellum/client at it, with zero engine port.",
   "type": "module",
   "license": "EPL-2.0",
   "sideEffects": false,
@@ -29,7 +29,7 @@
     "package": "electron-builder --config electron-builder.yml"
   },
   "dependencies": {
-    "@vellum/client": "file:../vellum-client-web"
+    "@emf-vellum/client": "file:../vellum-client-web"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",

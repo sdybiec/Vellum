@@ -1,4 +1,4 @@
-import { useProjects } from "@vellum/react";
+import { useProjects } from "@emf-vellum/react";
 
 /** The project catalog sidebar — the projects the logged-in caller can read, with the current selection highlighted. */
 export function ProjectList({ selected, onSelect }: { selected: string | null; onSelect: (projectId: string) => void }) {

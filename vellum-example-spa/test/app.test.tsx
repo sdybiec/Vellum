@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MemoryWorkspaceStore, VellumClient, WorkspaceRegistry } from "@vellum/client";
-import { VellumProvider } from "@vellum/react";
+import { MemoryWorkspaceStore, VellumClient, WorkspaceRegistry } from "@emf-vellum/client";
+import { VellumProvider } from "@emf-vellum/react";
 import { App } from "../src/App";
 import { LoginForm } from "../src/components/LoginForm";
 import { ProjectList } from "../src/components/ProjectList";

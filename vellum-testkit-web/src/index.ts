@@ -1,5 +1,5 @@
 /**
- * `@vellum/testkit` — test doubles and a conformance contract for apps built on `@vellum/client`.
+ * `@emf-vellum/testkit` — test doubles and a conformance contract for apps built on `@emf-vellum/client`.
  *
  * The centrepiece is {@link openTestWorkspace}: a **real** `WorkspaceFacade`, over the real `WorkspaceHost`, the real
  * stores and the real worker RPC protocol, with only the two things a unit test cannot have substituted — the
@@ -7,7 +7,7 @@
  * step with the first, and the behaviours that are hard to fake convincingly by hand (durable pending edits across a
  * reload, a stale-base 409, an idempotency key de-duplicating a lost acknowledgement) are the real ones.
  *
- * The conformance contract lives at `@vellum/testkit/contract`, which is a separate entry point because it imports
+ * The conformance contract lives at `@emf-vellum/testkit/contract`, which is a separate entry point because it imports
  * vitest.
  */
 export { openTestWorkspace } from "./workspace.js";

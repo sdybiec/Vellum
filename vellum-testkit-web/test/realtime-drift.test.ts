@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PresenceSession, Realtime, VellumTransport, VersionEventStream } from "@vellum/client";
-import type { BackoffOptions, ConnectionStatus, Peer, PresenceSessionOptions, VersionEvent } from "@vellum/client";
+import { PresenceSession, Realtime, VellumTransport, VersionEventStream } from "@emf-vellum/client";
+import type { BackoffOptions, ConnectionStatus, Peer, PresenceSessionOptions, VersionEvent } from "@emf-vellum/client";
 import { REALTIME_CONTRACT, type ContractCheck } from "../src/contract.js";
 import type { EventsHandle, PresenceHandle, RealtimeSubject } from "../src/realtime-checks.js";
 import { MemoryRealtimeServer } from "../src/realtime.js";

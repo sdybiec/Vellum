@@ -73,7 +73,7 @@ type State = "idle" | "starting" | "running" | "stopped" | "failed";
  * hand its address to the client, tear it down on exit" shape, but living in the desktop shell's main process
  * (Electron/Tauri) rather than the JVM.
  *
- * The server is the *real* Java node, so there is zero engine port: `@vellum/client` talks the same JSON/HTTP
+ * The server is the *real* Java node, so there is zero engine port: `@emf-vellum/client` talks the same JSON/HTTP
  * contract to `http://127.0.0.1:<port>` that it talks to any remote Vellum server.
  */
 export class LocalVellumServer {

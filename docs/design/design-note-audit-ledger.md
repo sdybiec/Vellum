@@ -48602,3 +48602,30 @@ not offer (numbers, enums, many-valued attributes, non-containment references), 
 binding's own test suite still runs only by hand. Nothing is published.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 14 ledger entries ago.
+
+## 2026-12-20 — The JavaScript packages move to the `@emf-vellum` npm scope
+
+An npm package can be published only under a scope its publisher owns, and `@vellum` was not available, so the owner
+created the npm organization `emf-vellum`, as Sapwood publishes under `@emf-sapwood`. Every package this repository
+names `@vellum/*` is now `@emf-vellum/*`: the six libraries (`client`, `react`, `svelte`, `vue`, `testkit`,
+`sapwood`) and the private ones (`desktop`, `client-e2e`, the four examples). Nothing is published by this change.
+
+**What changed.** Every `@vellum/` in a tracked file outside this ledger, 640 of them in 238 files: package names,
+imports, `file:` links, the lockfiles' entries for those links, `vite` and `tsconfig` settings that name them, the
+starter templates, CI step names, guards that read package names, documentation and a few Java comments. The
+lockfiles needed no regeneration: `npm ci` installed all 14 packages from them as edited. Two documents' readers
+moved with them: the rendered SDK page's lock row (the note and its page both took the rename) and the docs site's
+offline page's hash of the offline-client note (the only change to that note is the scope).
+
+**What did not change.** The `@vellum:` names (`@vellum:shape:`, `@vellum:ordered`, `@vellum:lit:` and the rest) are
+reserved names inside the JSON-LD wire format, not the npm scope, and stay as they are; renaming them would change
+what clients write. This ledger keeps the old scope where it was written.
+
+**What ran.** All 14 packages reinstalled and the five browser builds rebuilt; the starter templates' tests, the
+example's and the binding's typechecks, the docs guards and the strict docs-site build pass. The full sweep follows.
+
+**What it does not do.** Publish anything. A first publish still needs the `file:` links turned into version ranges,
+an npm token as a repository secret, a publish step in the release workflow, and an order (`@emf-vellum/client`
+before the packages that depend on it).
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 15 ledger entries ago.

@@ -82,7 +82,7 @@ Concretely:
 
 1. **Make the server browser-ready** (CORS + a non-header session path for SSE/WebSocket) — a prerequisite for every
    option, small and low-risk.
-2. **Ship an online-mostly baseline SDK, `@vellum/client`** — a hand-written TypeScript client over the existing
+2. **Ship an online-mostly baseline SDK, `@emf-vellum/client`** — a hand-written TypeScript client over the existing
    dependency-free JSON HTTP surface, with a service worker for read caching. This unblocks SPA developers immediately
    and is useful on its own.
 3. **Reuse the existing engine for offline-first by transpiling the Java client tier** (`repository-core` +
@@ -127,7 +127,7 @@ key; `realtime/*` threading is excluded and reimplemented over native `EventSour
 ### D. Web-tech desktop app hosting the headless SDK as a sidecar
 A Tauri/Electron shell whose web UI calls a bundled JVM (or GraalVM native-image) running `WorkspaceSdk` over localhost.
 **Pro:** full fidelity, near-zero client-logic port. **Con:** not a *browser* SPA — ships a binary. The right answer only
-if "SPA" means a web-tech desktop app. Realized as phase 5 in [`vellum-desktop`](../../vellum-desktop) (`@vellum/desktop`):
+if "SPA" means a web-tech desktop app. Realized as phase 5 in [`vellum-desktop`](../../vellum-desktop) (`@emf-vellum/desktop`):
 the sidecar supervisor + client bootstrap are built and tested, the installer build has been run on Linux
 (`electron-builder` → an AppImage + `.deb` bundling a trimmed `jlink` JRE + the server dist + the SPA), and the signed
 macOS/Windows builds are wired as a per-OS CI workflow whose only unmet input is the code-signing certificates.
@@ -164,7 +164,7 @@ mirroring `AdminHttpServer`/`EditViewHttpServer`. Add a non-header session path 
 `GET /projects/{id}/events` and the presence WebSocket. Ship with CSRF protection and short-lived/refreshable tokens.
 *Exit:* a browser `fetch`, `EventSource`, and `WebSocket` can authenticate against a dev server cross-origin.
 
-**Phase 1 — `@vellum/client` online baseline.**
+**Phase 1 — `@emf-vellum/client` online baseline.**
 A hand-written TypeScript client over the dependency-free JSON HTTP surface (login, projects/catalog, share, checkout,
 commit, update, history, ACL), plus a service-worker read cache. API shaped to mirror `WorkspaceSdk`. Published to npm,
 versioned against the server protocol with a version handshake. *Exit:* an SPA can drive the full online flow; TCK
@@ -184,23 +184,23 @@ for the browser and the phase-0 non-header auth. Wire the "also here" presence d
 client auto-updates and shows presence live.
 
 **Phase 4 — Framework adapters, packaging, docs.**
-Thin `@vellum/react` (and/or Vue/Svelte) bindings over the framework-neutral core; a Rubric-driven example SPA;
+Thin `@emf-vellum/react` (and/or Vue/Svelte) bindings over the framework-neutral core; a Rubric-driven example SPA;
 reference docs mirroring the `WorkspaceSdk` surface; finish the outstanding ADR 0011 façade stubs surfaced by the web
 flow. *Exit:* a documented, published SDK a third party can adopt.
 
 **Phase 5 — (Alternative track) web-tech desktop.**
 If a full-fidelity desktop-web app is wanted sooner, package `WorkspaceSdk` as a Tauri/Electron sidecar (Option D) and
-point `@vellum/client` at localhost — reusing the phase-1 API with zero engine port.
+point `@emf-vellum/client` at localhost — reusing the phase-1 API with zero engine port.
 
 ## Phase progress
 
 **At a glance.** Every piece that can be built and verified without a native/browser toolchain is done and green:
-phases 0–1 (server browser-readiness + the online `@vellum/client`, including its network-first **service-worker read
+phases 0–1 (server browser-readiness + the online `@emf-vellum/client`, including its network-first **service-worker read
 cache** for offline catalog/history/metadata reads), phase 2 (the offline-first engine — see below — over a sync
 transport with **both commit encodings**: the buffered body and the NDJSON `commit-stream` path that auto-selects for
 large change packages, so no browser-tier optimization is left deferred),
-phase 3 (realtime consumption + the auto-update wiring), phase 4 (the `@vellum/react`, `@vellum/svelte`, **and**
-`@vellum/vue` adapters — all three frameworks the ADR names — reference docs, the example SPA, and the typed
+phase 3 (realtime consumption + the auto-update wiring), phase 4 (the `@emf-vellum/react`, `@emf-vellum/svelte`, **and**
+`@emf-vellum/vue` adapters — all three frameworks the ADR names — reference docs, the example SPA, and the typed
 `WorkspaceFacade`: the **entire `WorkspaceSdk` verb surface** is now in the browser, share through `dir`, with `list` and
 `dir` also exercised by the reference SPA), and phase 5
 (the desktop sidecar host *and* the native-packaging recipe, whose **Linux installer build has now been run** — an
@@ -241,7 +241,7 @@ follows.
   single-use stream tickets (`POST /stream-tickets`) minted over the authenticated JSON API (0.2); SSE `?ticket=` auth
   for `GET /projects/{id}/events` (0.3); presence-WebSocket ticket auth + anti-CSWSH `Origin` allowlist (0.4). A
   browser `fetch`/`EventSource`/`WebSocket` can authenticate cross-origin without setting a custom header.
-- **Phase 1 — done.** `@vellum/client` (`vellum-client-web/`), a framework-neutral TypeScript client over the
+- **Phase 1 — done.** `@emf-vellum/client` (`vellum-client-web/`), a framework-neutral TypeScript client over the
   dependency-free JSON HTTP surface: transport (session/correlation headers, typed error hierarchy), the TCK gateway
   contracts (repository/ACL/history), realtime (ticket-authenticated SSE + presence), and the `VellumClient` façade
   mirroring `WorkspaceSdk`. Tests are the JS translation of the TCK gateway contracts. The **service-worker read cache**
@@ -301,7 +301,7 @@ follows.
     `PendingLog` store instead). It needed only small in-place, behaviour-preserving emulation fixes
     (`Stream.toList()`→`Collectors.toList()`, `String.format`→manual hex) — `repository-core`'s 260 and
     `repository-client`'s 79 tests stay green. The `client/workspace` façade (`WorkspaceSdk`, `ServerConnection`,
-    credentials) is deliberately out — online concerns already served by `@vellum/client`. **Transpile → link → run:**
+    credentials) is deliberately out — online concerns already served by `@emf-vellum/client`. **Transpile → link → run:**
     `BUNDLE_JAR` emits per-class JS but does not fully *link*; the Closure `ADVANCED` link (whole-closure reference
     resolution) surfaced that the KIE JRE **does not emulate `java.time.Instant`, `java.util.UUID`,
     `java.util.concurrent.CopyOnWriteArrayList`, or the `java.io` streams** the binary `WireCodec` codec uses (an isolated
@@ -369,7 +369,7 @@ follows.
     real browser against a live server**: `vellum-client-web/e2e/run-live-loop.mjs` drives real Chromium through this
     worker entry over real OPFS + IndexedDB, committing to the standalone `vellum-server` and recovering an uncommitted
     edit across a worker restart — 12/12 checks (the exercise the Node harnesses cannot do). Standing up that real loop
-    caught two worker-only bugs now fixed in `@vellum/client` (an unbound global `fetch` a `WorkerGlobalScope` rejects,
+    caught two worker-only bugs now fixed in `@emf-vellum/client` (an unbound global `fetch` a `WorkerGlobalScope` rejects,
     and a missing `CLOSURE_EVAL_PREFILTER` the goog bootstrap needs before `importScripts`).
   - **2.8 — corpus + harness done (the parity gate).** The golden fixtures under `vellum-client-web/parity/merge/` are
     generated by the real Java `Merger` and serialized with `WireCodec` — each is a merge scenario plus its byte-exact
@@ -387,12 +387,12 @@ follows.
 
   *The 2.3/2.4/2.5 browser stores, the 2.7 runtime (transpiled-engine, workspace-session, store-host, and browser-worker
   adapters), the 2.8 parity harness, phase 3's auto-update, phase 4's full `WorkspaceFacade` verb surface, and phase 1's
-  service-worker read cache bring `@vellum/client` to **192 vitest cases — all green**; the two Java fixture
+  service-worker read cache bring `@emf-vellum/client` to **192 vitest cases — all green**; the two Java fixture
   generators add 4 more tests over a 19-fixture corpus, replayed through the transpiled engine by five Node harnesses
   (direct merge, worker-runtime merge, worker-runtime sync loop, async-store loop, conflict/resolve inbox); the default `mvn` reactor is
   unaffected by 2.6.*
 - **Phase 3 — consumption layer *and* the auto-update wiring are done.** The browser realtime *transports* landed in phase 1
-  (`@vellum/client`'s `Realtime` opens the version-event SSE and presence WebSocket with a freshly-minted stream ticket,
+  (`@emf-vellum/client`'s `Realtime` opens the version-event SSE and presence WebSocket with a freshly-minted stream ticket,
   phases 0.2–0.4). Phase 3 adds the **consumption** layer in `vellum-client-web/src/realtime`:
   - `VersionEventStream` — a resilient consumer of the version-event SSE that delivers each `VersionEvent` (the
     auto-update trigger).
@@ -412,7 +412,7 @@ follows.
   one trailing catch-up, since `update` always reconciles to head), and honors an optional admission gate (`canUpdate`,
   spec §10 — defer while the user is mid-edit). `startAutoUpdate` opens a `VersionEventStream` wired to an `AutoUpdater`
   in one call. 9 unit tests (filter, skip-duplicate, coalescing, admission-defer, error-recovery, stream wiring) green.
-  The presence consumption already reaches the UI through `@vellum/react`'s `usePresence` (phase 4). (The phase-4
+  The presence consumption already reaches the UI through `@emf-vellum/react`'s `usePresence` (phase 4). (The phase-4
   façade surface those verbs plug into is now complete — see phase 4 below.) The **"also here" decoration is functional
   and proven browser-to-browser**: the example SPA announces an editing position (the server lists only *announced*
   connections) and self-excludes the local user (the server snapshot is self-inclusive by design), and
@@ -421,18 +421,18 @@ follows.
   itself excluded (4/4). This is phase 3's exit criterion ("a second browser client auto-updates and shows presence
   live") met end to end, alongside the auto-update proof in `run-spa-two-client.mjs`.
 - **Phase 4 — done; the entire `WorkspaceSdk` verb surface is now available in the browser.** Three framework
-  adapters (React, Svelte, *and* Vue), the reference docs, and the example SPA all landed. `@vellum/react` (`vellum-react-web/`) is the thin React binding over the
-  framework-neutral `@vellum/client` — `VellumProvider`/`useVellumClient` (context), `useProjects` (catalog),
+  adapters (React, Svelte, *and* Vue), the reference docs, and the example SPA all landed. `@emf-vellum/react` (`vellum-react-web/`) is the thin React binding over the
+  framework-neutral `@emf-vellum/client` — `VellumProvider`/`useVellumClient` (context), `useProjects` (catalog),
   `useVersionEvents` (auto-update subscription over `VersionEventStream`), and `usePresence` (the "also here" list over
   `PresenceSession`). React is a peer dependency; the hooks are only React lifecycle glue (the client holds the logic),
   mirroring the RCP "headless kit + thin UI" split. 7 hook tests (jsdom + `@testing-library/react`, fake
   `EventSource`/`WebSocket`) green. The ADR's parenthetical *"(and/or Vue/Svelte)"* second adapter is **also delivered**:
-  `@vellum/svelte` (`vellum-svelte-web/`) exposes the same surface as Svelte stores — `setVellumClient`/`getVellumClient`
+  `@emf-vellum/svelte` (`vellum-svelte-web/`) exposes the same surface as Svelte stores — `setVellumClient`/`getVellumClient`
   (context), `projectsStore`, `versionEventsStore`, `presenceStore` — each a readable store whose start/stop lifecycle
   opens and closes the underlying fetch/SSE/WebSocket on subscribe/unsubscribe (Svelte's `$store` auto-subscription
   drives it on mount/teardown). 8 store tests (Node — a Svelte store is just a `subscribe` object, so no
   compiler/DOM needed — over the same fake-`EventSource`/`WebSocket` + scripted-`fetch` harness as the React hooks)
-  green. And the **third named adapter** landed too: `@vellum/vue` (`vellum-vue-web/`) exposes the same surface as Vue 3
+  green. And the **third named adapter** landed too: `@emf-vellum/vue` (`vellum-vue-web/`) exposes the same surface as Vue 3
   composables — `provideVellumClient`/`useVellumClient` (provide/inject), `useProjects`, `useVersionEvents`,
   `usePresence` — returning `ref`s, with a reactive `projectId` whose scoped `watch` re-opens the SSE/WebSocket on change
   and cleans up on unmount. So **all three frameworks the ADR names (React, Svelte, Vue) now ride the one
@@ -447,10 +447,10 @@ follows.
   / `presenceStore` (and the Vue trio) against the real server same-origin — listing the catalog, seeing a live commit
   arrive over the version-event SSE, and opening the presence WebSocket (6/6). The **reference docs** are done too:
   [`docs/vellum-web-sdk-reference.md`](../vellum-web-sdk-reference.md) maps every `WorkspaceSdk` verb to its browser
-  equivalent (available-now / engine-gated / n/a) and documents the full `@vellum/client` + `@vellum/react` +
-  `@vellum/svelte` + `@vellum/vue` surface.
-  The **Rubric-driven example SPA** (`vellum-example-spa/`, `@vellum/example-rubric-spa`) is done too: a Vite + React
-  reference app over `@vellum/client` + `@vellum/react` that logs in, browses the server project catalog (`useProjects`)
+  equivalent (available-now / engine-gated / n/a) and documents the full `@emf-vellum/client` + `@emf-vellum/react` +
+  `@emf-vellum/svelte` + `@emf-vellum/vue` surface.
+  The **Rubric-driven example SPA** (`vellum-example-spa/`, `@emf-vellum/example-rubric-spa`) is done too: a Vite + React
+  reference app over `@emf-vellum/client` + `@emf-vellum/react` that logs in, browses the server project catalog (`useProjects`)
   **and the local "opened" catalog** (`WorkspaceSdk.list` via `WorkspaceRegistry`, persisted through the browser store —
   each row re-selectable or forgettable, `WorkspaceSdk.forget`), and opens a Rubric-model project to show its recorded
   Rubric schema (metamodel) + content-type, **its structure** (the element graph, `WorkspaceSdk.dir` via
@@ -493,8 +493,8 @@ follows.
   the browser** — share, checkout, checkoutVersion, use/open, edit, previewUpdate, update, conflicts, resolve, commit,
   sync, forget, list, and dir — nothing outstanding.
 - **Phase 5 — the sidecar host and native-packaging recipe are built and verified, the Linux installer build has been run, and the signed mac/win builds are wired as a CI workflow; only the code-signing certificates remain to be supplied.** The web-tech desktop
-  route (Option D) needs no J2CL — it runs the *real* Java server as a loopback sidecar and points `@vellum/client` at
-  it, so `@vellum/desktop` (`vellum-desktop/`) is the framework-neutral host that landed: `LocalVellumServer` (the
+  route (Option D) needs no J2CL — it runs the *real* Java server as a loopback sidecar and points `@emf-vellum/client` at
+  it, so `@emf-vellum/desktop` (`vellum-desktop/`) is the framework-neutral host that landed: `LocalVellumServer` (the
   TypeScript counterpart of the RCP `LocalServerController`) allocates a free `127.0.0.1` port, launches the standalone
   [`vellum-server`](../../repository-dist) dist with the matching `VELLUM_*` env (`VELLUM_REPOSITORY_PORT`, `VELLUM_USERS`,
   `VELLUM_ALLOWED_ORIGINS`), waits for it to answer HTTP (`httpReadyProbe` — any status ⇒ up; a crash-before-ready
@@ -734,7 +734,7 @@ the whole loop additionally exercised in real Chromium against a live server (12
   seams a browser implements; the latter's key is now the opaque `String` `ProjectSpaceHandle.stateKey` (phase 2.1).
 - `repository-client/.../client/PendingLog.java` — the portable durable pending-op log seam (`FilePendingLog` = the
   filesystem impl); `ProjectSpace.enableDurability(PendingLog)`/`recover(PendingLog, …)` are the browser entries (2.2).
-- `vellum-client-web/` — the `@vellum/client` TypeScript SDK; `vellum-react-web/` — the `@vellum/react` bindings;
-  `vellum-svelte-web/` — the `@vellum/svelte` bindings; `vellum-vue-web/` — the `@vellum/vue` bindings.
+- `vellum-client-web/` — the `@emf-vellum/client` TypeScript SDK; `vellum-react-web/` — the `@emf-vellum/react` bindings;
+  `vellum-svelte-web/` — the `@emf-vellum/svelte` bindings; `vellum-vue-web/` — the `@emf-vellum/vue` bindings.
 - `docs/vellum-web-sdk-reference.md` — the Web SDK reference, mirroring the `WorkspaceSdk` surface.
 - `AdminHttpServer` / `EditViewHttpServer` — the in-repo CORS + OPTIONS template for phase 0.

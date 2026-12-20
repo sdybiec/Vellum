@@ -12,8 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@vellum/client": "__VELLUM_CLIENT__",
-    "@vellum/react": "__VELLUM_ADAPTER__",
+    "@emf-vellum/client": "__VELLUM_CLIENT__",
+    "@emf-vellum/react": "__VELLUM_ADAPTER__",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

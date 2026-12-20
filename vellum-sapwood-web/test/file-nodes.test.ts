@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { EPackage } from "@emf-sapwood/core";
-import { attachmentsIn, createFileOps } from "@vellum/client";
+import { attachmentsIn, createFileOps } from "@emf-vellum/client";
 import { SapwoodBinding, differsFrom, isFileNode } from "../src/index.js";
 import { emptyResource, find, librarian, metamodel, seedProject, server } from "./support.js";
 

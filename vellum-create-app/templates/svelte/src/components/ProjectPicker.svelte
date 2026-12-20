@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getVellumClient, projectsStore } from "@vellum/svelte";
+  import { getVellumClient, projectsStore } from "@emf-vellum/svelte";
   import { createEventDispatcher } from "svelte";
 
   /**

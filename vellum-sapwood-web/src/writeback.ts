@@ -321,7 +321,7 @@ function setFeatureMap(
   return 1;
 }
 
-/** What an update changed, as `update(policy, { withChanges: true })` reports it (`ElementChanges` in @vellum/client). */
+/** What an update changed, as `update(policy, { withChanges: true })` reports it (`ElementChanges` in @emf-vellum/client). */
 export interface Changes {
   elements: WireElement[];
   absent: string[];

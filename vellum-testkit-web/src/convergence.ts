@@ -1,4 +1,4 @@
-import type { MergeCoreBundle } from "@vellum/client";
+import type { MergeCoreBundle } from "@emf-vellum/client";
 import type { EngineBundle } from "./engine.js";
 import { MemoryVellumServer } from "./memory-server.js";
 import type { TestProject } from "./model.js";

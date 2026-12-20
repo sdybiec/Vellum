@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ValidationError } from "@vellum/client";
+import { ValidationError } from "@emf-vellum/client";
 import { MemoryVellumServer, conformanceProblems, expectWellFormed, openTestWorkspace } from "../src/index.js";
 import { LIBRARY_SCHEMA, addRef, engine, library, setAttr, setRef } from "./support.js";
 

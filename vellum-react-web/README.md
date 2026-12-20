@@ -1,7 +1,7 @@
-# @vellum/react
+# @emf-vellum/react
 
 Thin **React bindings** for the Vellum browser client (ADR 0015 phase 4) — hooks over the framework-neutral
-[`@vellum/client`](../vellum-client-web). The client holds all the logic; these are just the React lifecycle glue
+[`@emf-vellum/client`](../vellum-client-web). The client holds all the logic; these are just the React lifecycle glue
 (context + `useEffect`/`useState`), mirroring the RCP "headless kit + thin UI" split.
 
 ## Install
@@ -20,19 +20,19 @@ Then add them to your app's `package.json`, with `react` from npm as usual:
 
 ```json
 "dependencies": {
-    "@vellum/client": "file:<checkout>/vellum-client-web",
-    "@vellum/react": "file:<checkout>/vellum-react-web"
+    "@emf-vellum/client": "file:<checkout>/vellum-client-web",
+    "@emf-vellum/react": "file:<checkout>/vellum-react-web"
 }
 ```
 
-`react` is a peer dependency (18 or 19); `@vellum/client` is the core. For the full API surface, see the
+`react` is a peer dependency (18 or 19); `@emf-vellum/client` is the core. For the full API surface, see the
 [Web SDK reference](../docs/vellum-web-sdk-reference.md).
 
 ## Usage
 
 ```tsx
-import { VellumClient } from "@vellum/client";
-import { VellumProvider, useProjects, useVersionEvents, usePresence } from "@vellum/react";
+import { VellumClient } from "@emf-vellum/client";
+import { VellumProvider, useProjects, useVersionEvents, usePresence } from "@emf-vellum/react";
 
 const client = VellumClient.open("https://vellum.example");
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import type { VersionEvent, WorkspaceFacade } from "@vellum/client";
-import { useWorkspace } from "@vellum/react";
+import type { VersionEvent, WorkspaceFacade } from "@emf-vellum/client";
+import { useWorkspace } from "@emf-vellum/react";
 
 /** A string-valued attribute on some element — a safe, schema-agnostic edit target derived from the live working state. */
 interface StringTarget {
@@ -34,7 +34,7 @@ function stringTargets(project: unknown): StringTarget[] {
 }
 
 /**
- * The offline editor (ADR 0015 phase 2/4): binds an opened {@link WorkspaceFacade} with `@vellum/react`'s
+ * The offline editor (ADR 0015 phase 2/4): binds an opened {@link WorkspaceFacade} with `@emf-vellum/react`'s
  * `useWorkspace` and drives a real edit → commit round-trip through the J2CL engine in the Web Worker. It edits a
  * string attribute picked from the live working state (so the op's `oldValue` is faithful), records it into the pending
  * log, and pushes with **`commitWithRebase`** — the commit-first, exactly-once-safe path. It auto-refreshes when a

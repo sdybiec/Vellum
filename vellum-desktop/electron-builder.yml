@@ -27,7 +27,7 @@ directories:
 afterSign: build/notarize.cjs
 
 # The Electron main is dist/electron-main.js — overridden here (not in package.json, which keeps its library `main` at
-# dist/index.js so `@vellum/desktop` stays importable as a library).
+# dist/index.js so `@emf-vellum/desktop` stays importable as a library).
 extraMetadata:
   main: dist/electron-main.js
 
@@ -68,13 +68,13 @@ nsis:
 linux:
   target: [AppImage, deb]
   category: Development
-  # The `.deb` package name / binary (the npm `name` is the scoped `@vellum/desktop`, invalid for a Debian package).
+  # The `.deb` package name / binary (the npm `name` is the scoped `@emf-vellum/desktop`, invalid for a Debian package).
   executableName: vellum
   # fpm requires a Debian maintainer; use the project mailbox (not a personal address — this ships in the package).
   maintainer: Human Factor <vellum@humanfactor.com>
 
 # Name every artifact after the product, not the scoped npm name (so the `.deb` is `Vellum-<version>.deb`, not
-# `@vellum/desktop_<version>_amd64.deb`).
+# `@emf-vellum/desktop_<version>_amd64.deb`).
 deb:
   artifactName: ${productName}-${version}.${ext}
 appImage:

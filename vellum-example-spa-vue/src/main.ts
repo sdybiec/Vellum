@@ -1,5 +1,5 @@
 import { createApp } from "vue";
-import { registerReadCache } from "@vellum/client";
+import { registerReadCache } from "@emf-vellum/client";
 import App from "./App.vue";
 import "./styles.css";
 

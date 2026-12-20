@@ -1,5 +1,5 @@
 import { writable, type Readable } from "svelte/store";
-import type { VellumClient } from "@vellum/client";
+import type { VellumClient } from "@emf-vellum/client";
 
 /** The reactive value of a {@link projectsStore}. */
 export interface ProjectsState {

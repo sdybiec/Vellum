@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { DiagnosticsRecorder, TraceEntry } from "@vellum/client";
+import type { DiagnosticsRecorder, TraceEntry } from "@emf-vellum/client";
 
 /**
  * The dev-mode diagnostics panel — the browser counterpart of the workbench's Developer perspective (M10). It

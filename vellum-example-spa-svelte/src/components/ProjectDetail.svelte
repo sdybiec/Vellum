@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { DiagnosticsRecorder, ProjectDetails, VersionSummary, WorkspaceRegistry, WorkspaceDirectory } from "@vellum/client";
-  import { WorkspaceDirectory as Directory } from "@vellum/client";
-  import { getVellumClient, presenceStore, versionEventsStore } from "@vellum/svelte";
+  import type { DiagnosticsRecorder, ProjectDetails, VersionSummary, WorkspaceRegistry, WorkspaceDirectory } from "@emf-vellum/client";
+  import { WorkspaceDirectory as Directory } from "@emf-vellum/client";
+  import { getVellumClient, presenceStore, versionEventsStore } from "@emf-vellum/svelte";
   import { createEventDispatcher } from "svelte";
   import DirTreeView from "./DirTreeView.svelte";
   import ProjectEditor from "./ProjectEditor.svelte";

@@ -44,7 +44,7 @@ but only minutes later.
     npm --prefix vellum-client-web test       # vitest
     ```
 
-    The adapters (`@vellum/react`, `@vellum/svelte`, `@vellum/vue`) link `@vellum/client` through its `dist/`,
+    The adapters (`@emf-vellum/react`, `@emf-vellum/svelte`, `@emf-vellum/vue`) link `@emf-vellum/client` through its `dist/`,
     so build it first.
 
 !!! warning "A stale build output is refused, not graded"

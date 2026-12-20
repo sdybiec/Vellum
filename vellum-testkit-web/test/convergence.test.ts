@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MergeCoreBundle, WorkspaceSession } from "@vellum/client";
+import type { MergeCoreBundle, WorkspaceSession } from "@emf-vellum/client";
 import {
   MemoryMergeCoreBundle,
   edit,

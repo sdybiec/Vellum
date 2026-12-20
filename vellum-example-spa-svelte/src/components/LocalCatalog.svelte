@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { WorkspaceEntry } from "@vellum/client";
+  import type { WorkspaceEntry } from "@emf-vellum/client";
   import { createEventDispatcher } from "svelte";
 
   /**

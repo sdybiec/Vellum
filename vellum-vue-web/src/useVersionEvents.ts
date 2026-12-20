@@ -1,6 +1,6 @@
 import { ref, toValue, watch, type MaybeRefOrGetter, type Ref } from "vue";
-import { VersionEventStream, type ConnectionStatus, type VersionEvent } from "@vellum/client";
-import type { VellumClient } from "@vellum/client";
+import { VersionEventStream, type ConnectionStatus, type VersionEvent } from "@emf-vellum/client";
+import type { VellumClient } from "@emf-vellum/client";
 
 /** The reactive result of {@link useVersionEvents}. */
 export interface UseVersionEvents {

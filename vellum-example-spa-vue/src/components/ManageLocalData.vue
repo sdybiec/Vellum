@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import type { StorageReport, WorkspaceEntry } from "@vellum/client";
+import type { StorageReport, WorkspaceEntry } from "@emf-vellum/client";
 import { formatBytes } from "../format";
 
 /**

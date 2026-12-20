@@ -1,5 +1,5 @@
 import { inject, provide, type InjectionKey } from "vue";
-import type { VellumClient } from "@vellum/client";
+import type { VellumClient } from "@emf-vellum/client";
 
 /** The Vue injection key the client is provided under (a symbol, so it can't collide with a string key). */
 const VELLUM_CLIENT_KEY: InjectionKey<VellumClient> = Symbol("vellum-client");

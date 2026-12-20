@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope, nextTick, ref, shallowRef } from "vue";
-import { VellumClient } from "@vellum/client";
+import { VellumClient } from "@emf-vellum/client";
 import { useProjects } from "../src/useProjects.js";
 import { useVersionEvents } from "../src/useVersionEvents.js";
 import { usePresence } from "../src/usePresence.js";
 import { useWorkspace } from "../src/useWorkspace.js";
-import type { WorkspaceFacade } from "@vellum/client";
+import type { WorkspaceFacade } from "@emf-vellum/client";
 
 const BASE = "https://vellum.example";
 

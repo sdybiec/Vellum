@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sha256Hex } from "@vellum/client";
+import { sha256Hex } from "@emf-vellum/client";
 import { BLOB_CONTRACT, type ContractCheck } from "../src/contract.js";
 import { MemoryBlobStore } from "../src/blobs.js";
 

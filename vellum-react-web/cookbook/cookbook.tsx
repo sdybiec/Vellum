@@ -8,8 +8,8 @@
  * symmetric by design. Read one and you can read all three.
  */
 import { useWorkspace, useProjects, VellumProvider } from "../src/index.js";
-import type { WorkspaceFacade } from "@vellum/client";
-import type { VellumClient } from "@vellum/client";
+import type { WorkspaceFacade } from "@emf-vellum/client";
+import type { VellumClient } from "@emf-vellum/client";
 import type { ReactNode } from "react";
 
 // ---- recipe 5 · React ------------------------------------------------------------------------------------------

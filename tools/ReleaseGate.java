@@ -63,7 +63,7 @@ import java.util.regex.Pattern;
  * bundle whose version does not match the jar they compiled against.
  *
  * <p><b>The npm packages are deliberately not checked.</b> They are published to a different registry
- * on their own cadence, and an adopter of {@code @vellum/client} never sees a Maven coordinate, so
+ * on their own cadence, and an adopter of {@code @emf-vellum/client} never sees a Maven coordinate, so
  * requiring one number across both would be inventing a coupling rather than recording one. Said here
  * rather than held in a constant nothing reads — which is what the Python version did, and a flag no
  * branch consults is documentation wearing code's clothes.

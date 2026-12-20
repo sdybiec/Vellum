@@ -2,7 +2,7 @@
 drawn_from:
   docs/Vellum-Specification.md: 8e874a63179234fc
   docs/design/the-pending-log.md: a88c634406c26263
-  docs/design/vellum-offline-client.md: ea7b29d187f102ec
+  docs/design/vellum-offline-client.md: 91049f769b98a577
   docs/design/sync-and-rebase.md: e85b3918a3700de1
 ---
 
@@ -79,7 +79,7 @@ editing never waits on it.
 
 ## The same model in the browser
 
-The browser client, `@vellum/client`, works the same way, with its pending log and snapshot stored in the browser
+The browser client, `@emf-vellum/client`, works the same way, with its pending log and snapshot stored in the browser
 and the merge engine running in a web worker. The two implementations are held to each other by a shared corpus of
 merge cases, which both must agree on.
 

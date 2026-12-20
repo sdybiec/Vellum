@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PresenceSession, type ConnectionStatus, type Peer } from "@vellum/client";
+import { PresenceSession, type ConnectionStatus, type Peer } from "@emf-vellum/client";
 import { useVellumClient } from "./context.js";
 
 export interface UsePresenceResult {

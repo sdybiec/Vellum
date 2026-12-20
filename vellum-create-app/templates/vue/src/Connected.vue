@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import type { VellumClient } from "@vellum/client";
-import { provideVellumClient } from "@vellum/vue";
+import type { VellumClient } from "@emf-vellum/client";
+import { provideVellumClient } from "@emf-vellum/vue";
 import ProjectPicker from "./components/ProjectPicker.vue";
 import ProjectEditor from "./components/ProjectEditor.vue";
 

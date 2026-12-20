@@ -6,7 +6,7 @@
   containment loop, under its own rule that a failed gate withdraws it rather than patches it; and reopened by the
   owner on 2026-12-16, once the loop was closed at the merge and the server, not in this record's adapter, and all
   four passed (§11b). All five phases are built (§11b, §11d to §11h); phase 5's package is unpublished because
-  `@vellum/client` is, not because of a precondition of this record's (§11j). It answered the
+  `@emf-vellum/client` is, not because of a precondition of this record's (§11j). It answered the
   stop condition of
   [ADR 0021](0021-the-boundary-of-the-conformance-schema.md) (§4.5): when the browser needs EMF's runtime, the need
   is met with Ecore itself in the browser, decided in its own record. This is that record.
@@ -71,7 +71,7 @@ pending queue, reconciled through the server"*.
 
 **3.1 Sapwood is the browser's live model, and it is optional.** An app that wants EMF's semantics in the browser
 edits a Sapwood model. An app that does not keeps writing operations against the plain model, exactly as today.
-Nothing in `@vellum/client` comes to depend on Sapwood.
+Nothing in `@emf-vellum/client` comes to depend on Sapwood.
 
 **3.2 Vellum keeps sync, merge and durability.** The operation log, the server, the three-way merge with its
 policies and conflict inbox, the transpiled engine and the crash-safe pending log are unchanged. Sapwood supplies the
@@ -426,7 +426,7 @@ Sapwood copy on the main thread (here both are in one heap); memory outside the 
 ### 11g. An update that says what it changed (2026-12-17)
 
 At the owner's decision, after §11f. `update(policy, { withChanges: true })`, `resolve` and `commit` in
-`@vellum/client` now return `changes`: every element the call may have changed in the working project, as the
+`@emf-vellum/client` now return `changes`: every element the call may have changed in the working project, as the
 workspace holds it, and the ids it no longer holds. The engine encodes just those (`WorkspaceSession.elementsJson`, new
 and optional; without it the host reads the project and picks them out). The ids are every element named by the
 incoming operations, the pending edits before the merge, and the pending edits after it; for a commit, by its removal
@@ -461,7 +461,7 @@ unknown id makes write-back walk the model once); the worker split; a browser.
 
 At the owner's decision, ahead of phase 5's preconditions: Sapwood is not published (`0.0.0`), Vellum 1.0.0 is not
 released (§3.7), and Sapwood has not answered §6.1 (its issue #42). `vellum-sapwood-web` is the package phase 5 names,
-built so that publishing is the only step left: `@vellum/sapwood`, `private`, in no workflow and no release, reaching
+built so that publishing is the only step left: `@emf-vellum/sapwood`, `private`, in no workflow and no release, reaching
 Sapwood by path as the spike does. The spike's mapper, recorder and write-back moved into it, and the spike's gates run
 against those sources. New: `SapwoodBinding`, which opens a resource from a workspace and then records, updates,
 commits and reloads, writing back by the elements each call names (§11g); a guide (`GUIDE.md`, in the package rather
@@ -498,7 +498,7 @@ Sapwood's JavaScript packages are published on npm under a new scope: `@emf-sapw
 (§3.7), and sync ownership settled. The table in §2 describes Sapwood as it was read, at `0.0.0`, and is left as
 written.
 
-`@vellum/sapwood` and the spike now depend on `@emf-sapwood/core` and `@emf-sapwood/xmi` at exactly `0.1.0` from npm,
+`@emf-vellum/sapwood` and the spike now depend on `@emf-sapwood/core` and `@emf-sapwood/xmi` at exactly `0.1.0` from npm,
 in place of the path mappings into a Sapwood checkout. The imports were renamed and nothing else in the code changed.
 Run with the local Sapwood checkout moved aside, so only the published packages could be reached: the binding's four
 tests and its example pass, and the spike's 40 gate tests pass (phase 1's cases, the parity gate, write-back and
@@ -508,20 +508,20 @@ the core were loaded and an object made by one was not an `EObject` to the other
 resolves both to the binding's copy. An app has one copy, so this was the spike's layout and not a Sapwood defect.
 The measurements were not rerun.
 
-**What is still not done**: publishing `@vellum/sapwood`. It depends on `@vellum/client`, which the owner has
+**What is still not done**: publishing `@emf-vellum/sapwood`. It depends on `@emf-vellum/client`, which the owner has
 decided to keep off npm for now (2026-12-17), so it stays `private`, in no workflow and no release. §9.3 to §9.5 stay
 open, and this record stays Proposed until the owner decides it.
 
 ### 11k. Accepted (2026-12-18)
 
 The owner accepted this record on 2026-12-18. What it decides: a browser app that wants EMF's semantics edits a
-Sapwood model; `@vellum/sapwood`, in this repository, records its notifications as Vellum operations and writes
+Sapwood model; `@emf-vellum/sapwood`, in this repository, records its notifications as Vellum operations and writes
 merges back; Vellum keeps sync, the merge and durability (§6.1, agreed by Sapwood's ADR 0049). The evidence it set out
 to gather is in §11 to §11j: phase 1's four cases, widened to deletes, creates, maps and more attribute kinds; the
 recorder parity gate against the desktop's fixtures; write-back under the convergence harness; the measurements; and
 the package, its guide and its example, tested against Sapwood's published `0.1.0`.
 
-**What acceptance does not change.** `@vellum/sapwood` stays `private` and in no workflow, because `@vellum/client`
+**What acceptance does not change.** `@emf-vellum/sapwood` stays `private` and in no workflow, because `@emf-vellum/client`
 is kept off npm by a separate decision (2026-12-17); publishing it waits on that one, not on this record. §9.3 to
 §9.5 stay open. And §10's limits still hold where §11 did not test them: Sapwood's own conformance suite was not run
 here, and EMF's core transpiled was never tried as an alternative.
@@ -529,7 +529,7 @@ here, and EMF's core transpiled was never tried as an alternative.
 ### 11l. Sapwood 0.2.0 (2026-12-18)
 
 Sapwood published 0.2.0 of its packages, which now also include `@emf-sapwood/edit`, `@emf-sapwood/change` and
-`@emf-sapwood/storage`. `@vellum/sapwood` and the spike moved from `@emf-sapwood/core` and `@emf-sapwood/xmi` at
+`@emf-sapwood/storage`. `@emf-vellum/sapwood` and the spike moved from `@emf-sapwood/core` and `@emf-sapwood/xmi` at
 exactly `0.1.0` to exactly `0.2.0`. No code changed. Bindery's browser Vellum engine needed this move: it uses this
 binding with Bindery's other browser packages, which moved to Sapwood 0.2.0, and an app that loads two copies of
 Sapwood's core can't mix their objects (the spike's §11j failure). Run against the published packages: the binding's
@@ -539,7 +539,7 @@ measurements were not rerun. This changes nothing that §11k decided.
 ### 11m. Sapwood 0.4.0 (2026-12-19)
 
 Sapwood published 0.4.0, whose XMI reader again reads a reference whose opposite is transient (a book's `author`,
-with a writer's derived `books`), which every earlier release dropped on load. `@vellum/sapwood` and the spike moved
+with a writer's derived `books`), which every earlier release dropped on load. `@emf-vellum/sapwood` and the spike moved
 from `@emf-sapwood/core` and `@emf-sapwood/xmi` at exactly `0.2.0` to exactly `0.4.0`, for the same reason as §11l:
 Bindery's browser packages move to it, and its browser Vellum engine uses this binding beside them. One change of code
 came with it: 0.3.0 made `EClass.eGroupOf`, which the binding used to tell a feature-map member from a stored feature,
@@ -553,7 +553,7 @@ changes nothing that §11k decided.
 
 Sapwood published 0.5.0, which makes `EClass.eGroupOf` public again (Sapwood PR 103): the feature map a feature of a
 class belongs to, which a binding outside Sapwood needs to tell a feature-map member from a stored feature.
-`@vellum/sapwood` and the spike moved from `@emf-sapwood/core` and `@emf-sapwood/xmi` at exactly `0.4.0` to exactly
+`@emf-vellum/sapwood` and the spike moved from `@emf-sapwood/core` and `@emf-sapwood/xmi` at exactly `0.4.0` to exactly
 `0.5.0`, and the binding's `stored` and its recorder call `eGroupOf` again: `groupOf` in `model.ts`, which §11m added to
 read the same extended metadata, is gone, so the binding no longer repeats Sapwood's rule. 0.5.0's one change that needs
 attention, the protocol version every sync `open` now carries, is in `@emf-sapwood/sync`, which neither package uses.
@@ -572,7 +572,7 @@ Worker as the other examples do, and opens a `SapwoodBinding` over an empty reso
 through a reflective view (text attributes, an add per containment, a delete) and calls `sync`. It holds no metamodel
 and writes no operation: both come from the project and from the binding's recorder.
 
-**What it took.** One copy of Sapwood and of `@vellum/client` in the bundle and in the typecheck: the binding is linked
+**What it took.** One copy of Sapwood and of `@emf-vellum/client` in the bundle and in the typecheck: the binding is linked
 by `file:` and resolves both from its own `node_modules`, so the app sets Vite's `resolve.dedupe` and `tsconfig` `paths`
 to its own copies, for §11j's reason. In the container used, the binding's `node_modules` still held Sapwood 0.1.0
 against a manifest naming 0.5.0, which made the typecheck report two incompatible `Resource` types until it was
@@ -588,10 +588,10 @@ for `i1`. All three checks run in CI from this date: the typecheck and tests in 
 **What it does not show.** A conflict that asks: `sync` uses `PreferLocal`. Edits to numbers, enums, many-valued
 attributes and non-containment references, which the view does not offer, though the binding records them. A project
 whose server holds no `.ecore`, which the app declines. And it publishes nothing: the app is `private`, as the binding
-and `@vellum/client` are.
+and `@emf-vellum/client` are.
 
 **Where that leaves this record.** Every phase of §8 is built and run, phase 5 in a browser. What stays is §9.3 to §9.5,
-and publishing, which waits on `@vellum/client`.
+and publishing, which waits on `@emf-vellum/client`.
 
 ## 12. References
 

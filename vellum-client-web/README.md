@@ -1,4 +1,4 @@
-# @vellum/client
+# @emf-vellum/client
 
 The framework-neutral **browser client** for the Vellum model repository — the *online-mostly* baseline delivered in
 **phase 1** of [ADR 0015](../docs/adr/0015-vellum-in-the-browser-offline-first-spas.md). It lets a pure browser SPA
@@ -25,7 +25,7 @@ Then add it to your app's `package.json`:
 
 ```json
 "dependencies": {
-    "@vellum/client": "file:<checkout>/vellum-client-web"
+    "@emf-vellum/client": "file:<checkout>/vellum-client-web"
 }
 ```
 
@@ -35,7 +35,7 @@ and `WebSocket`, both injectable for tests or non-browser hosts.
 ## Usage
 
 ```ts
-import { VellumClient } from "@vellum/client";
+import { VellumClient } from "@emf-vellum/client";
 
 const vellum = VellumClient.open("https://vellum.example");
 await vellum.login("alice", "s3cret");
@@ -77,7 +77,7 @@ parsing strings:
 | 0       | `NetworkError`      | No HTTP response — offline, TLS, or a CORS block.    |
 
 ```ts
-import { ConflictError } from "@vellum/client";
+import { ConflictError } from "@emf-vellum/client";
 
 try {
   await vellum.projects.deleteProject(id, id); // typed confirmation guards a mis-click
@@ -93,7 +93,7 @@ Phase 1's `Realtime` opens the ticketed SSE and presence WebSocket; phase 3 (ADR
 top: a reconnecting version-event stream that drives auto-update, and a presence session with an "also here" registry.
 
 ```ts
-import { VersionEventStream, PresenceSession } from "@vellum/client";
+import { VersionEventStream, PresenceSession } from "@emf-vellum/client";
 
 // Auto-update: a remote commit → a VersionEvent → the engine runs an update.
 const events = VersionEventStream.open(vellum.realtime, "my-project", {
@@ -134,11 +134,11 @@ are never intercepted.
 
 ```ts
 // sw.js (the worker script)
-import { installReadCache } from "@vellum/client";
+import { installReadCache } from "@emf-vellum/client";
 installReadCache(self);
 
 // in the app
-import { registerReadCache, clearReadCache } from "@vellum/client";
+import { registerReadCache, clearReadCache } from "@emf-vellum/client";
 await registerReadCache("/sw.js"); // null (no-op) where service workers are unavailable
 // …drop it on logout:
 await clearReadCache();
@@ -165,7 +165,7 @@ each uncommitted operation to a crash-recoverable log so work survives a reload;
 the browser it is a `PendingLogStore`:
 
 ```ts
-import { OpfsPendingLogStore } from "@vellum/client";
+import { OpfsPendingLogStore } from "@emf-vellum/client";
 
 // In a Web Worker only — synchronous access handles are unavailable on the main thread.
 const log = await OpfsPendingLogStore.open("my-project");
@@ -213,7 +213,7 @@ reference, a 1:N reference, containment) for the harder cases. `runMergeParity` 
 against an engine under test:
 
 ```ts
-import { runMergeParity, assertParity, type MergeEngineUnderTest } from "@vellum/client";
+import { runMergeParity, assertParity, type MergeEngineUnderTest } from "@emf-vellum/client";
 
 // engine is the J2CL-transpiled VellumEngine's merge, adapted to the MergeEngineUnderTest interface (phase 2.6)
 const results = await runMergeParity(engine, fixtures);
@@ -239,7 +239,7 @@ named for the workspace, so two tabs cannot write the same workspace concurrentl
 
 ```ts
 // --- worker.ts (inside the Worker) ---
-import { serveEngine, endpointFromWorker } from "@vellum/client";
+import { serveEngine, endpointFromWorker } from "@emf-vellum/client";
 // const engine = makeEngineHost(VellumEngine.create(pendingLogStore, workspaceStore, endpoint)); // phase 2.6
 serveEngine(endpointFromWorker(self as unknown as Worker), engine, {
   workspaceId: "my-workspace",
@@ -247,7 +247,7 @@ serveEngine(endpointFromWorker(self as unknown as Worker), engine, {
 });
 
 // --- main thread ---
-import { WorkspaceClient, endpointFromWorker } from "@vellum/client";
+import { WorkspaceClient, endpointFromWorker } from "@emf-vellum/client";
 const client = new WorkspaceClient(endpointFromWorker(new Worker("./worker.js", { type: "module" })));
 await client.login("alice", "s3cret");
 const receipt = await client.commit("my-project", "main", head); // serialized across tabs by the Web Lock
@@ -272,7 +272,7 @@ fetch, and `sync` locking — over the same JSON/HTTP contract as the desktop `R
 Exposed on the client as `client.endpoint`:
 
 ```ts
-import { ConflictError } from "@vellum/client";
+import { ConflictError } from "@emf-vellum/client";
 
 const head = await vellum.endpoint.headOf("my-project", "main");
 try {
@@ -380,7 +380,7 @@ snapshot. Unlike the pending log, this is **asynchronous** — registry and snap
 (app load, checkout, share, remove), not per-operation — so it maps to **IndexedDB**:
 
 ```ts
-import { IndexedDbWorkspaceStore } from "@vellum/client";
+import { IndexedDbWorkspaceStore } from "@emf-vellum/client";
 
 const store = await IndexedDbWorkspaceStore.open("my-workspace");
 await store.saveRegistry(serializedWorkspaceBytes);      // servers + handles + tokenless sessions

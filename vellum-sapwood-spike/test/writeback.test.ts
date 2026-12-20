@@ -11,11 +11,11 @@ import {
   type FeatureMap,
   type Resource,
 } from "@emf-sapwood/core";
-import { expectConvergence, type ConvergenceEditContext } from "@vellum/testkit";
+import { expectConvergence, type ConvergenceEditContext } from "@emf-vellum/testkit";
 import { idOf, isMapEntry, projectOf, type WireElement } from "../../vellum-sapwood-web/src/model.js";
 import { VellumRecorder } from "../../vellum-sapwood-web/src/recorder.js";
 import { differsFrom, writeBack, writeBackChanges, type Changes } from "../../vellum-sapwood-web/src/writeback.js";
-import { MemoryVellumServer, openTestWorkspace } from "@vellum/testkit";
+import { MemoryVellumServer, openTestWorkspace } from "@emf-vellum/testkit";
 import { Model, SCHEMA, engine, metamodel, server, user, sync } from "./support.js";
 
 /**

@@ -1,6 +1,6 @@
 import { readable, type Readable } from "svelte/store";
-import { VersionEventStream, type ConnectionStatus, type VersionEvent } from "@vellum/client";
-import type { VellumClient } from "@vellum/client";
+import { VersionEventStream, type ConnectionStatus, type VersionEvent } from "@emf-vellum/client";
+import type { VellumClient } from "@emf-vellum/client";
 
 /** The reactive value of a {@link versionEventsStore}. */
 export interface VersionEventsState {

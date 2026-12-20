@@ -8,7 +8,7 @@ a `SapwoodBinding` does the Vellum side. *Unpublished: see [README.md](README.md
 
 ```ts
 import { ResourceSet } from "@emf-sapwood/core";
-import { SapwoodBinding } from "@vellum/sapwood";
+import { SapwoodBinding } from "@emf-vellum/sapwood";
 
 const set = new ResourceSet();
 set.packageRegistry.register(pkg);                       // your metamodel, from its .ecore or generated code
@@ -55,7 +55,7 @@ so a sync costs about the size of the change, not of the model: one remote edit 
   that asks, `sync` returns the update's status and commits nothing. Resolve through the workspace, then `update`.
 - **Show who changed what.** The workspace has that; the resource holds the model.
 - **Bundle itself.** The package ships TypeScript sources. An app's bundler builds it, and must load one copy of
-  Sapwood and of `@vellum/client`: [`vellum-example-sapwood`](../vellum-example-sapwood/README.md) does it with Vite's
+  Sapwood and of `@emf-vellum/client`: [`vellum-example-sapwood`](../vellum-example-sapwood/README.md) does it with Vite's
   `resolve.dedupe`, and is the browser app this binding runs in, in CI, against the live server.
 
 ## The example

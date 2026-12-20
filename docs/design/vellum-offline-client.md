@@ -2,7 +2,7 @@
 
 **Status:** **spec, since built — twice.** The offline workspace it specifies ships in Java as
 `client/{ProjectSpace,PendingLog,DurablePendingLog}` + `client/workspace/{Workspace,WorkspaceStore,
-FilesystemWorkspaceStore,WorkspaceSdk}`, and again for the browser under ADR 0015 (`@vellum/client` over
+FilesystemWorkspaceStore,WorkspaceSdk}`, and again for the browser under ADR 0015 (`@emf-vellum/client` over
 OPFS/IndexedDB in a worker, with its own `PendingLogStore`) — the two pinned to each other by the merge-parity
 corpus and the Tier engine-soak/browser-storage/multi-process torture harnesses. Its **vocabulary is now reconciled** against the built code —
 see [Reconciled against the code](#reconciled-against-the-code) for the sketch-name → shipped-name map. This
@@ -1915,5 +1915,5 @@ types — no class or enum carries them, and none is needed: the conditions they
 
 Verified unchanged: `ProjectSpace`, `PendingLog`, `DurablePendingLog`, `Workspace`, `WorkspaceStore`,
 `FilesystemWorkspaceStore`, `WorkspaceSdk`, and the `ACCEPT_LOCAL`/`ACCEPT_INCOMING`/`ABORT` merge vocabulary.
-The browser realisation of this same spec (ADR 0015) uses its own names — `@vellum/client`, `PendingLogStore`,
+The browser realisation of this same spec (ADR 0015) uses its own names — `@emf-vellum/client`, `PendingLogStore`,
 `WorkspaceHost` — and is pinned to the Java line by the merge-parity corpus rather than by shared identifiers.

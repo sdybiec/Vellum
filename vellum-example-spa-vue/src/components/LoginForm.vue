@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { VellumClient, recordingFetch, type DiagnosticsRecorder } from "@vellum/client";
+import { VellumClient, recordingFetch, type DiagnosticsRecorder } from "@emf-vellum/client";
 
 /** The connect screen: a server URL + credentials; on success it emits the logged-in {@link VellumClient}. */
 const props = withDefaults(

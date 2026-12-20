@@ -1,12 +1,12 @@
 # Vellum · Rubric SPA — Svelte
 
-The Svelte port of the [reference example SPA](../vellum-example-spa/README.md), on `@vellum/client` + `@vellum/svelte`
+The Svelte port of the [reference example SPA](../vellum-example-spa/README.md), on `@emf-vellum/client` + `@emf-vellum/svelte`
 (ADR 0015 phase 4). Same app, same features, same engine wiring — a browser workspace over a live Vellum server that
 connects, browses the server and local catalogs, opens a Rubric project to see its schema / structure / history /
 collaborators with auto-update, and **edits it offline** through the J2CL merge engine in a Web Worker.
 
-It exists so the three adapters are demonstrated, not just documented: `@vellum/react`, `@vellum/svelte` and
-`@vellum/vue` are symmetric in code and in tests, and now in runnable examples too.
+It exists so the three adapters are demonstrated, not just documented: `@emf-vellum/react`, `@emf-vellum/svelte` and
+`@emf-vellum/vue` are symmetric in code and in tests, and now in runnable examples too.
 
 ```bash
 # 1. Build the client and the adapter (these packages are consumed from dist/, which is git-ignored):
@@ -25,7 +25,7 @@ npm test               # component tests (jsdom)
 
 ## What it shows
 
-- **Online + realtime** (@vellum/svelte stores): the server catalog, auto-update on a remote commit, "also here" presence,
+- **Online + realtime** (@emf-vellum/svelte stores): the server catalog, auto-update on a remote commit, "also here" presence,
   and the local "opened" catalog via `WorkspaceRegistry`. A service-worker read cache keeps the catalog / history /
   metadata views alive across a network blip.
 - **Offline editing** (the workspace binding over a `WorkspaceFacade`): the project editor opens the offline engine in

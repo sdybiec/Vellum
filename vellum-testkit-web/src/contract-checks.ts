@@ -1,4 +1,4 @@
-import type { WorkspaceFacade } from "@vellum/client";
+import type { WorkspaceFacade } from "@emf-vellum/client";
 import { attribute, edit, type AttributeOperation } from "./model.js";
 
 /**
@@ -7,7 +7,7 @@ import { attribute, edit, type AttributeOperation } from "./model.js";
  * browser tier.
  *
  * The checks are plain async functions that throw, rather than `it` blocks, for two reasons. A consumer can run them
- * without vitest (`@vellum/testkit/contract` wraps them in `describe`/`it` for those who have it), and — more to the
+ * without vitest (`@emf-vellum/testkit/contract` wraps them in `describe`/`it` for those who have it), and — more to the
  * point — the testkit's own drift test can *call* them and assert that a deliberately broken engine fails a
  * **named** check. A contract every implementation passes proves nothing until you have watched it fail one that
  * deserves to.

@@ -1121,7 +1121,7 @@ a set of npm packages **outside the Maven reactor** (Node 20 + npm; the merge en
 `-Pweb-engine-mergecore` J2CL build). It brings the same operation-based model, merge, and sync to the
 browser — not a reimplementation, but the real `repository-core` merge engine transpiled to JS.
 
-- **`@vellum/client`** (`vellum-client-web`) — the TypeScript SDK. The `repository-core` merge engine is
+- **`@emf-vellum/client`** (`vellum-client-web`) — the TypeScript SDK. The `repository-core` merge engine is
   **transpiled to JS by J2CL** and driven in a **Web Worker** over browser storage: an OPFS synchronous
   pending log + an IndexedDB snapshot store (crash-recoverable, single-writer via Web Locks + the OPFS
   handle, with a typed `WorkspaceBusyError`). A `fetch` `RepositoryEndpoint` speaks the byte-identical
@@ -1130,10 +1130,10 @@ browser — not a reimplementation, but the real `repository-core` merge engine 
   presence channel) and a network-first **service-worker read cache** round it out, all behind the typed
   `WorkspaceFacade` — the whole `WorkspaceSdk` verb surface (share / checkout / edit / commit /
   commit-first `commitWithRebase` / update / conflicts+resolve / previewUpdate / history / list / dir).
-- **`@vellum/react` · `@vellum/svelte` · `@vellum/vue`** — the three framework adapters the ADR names:
+- **`@emf-vellum/react` · `@emf-vellum/svelte` · `@emf-vellum/vue`** — the three framework adapters the ADR names:
   reactive projects / presence / version-events, plus the offline-editing binding (`useWorkspace` /
   `workspaceStore`) over the facade.
-- **`@vellum/desktop`** (`vellum-desktop`) — the **web-tech desktop host** (Option D): runs the real Java
+- **`@emf-vellum/desktop`** (`vellum-desktop`) — the **web-tech desktop host** (Option D): runs the real Java
   server as a loopback sidecar that serves the SPA same-origin (`VELLUM_UI_DIR`), with a jlink-JRE
   `electron-builder` packaging recipe (the Linux installer built end to end; signed macOS/Windows wired as
   the `desktop-installers` CI workflow, pending only the code-signing certificates).

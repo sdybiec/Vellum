@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DirTree } from "@vellum/client";
+import type { DirTree } from "@emf-vellum/client";
 
 /** One node of the `dir` reference tree; a `truncated` node (a cycle / shared element) is marked, not expanded. */
 defineProps<{ tree: DirTree }>();

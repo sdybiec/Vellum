@@ -30,4 +30,4 @@ tier-b-buildout.html	docs/design/tier-b-buildout.md	e687f7fc59b3d70749dc0e07597f
 tier-bc-client.html	docs/design/tier-bc-client.md	79284aa7c6bf3cf5236a3af3783cb36b81be94646d6140d88a7b06220a2fc04d
 vellum-rcp-index.html	docs/design/vellum-rcp-index.md	dc2fbb01ee60dd5ddb3110d13ff74e02f52cf1b43fefbec2a31eace7ae7e0782
 vellum-sdk-golden-paths.html	docs/design/vellum-sdk-golden-paths.md	b9a8b56988d31e9e345e78e5ea0ba5a77bbd09074be7a174846e740657d2f836
-vellum-sdk.html	docs/design/vellum-sdk.md	7e1a90b64837d17b45abc2e18ab6794c24a91ff81053631aacd38fd92181413c
+vellum-sdk.html	docs/design/vellum-sdk.md	14ccb0d09607378db4ee97735f393276ec634db4cf2f4eebda3f14a81b580590

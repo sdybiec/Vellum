@@ -24,8 +24,8 @@
       "@emf-sapwood/xmi": [
         "./node_modules/@emf-sapwood/xmi"
       ],
-      "@vellum/client": [
-        "./node_modules/@vellum/client"
+      "@emf-vellum/client": [
+        "./node_modules/@emf-vellum/client"
       ]
     }
   },

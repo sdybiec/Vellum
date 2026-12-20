@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { DiagnosticsRecorder } from "@vellum/client";
+import { DiagnosticsRecorder } from "@emf-vellum/client";
 import { DiagnosticsPanel } from "../src/components/DiagnosticsPanel";
 
 /** The panel is presentational over a recorder, so it tests with no client, no worker and no server. */

@@ -91,7 +91,7 @@ class ExitCalled extends Error {
  */
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const STALE_DIST = {
-  what: "@vellum/react's dist",
+  what: "@emf-vellum/react's dist",
   source: join(REPO, "vellum-client-web/src/endpoint.ts"),
   hint: "npm --prefix vellum-react-web run build",
 };
@@ -134,7 +134,7 @@ describe("requirePrereqs", () => {
     const { code, lines } = await run();
     expect(code).toBe(1);
     const log = lines.join("\n");
-    expect(log).toContain("STALE: @vellum/react's dist is older than its sources");
+    expect(log).toContain("STALE: @emf-vellum/react's dist is older than its sources");
     expect(log).toContain("newer: vellum-client-web/src/endpoint.ts");
     expect(log).toContain("rebuild: npm --prefix vellum-react-web run build");
     expect(log, "and the way out, or the reader has to find the variable themselves")
@@ -184,7 +184,7 @@ describe("requirePrereqs", () => {
     const { code, lines } = await run();
     expect(code, "the override exists so the tier runs").toBeNull();
     const log = lines.join("\n");
-    expect(log).toContain("WARN: @vellum/react's dist is older than its sources");
+    expect(log).toContain("WARN: @emf-vellum/react's dist is older than its sources");
     expect(log, "a STALE label beside a tier that ran anyway is the worst of both").not.toContain("STALE:");
   });
 

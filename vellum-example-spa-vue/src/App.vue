@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref, type Ref } from "vue";
-import type { VellumClient } from "@vellum/client";
-import { clearReadCache, DiagnosticsRecorder } from "@vellum/client";
+import type { VellumClient } from "@emf-vellum/client";
+import { clearReadCache, DiagnosticsRecorder } from "@emf-vellum/client";
 import { devMode } from "./devMode";
 import LoginForm from "./components/LoginForm.vue";
 import Connected from "./Connected.vue";
 
 /**
- * The example SPA in Vue (ADR 0015 phase 4): a Rubric-model browser workspace on `@vellum/client` + `@vellum/vue`.
+ * The example SPA in Vue (ADR 0015 phase 4): a Rubric-model browser workspace on `@emf-vellum/client` + `@emf-vellum/vue`.
  * The same app as the React example — connect, browse the server catalog and the local "opened" catalog, open a
  * project to see its schema, structure, history, collaborators and auto-update, edit through the offline engine, and
  * manage what the browser keeps.

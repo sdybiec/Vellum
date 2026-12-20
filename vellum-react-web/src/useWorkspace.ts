@@ -7,7 +7,7 @@ import type {
   UpdateOptions,
   SyncOutcome,
   MergeBranchOutcome,
-} from "@vellum/client";
+} from "@emf-vellum/client";
 
 export interface UseWorkspaceResult<P = unknown> {
   /** The working project (base snapshot + pending applied), or null before the first read / when no facade is given. */

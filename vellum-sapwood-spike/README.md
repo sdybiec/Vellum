@@ -5,7 +5,7 @@ through a testkit workspace on the real engine against an in-memory server set t
 rejects. It answers one question: with a live Ecore model in the browser, do the cases a plain-model app gets wrong
 come out right with **no operation written by hand**?
 
-**Its code has moved** to [`@vellum/sapwood`](../vellum-sapwood-web/README.md) (ADR 0022 phase 5, unpublished): the mapper, the recorder and write-back live there, and every gate here runs against those sources.
+**Its code has moved** to [`@emf-vellum/sapwood`](../vellum-sapwood-web/README.md) (ADR 0022 phase 5, unpublished): the mapper, the recorder and write-back live there, and every gate here runs against those sources.
 
 **It is a spike.** It is in no workflow and no sweep, it depends on Sapwood from npm (`@emf-sapwood/*` 0.5.0), and its
 recorder covers only the shapes the gate needs. What it found is in

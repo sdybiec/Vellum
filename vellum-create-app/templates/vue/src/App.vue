@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, type Ref } from "vue";
-import type { VellumClient } from "@vellum/client";
-import { clearReadCache } from "@vellum/client";
+import type { VellumClient } from "@emf-vellum/client";
+import { clearReadCache } from "@emf-vellum/client";
 import LoginForm from "./components/LoginForm.vue";
 import Connected from "./Connected.vue";
 

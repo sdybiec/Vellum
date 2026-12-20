@@ -1,4 +1,4 @@
-import { MemoryBlobCache } from "@vellum/client";
+import { MemoryBlobCache } from "@emf-vellum/client";
 import { assertEqual, assertTrue } from "./contract-checks.js";
 import type { EngineBundle } from "./engine.js";
 import { MemoryVellumServer } from "./memory-server.js";

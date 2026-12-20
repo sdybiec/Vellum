@@ -1,6 +1,6 @@
-import { ConflictError, DEFAULT_BRANCH, LockUnavailableError, ValidationError, VellumError, sha256Hex, type CommitReceipt } from "@vellum/client";
-import type { Grants, RemoteRole, VersionSummary } from "@vellum/client";
-import type { ChangePackageBody, SyncEndpoint, WireLog } from "@vellum/client";
+import { ConflictError, DEFAULT_BRANCH, LockUnavailableError, ValidationError, VellumError, sha256Hex, type CommitReceipt } from "@emf-vellum/client";
+import type { Grants, RemoteRole, VersionSummary } from "@emf-vellum/client";
+import type { ChangePackageBody, SyncEndpoint, WireLog } from "@emf-vellum/client";
 import { MemoryBlobStore } from "./blobs.js";
 import { applyAll, copy, project as buildProject, type TestProject } from "./model.js";
 import { describeViolation, type EngineBundle, type EngineViolation } from "./engine.js";
@@ -39,7 +39,7 @@ export interface MemoryServerOptions {
    */
   identity?: string;
   /**
-   * The real merge engine (`loadEngineBundle` from `@vellum/testkit/engine`). With it the server applies every
+   * The real merge engine (`loadEngineBundle` from `@emf-vellum/testkit/engine`). With it the server applies every
    * operation through the engine's own operations — references, lists, maps, feature maps and moves, none of which
    * the built-in attribute model applies — so its head is what a real server's would be. It is also what lets the
    * server judge commits against a project's {@link ShareMetadata.schema}. Give a workspace the same engine.
@@ -95,7 +95,7 @@ export interface MemoryContender {
  * implements *more* than the real thing hides the seam, but a double that implements *less* leaves whole verbs with
  * only one implementation to disagree with — which is how `history` went missing.
  *
- * <p><b>Rejections are typed the way the transport types them.</b> Every refusal below throws the `@vellum/client`
+ * <p><b>Rejections are typed the way the transport types them.</b> Every refusal below throws the `@emf-vellum/client`
  * class the real transport maps that status to, with the same status: `ConflictError` (409) for a stale base, a held
  * lock, a duplicate branch name or a re-shared project; a plain `VellumError` (400) for a branch, version or span
  * that does not resolve. Both statuses were read off a live server rather than assumed — the guesses were wrong
@@ -170,7 +170,7 @@ export class MemoryVellumServer implements SyncEndpoint {
     if (!this.engine) {
       throw new Error(
         "a conformance schema needs the real engine to judge commits against it — construct the server with " +
-          "{ engine: loadEngineBundle(dir) } from @vellum/testkit/engine",
+          "{ engine: loadEngineBundle(dir) } from @emf-vellum/testkit/engine",
       );
     }
     this.versionsOf(projectId); // refuses an unknown project

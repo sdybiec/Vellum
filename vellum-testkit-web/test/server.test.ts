@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ConflictError, VellumClient } from "@vellum/client";
+import { ConflictError, VellumClient } from "@emf-vellum/client";
 import { MemoryVellumServer, mockFetch, vellumServerFetch, project } from "../src/index.js";
-import { DEFAULT_BRANCH } from "@vellum/client";
+import { DEFAULT_BRANCH } from "@emf-vellum/client";
 
 /**
  * The in-memory server's own behaviour. The three properties below are the ones a hand-rolled fake gets wrong, and

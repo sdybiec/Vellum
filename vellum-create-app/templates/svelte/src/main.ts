@@ -1,4 +1,4 @@
-import { registerReadCache } from "@vellum/client";
+import { registerReadCache } from "@emf-vellum/client";
 import App from "./App.svelte";
 import "./styles.css";
 

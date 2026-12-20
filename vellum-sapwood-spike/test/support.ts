@@ -14,8 +14,8 @@ import {
   type Resource,
 } from "@emf-sapwood/core";
 import { ecoreFormat } from "@emf-sapwood/xmi";
-import { MemoryVellumServer, openTestWorkspace, type EngineBundle, type TestWorkspace } from "@vellum/testkit";
-import { loadEngineBundle } from "@vellum/testkit/engine";
+import { MemoryVellumServer, openTestWorkspace, type EngineBundle, type TestWorkspace } from "@emf-vellum/testkit";
+import { loadEngineBundle } from "@emf-vellum/testkit/engine";
 // @ts-expect-error - plain .mjs guard shared by every harness; no types are published for it, on purpose.
 import { BUNDLE_DIR, requireFreshEngineBundle } from "../../vellum-engine-mergecore/parity/freshness.mjs";
 import { projectOf } from "../../vellum-sapwood-web/src/model.js";
