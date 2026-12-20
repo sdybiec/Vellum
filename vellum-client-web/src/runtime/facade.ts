@@ -11,6 +11,7 @@ import type {
   LockedSyncOutcome,
 } from "./workspace-host.js";
 import type { BranchInfo } from "../branches.js";
+import type { ShareOptions } from "../endpoint.js";
 import { WorkspaceDirectory } from "../workspace/directory.js";
 import type { WorkspaceRegistry } from "../workspace/registry.js";
 import type { WorkspaceStore } from "../workspace/store.js";
@@ -86,8 +87,10 @@ export class WorkspaceFacade {
   /**
    * Creates a new project on the server from `initial` and opens a local workspace at its first version
    * (`WorkspaceSdk.share`). Fails if a workspace already exists locally for this project. Returns the new version.
+   * `options` records the project's metamodel id, content-type and containment policy ({@link ShareOptions}).
    */
-  share(initial: unknown, message?: string): Promise<{ version: string }> {
+  share(initial: unknown, message?: string, options?: ShareOptions): Promise<{ version: string }> {
+    if (options !== undefined) return this.rpc.call<{ version: string }>("share", initial, message, options);
     return message === undefined
       ? this.rpc.call<{ version: string }>("share", initial)
       : this.rpc.call<{ version: string }>("share", initial, message);

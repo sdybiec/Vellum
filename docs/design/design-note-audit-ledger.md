@@ -48630,6 +48630,29 @@ before the packages that depend on it).
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 15 ledger entries ago.
 
+## 2026-12-20 — A browser share records the project's metamodel
+
+Bindery's browser showcase found this. A library shared from one browser could not be opened in another: the
+project's details reported no metamodel id, so the second browser didn't know which metamodel to read it with.
+`RepositoryEndpoint.share` has always accepted a metamodel id, content-type and containment policy
+(`ShareOptions`), but `WorkspaceHost.share`, the only way a browser workspace shares, called it with none, so a
+project shared from a browser never recorded any of them. A project shared through the Java client does record
+its metamodel, which is why the desktop never showed it.
+
+**What changed.** `WorkspaceFacade.share`, `WorkspaceHost.share` and `SyncEndpoint.share` take an optional
+`ShareOptions` and pass it to the server. The worker-side dispatch keeps only the three string fields, so a
+structured-clone message can't put anything else in the request. Without options, the request is byte-for-byte
+what it was, so existing callers and recorded fixtures are unchanged.
+
+**What ran.** `vellum-client-web`'s typecheck (tests included) and its 599 tests, 3 of them new: the host passes
+the options it's given, the dispatch keeps only string fields, and the facade sends the options with the message in
+its place. Dropping the options in the host made 2 of them fail.
+
+**What it does not do.** Record anything for projects already shared from a browser: they still have no metamodel
+id, and a client that needs one has to know it another way.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 16 ledger entries ago.
+
 ## 2026-12-20 — `@emf-vellum/engine`, and the JavaScript packages made ready for npm
 
 On 2026-12-17 the owner kept the JavaScript packages off npm; on 2026-12-20 the owner decided to publish them, after
@@ -48687,7 +48710,7 @@ verification map said 41. The test reaches the environment through `globalThis`;
 `svelte`, `vue` and `testkit` still depend on `@emf-vellum/client` by `file:`, which steps 2 and 3 turn into version
 ranges and test from the packed tarballs.
 
-**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 16 ledger entries ago.
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 17 ledger entries ago.
 
 ## 2026-12-20 — The npm packages move in lockstep with the Maven version
 
@@ -48740,7 +48763,7 @@ now holds all `n` sockets open until every number is known, and `startServer` ta
 hundred paired allocations gave no collision, and the tier passes locally; the collision itself is too rare to
 reproduce on demand, so the fix is argued from the error message and the code, not from a reproduction.
 
-**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 17 ledger entries ago.
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 18 ledger entries ago.
 
 ## 2026-12-20 — The packed npm packages, installed the way an adopter will
 
@@ -48771,7 +48794,7 @@ typecheck, the starter app's build and its emitted bundles) and exited 1; the ma
 `run-spa-*` tiers run the same bundles in Chromium, through `file:`. And it cannot prove a publish; step 4's workflow
 has a dry run for that.
 
-**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 18 ledger entries ago.
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 19 ledger entries ago.
 
 ## 2026-12-20 — A workflow that publishes the npm packages, and has not yet published anything
 
@@ -48799,4 +48822,4 @@ before the first version, the token is never needed, and `RELEASING.md` says so.
 says the packages are not on npm yet; that note has to go when the first publish happens. The workflow itself has not
 run: a dispatch from this branch is the next check, and only the owner can make the first real publish.
 
-**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 19 ledger entries ago.
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 20 ledger entries ago.
