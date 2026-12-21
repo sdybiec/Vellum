@@ -1,5 +1,4 @@
 import {
-  ECORE_NS_URI,
   EAttribute,
   EDataType,
   EEnum,
@@ -96,39 +95,96 @@ export function stored(owner: EObject, feature: EStructuralFeature): boolean {
   return !feature.transient && owner.eClass().eGroupOf(feature) === null;
 }
 
-/** A single attribute value in Vellum's typed wire form: the data types the spike's metamodel uses, and custom data types. */
+/**
+ * A single attribute value in Vellum's typed wire form, as the desktop sends it: an enum as its literal's name; a JDK
+ * scalar (`EmfEnums.isNativeScalar`) as itself, in `WireCodec`'s kind for it; anything else, Ecore's own `EDate`
+ * included, as its factory string, the text XMI stores (`EmfEnums.toStorable`).
+ *
+ * The kinds follow `WireCodec.encodeValue`: a long and a big integer as decimal strings, since a JSON number holds
+ * neither exactly; a double, and a float widened to a double, as the decimal string of its IEEE bit pattern
+ * (`Double.doubleToLongBits`); a big decimal as its canonical text.
+ */
 export function wireValue(feature: EStructuralFeature, value: unknown): unknown {
   if (value === null || value === undefined) return null;
-  const type = feature.eType?.name;
-  switch (type) {
-    case "EString":
+  // An enum is stored by its literal's name, as the desktop's EmfEnums.toStorable stores it.
+  if (value instanceof EEnumLiteral) return { k: "s", v: value.name };
+  const type = feature.eType;
+  switch (scalarKind(type)) {
+    case "s":
       return { k: "s", v: value };
-    case "EInt":
-    case "EIntegerObject":
-      return { k: "i", v: value };
-    case "EBoolean":
-    case "EBooleanObject":
+    case "b":
       return { k: "b", v: value };
+    case "i":
+      return { k: "i", v: value };
+    case "sh":
+      return { k: "sh", v: value };
+    case "by":
+      return { k: "by", v: value };
+    case "l":
+      return { k: "l", v: BigInt(value as bigint | number).toString() };
+    case "bi":
+      return { k: "bi", v: BigInt(value as bigint | number).toString() };
+    case "d":
+      return { k: "d", v: doubleBits(value as number) };
+    case "f":
+      return { k: "f", v: doubleBits(value as number) };
+    case "c":
+      return { k: "c", v: value };
+    case "bd":
+      return { k: "bd", v: String(value) };
     default:
-      // An enum is stored by its literal's name, as the desktop's EmfEnums.toStorable stores it.
-      if (value instanceof EEnumLiteral) return { k: "s", v: value.name };
-      // A data type of the app's own metamodel travels as its factory string, the text XMI stores, as the desktop's
-      // EmfEnums.toStorable sends it.
-      if (isCustomDataType(feature)) {
-        const dataType = feature.eType as EDataType;
+      if (travelsAsFactoryString(feature)) {
+        const dataType = type as EDataType;
         return { k: "s", v: factoryOf(dataType).convertToString(dataType, value) };
       }
-      throw new Error(`the spike has no wire form for a value of ${type}`);
+      throw new Error(`no wire form for a value of ${type?.name ?? "an untyped feature"}`);
   }
 }
 
+/** The wire kind of a data type the desktop stores directly, by its instance class, or null for any other type. */
+export function scalarKind(type: unknown): string | null {
+  if (!(type instanceof EDataType) || type instanceof EEnum) return null;
+  return SCALAR_KINDS.get(type.instanceClassName ?? "") ?? null;
+}
+
+/** `EmfEnums.NATIVE_SCALARS` and their primitives, each with the kind `WireCodec` writes it under. */
+const SCALAR_KINDS = new Map<string, string>([
+  ["java.lang.String", "s"],
+  ["boolean", "b"], ["java.lang.Boolean", "b"],
+  ["int", "i"], ["java.lang.Integer", "i"],
+  ["short", "sh"], ["java.lang.Short", "sh"],
+  ["byte", "by"], ["java.lang.Byte", "by"],
+  ["long", "l"], ["java.lang.Long", "l"],
+  ["double", "d"], ["java.lang.Double", "d"],
+  ["float", "f"], ["java.lang.Float", "f"],
+  ["char", "c"], ["java.lang.Character", "c"],
+  ["java.math.BigInteger", "bi"],
+  ["java.math.BigDecimal", "bd"],
+]);
+
+/** `Double.doubleToLongBits` of `value`, as a decimal string; NaN is the canonical NaN, as Java writes it. */
+function doubleBits(value: number): string {
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, Number.isNaN(value) ? NaN : value);
+  return view.getBigInt64(0).toString();
+}
+
+/** The double whose IEEE bit pattern is `bits`, `Double.longBitsToDouble`'s inverse of {@link doubleBits}. */
+export function doubleFromBits(bits: string | number): number {
+  if (typeof bits === "number") return bits; // a plain JSON number, as WireCodec.exactDouble also accepts
+  const view = new DataView(new ArrayBuffer(8));
+  view.setBigInt64(0, BigInt(bits));
+  return view.getFloat64(0);
+}
+
 /**
- * Whether `feature` holds values of a data type the app's metamodel declares, not an enum and not one of Ecore's own:
- * such a value travels as its factory string (`EFactory.convertToString`) and comes back through `createFromString`.
+ * Whether `feature` holds values that travel as their factory string (`EFactory.convertToString`) and come back
+ * through `createFromString`: a data type that is neither an enum nor a scalar the desktop stores directly. That is a
+ * data type the app's metamodel declares, and also one of Ecore's own such as `EDate`, as on the desktop.
  */
-export function isCustomDataType(feature: EStructuralFeature): boolean {
+export function travelsAsFactoryString(feature: EStructuralFeature): boolean {
   const type = feature.eType;
-  return type instanceof EDataType && !(type instanceof EEnum) && type.ePackage?.nsURI !== ECORE_NS_URI;
+  return type instanceof EDataType && !(type instanceof EEnum) && scalarKind(type) === null;
 }
 
 /** The factory of a data type's package, which converts its values to and from text. */

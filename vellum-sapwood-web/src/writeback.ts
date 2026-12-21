@@ -1,4 +1,5 @@
 import {
+  Decimal,
   EAttribute,
   EDataType,
   EEnum,
@@ -12,7 +13,7 @@ import {
   type FeatureMap,
   type Resource,
 } from "@emf-sapwood/core";
-import { factoryOf, idOf, isCustomDataType, isMapEntry, isMapFeature, projectOf, stored, type WireElement } from "./model.js";
+import { doubleFromBits, factoryOf, idOf, isMapEntry, isMapFeature, projectOf, stored, travelsAsFactoryString, type WireElement } from "./model.js";
 
 /**
  * ADR 0022 phase 3, write-back: makes a Sapwood resource hold exactly the Vellum project it is given, so that after
@@ -243,19 +244,46 @@ function order(list: EList<EObject>, targets: EObject[]): number {
   return changed;
 }
 
-/** A value of `feature` from its wire form: `{k, v}`, an enum by its literal's name, and a custom data type by its factory string. */
+/**
+ * A value of `feature` from its wire form, the inverse of `wireValue`: an enum by its literal's name; a scalar by its
+ * kind, a long and a big integer as a `bigint` and a big decimal as a `Decimal`, as Sapwood holds them; and any other
+ * data type, Ecore's `EDate` included, by its factory string.
+ */
 function valueOf(feature: EStructuralFeature, wire: unknown): unknown {
-  const v = (wire as { v: unknown }).v;
+  const { k, v } = wire as { k?: string; v: unknown };
   if (feature.eType instanceof EEnum) {
     const literal = feature.eType.getEEnumLiteral(v as string);
     if (!literal) throw new Error(`write-back: ${feature.eType.name} has no literal ${String(v)}`);
     return literal;
   }
-  if (isCustomDataType(feature) && typeof v === "string") {
+  switch (k) {
+    case "l":
+    case "bi":
+      return BigInt(v as string | number);
+    case "d":
+      return doubleFromBits(v as string | number);
+    case "f":
+      return Math.fround(doubleFromBits(v as string | number));
+    case "i":
+    case "sh":
+    case "by":
+      return Number(v);
+    case "bd":
+      return Decimal.parse(String(v));
+  }
+  if (travelsAsFactoryString(feature) && typeof v === "string") {
     const dataType = feature.eType as EDataType;
     return factoryOf(dataType).createFromString(dataType, v);
   }
   return v;
+}
+
+/** Whether two attribute values are the same value: by value for a date or a big decimal, which are objects. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
+  if (a instanceof Decimal) return a.equals(b);
+  return false;
 }
 
 function setAttribute(owner: EObject, feature: EAttribute, element: WireElement): number {
@@ -264,7 +292,7 @@ function setAttribute(owner: EObject, feature: EAttribute, element: WireElement)
     const wanted = (element.multiAttributes[name] ?? []).map((w) => valueOf(feature, w));
     const list = owner.eGet(feature) as EList<unknown>;
     const now = list.toArray();
-    if (now.length === wanted.length && now.every((v, i) => v === wanted[i])) return 0;
+    if (now.length === wanted.length && now.every((v, i) => sameValue(v, wanted[i]))) return 0;
     list.clear();
     for (const value of wanted) list.add(value);
     return 1;
@@ -276,7 +304,7 @@ function setAttribute(owner: EObject, feature: EAttribute, element: WireElement)
     return 1;
   }
   const value = valueOf(feature, wire);
-  if (owner.eIsSet(feature) && owner.eGet(feature) === value) return 0;
+  if (owner.eIsSet(feature) && sameValue(owner.eGet(feature), value)) return 0;
   owner.eSet(feature, value);
   return 1;
 }
