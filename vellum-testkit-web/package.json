@@ -50,5 +50,11 @@
     "vitest": {
       "optional": true
     }
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sdybiec/Vellum.git",
+    "directory": "vellum-testkit-web"
+  },
+  "homepage": "https://sdybiec.github.io/Vellum/"
 }

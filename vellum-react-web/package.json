@@ -1,7 +1,7 @@
 {
   "name": "@emf-vellum/react",
   "version": "1.1.1",
-  "description": "Thin React bindings for the Vellum browser client (ADR 0015 phase 4) \u2014 hooks over the framework-neutral @emf-vellum/client.",
+  "description": "Thin React bindings for the Vellum browser client (ADR 0015 phase 4) — hooks over the framework-neutral @emf-vellum/client.",
   "type": "module",
   "license": "EPL-2.0",
   "sideEffects": false,
@@ -37,5 +37,11 @@
     "react-dom": "^18.3.1",
     "typescript": "^5.5.4",
     "vitest": "^2.0.5"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sdybiec/Vellum.git",
+    "directory": "vellum-react-web"
+  },
+  "homepage": "https://sdybiec.github.io/Vellum/"
 }
