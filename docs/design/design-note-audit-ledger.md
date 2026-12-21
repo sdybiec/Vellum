@@ -48877,3 +48877,28 @@ v1.1.2` prepare a patch release that carries it. npm's first version of these pa
 that has been tried. The rehearsal now covers the one that failed.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 22 ledger entries ago.
+
+## 2026-12-21 — Vellum 1.1.2 released, and the browser packages are on npm
+
+The release workflow on `main` created `v1.1.2` on `3e7f6922` (gate, verify, publish green) with a draft release, whose
+notes the owner pasted in, since this session cannot edit releases. `central` on the tag succeeded, and
+`repository-clientkit:1.1.2` resolved into an empty local repository from Central alone. The `npm` workflow on the tag,
+with the token the first publish needs, published all seven packages at 1.1.2: `client`, `engine`, `react`, `svelte`,
+`vue`, `testkit` and `sapwood`, each with a provenance attestation (`npm view … dist.attestations` names the SLSA
+provenance predicate). Installed from the registry into an empty project, the client loads with its 149 exports, the
+testkit loads the engine from the installed `@emf-vellum/engine`'s own `bundles/`, and `npm audit signatures` reports
+verified attestations.
+
+**The PR before it was checked by its CI, not by a local sweep.** At the owner's word the local sweep on the 1.1.2
+bump was stopped at 43 of 65 checks, none failing, and PR #67's CI was the check: since the 2026-12-18 consolidation the
+sweep runs the same checks CI does, so for a change that was a version bump and five manifest fields it repeated CI's
+work. CI's `java` job then hung in its SBOM step for over twenty minutes, a step that takes six seconds, while Maven
+Central was answering *429 Too Many Requests*; the run was cancelled and the job rerun once, and it passed. The rule in
+`CLAUDE.md` that a sweep precedes every pull request is unchanged: this was one decision, not a new rule.
+
+**Done once, still to do.** Trusted publishing on npmjs.com, for each of the seven packages, and deleting the
+`NPM_TOKEN` secret, are the owner's (RELEASING.md, "Publish to npm"); until then a later publish still uses the token.
+The docs site's "Use the browser packages" page, the binding's README and guide, and ADR 0022 (§11p) now say the
+packages are on npm.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 23 ledger entries ago.

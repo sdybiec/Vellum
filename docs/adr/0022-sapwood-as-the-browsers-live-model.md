@@ -5,8 +5,8 @@
   proposed on 2026-12-11; rejected on 2026-12-13, when its spike passed three of the four gate cases and failed the
   containment loop, under its own rule that a failed gate withdraws it rather than patches it; and reopened by the
   owner on 2026-12-16, once the loop was closed at the merge and the server, not in this record's adapter, and all
-  four passed (§11b). All five phases are built (§11b, §11d to §11h); phase 5's package is unpublished because
-  `@emf-vellum/client` is, not because of a precondition of this record's (§11j). It answered the
+  four passed (§11b). All five phases are built (§11b, §11d to §11h); phase 5's package, `@emf-vellum/sapwood`, is on
+  npm since Vellum 1.1.2, with `@emf-vellum/client` and the rest (§11p). It answered the
   stop condition of
   [ADR 0021](0021-the-boundary-of-the-conformance-schema.md) (§4.5): when the browser needs EMF's runtime, the need
   is met with Ecore itself in the browser, decided in its own record. This is that record.
@@ -604,3 +604,13 @@ and publishing, which waits on `@emf-vellum/client`.
   [docs/merge-cases.md](../merge-cases.md).
 - The design ledger, 2026-12-09 to 2026-12-11: the desktop live-model defects, the step 4 failing tests, the refusal
   of writes to unstored features, and the browser's commit-time scrub.
+
+### 11p. Phase 5's package on npm (2026-12-21)
+
+`@emf-vellum/sapwood` was published to npm at 1.1.2, with `@emf-vellum/client`, `engine`, `react`, `svelte`, `vue` and
+`testkit`, by the `npm` workflow from the `v1.1.2` tag, each with a provenance statement. It had stayed unpublished only
+because `@emf-vellum/client` was (§11j); the owner decided on 2026-12-20 to publish the `@emf-vellum` packages, and the
+ledger records the four steps that made them publishable and the 1.1.1 attempt npm refused. It takes `@emf-sapwood/core`
+as a peer, so an app holds one copy of Sapwood. Installed from the registry into an empty project, the packages load,
+the engine runs from the installed package, and `npm audit signatures` verifies their attestations.
+

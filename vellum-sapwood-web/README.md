@@ -2,15 +2,11 @@
 
 A [Sapwood](https://github.com/sdybiec/Sapwood) live model synced through a Vellum workspace: the app edits an Ecore
 model in the browser through Sapwood's API, and Vellum records, merges and stores those edits as it does a desktop
-EMF model's. This is phase 5 of [ADR 0022](../docs/adr/0022-sapwood-as-the-browsers-live-model.md), built ahead of its
-preconditions and **not published**.
+EMF model's. This is phase 5 of [ADR 0022](../docs/adr/0022-sapwood-as-the-browsers-live-model.md).
 
-**Prepared for npm, not yet published.** ADR 0022's three preconditions for publishing it hold (§11j): Sapwood is
-published, as `@emf-sapwood/core` and `@emf-sapwood/xmi` on npm; Vellum 1.0.0 is released; and Sapwood's ADR 0049 says
-Vellum owns sync for a Vellum-backed app (§11i). On 2026-12-20 the owner decided to publish the `@emf-vellum` packages,
-so this one now builds to `dist/` and takes `@emf-sapwood/core` as a peer dependency (one copy of Sapwood per app,
-ADR 0022 §11j). It is published with the others once the publish workflow exists; until then it is in no workflow and
-no release.
+**On npm since Vellum 1.1.2**, with the other `@emf-vellum` packages: `npm install @emf-vellum/sapwood`. ADR 0022's
+three preconditions for publishing it held (§11j), and the owner decided on 2026-12-20 to publish the `@emf-vellum`
+packages. It takes `@emf-sapwood/core` as a peer dependency, so an app holds one copy of Sapwood (§11j).
 
 ## What is here
 
