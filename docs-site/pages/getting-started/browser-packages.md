@@ -4,11 +4,8 @@ A browser app talks to a Vellum server through `@emf-vellum/client`, which runs 
 merge core, transpiled to JavaScript) in a Web Worker, so the browser merges, validates and records edits exactly as
 the desktop client and the server do.
 
-!!! note "Not on npm yet"
-
-    The packages are prepared for npm under the `@emf-vellum` scope, at the same version as Vellum's Maven artifacts,
-    and are published from a release by the `npm` workflow. Until the first release that publishes them, build them
-    from a checkout ([Build from source](build.md)); the example apps and `create-vellum-app` link them that way.
+The packages are on npm under the `@emf-vellum` scope, from Vellum 1.1.2, each published with a provenance
+statement linking it to the GitHub Actions run that built it.
 
 ## The packages
 
