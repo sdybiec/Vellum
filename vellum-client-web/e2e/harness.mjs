@@ -22,7 +22,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const CLIENT = resolve(HERE, "..");
 const REPO = resolve(CLIENT, "..");
 const SERVER_DIST = join(REPO, "repository-dist/target/vellum-server");
-const BUNDLE_DIR = join(REPO, "vellum-engine-mergecore/target/vellum-engine-mergecore-1.1.0");
+const BUNDLE_DIR = join(REPO, "vellum-engine-mergecore/target/vellum-engine-mergecore-1.1.1");
 
 export const SKIP = 2;
 
@@ -244,9 +244,10 @@ export async function buildAssets({ pages }) {
  * Launches the real Vellum server on a free loopback port; returns its url + a killer + a log-tail accessor.
  * `extraEnv` merges additional `VELLUM_*` env (e.g. `VELLUM_UI_DIR` to have the server serve a built SPA at `/`).
  */
-export async function startServer(extraEnv = {}) {
-  // Both ports in one call, so they cannot coincide (see freePorts).
-  const [serverPort, adminPort] = await freePorts(2);
+export async function startServer(extraEnv = {}, ports = null) {
+  // Both ports in one call, so they cannot coincide (see freePorts). A caller that has claimed a port of its own
+  // before the server starts passes all of them from one freePorts call, for the same reason.
+  const [serverPort, adminPort] = ports ?? (await freePorts(2));
   const serverUrl = `http://127.0.0.1:${serverPort}`;
   // The admin port is claimed too, and returned. It used to take its default (8081) because nothing here
   // named it — fine while no tier called it, and a collision waiting for the first one that did. The CORS
@@ -359,7 +360,10 @@ export async function runHarness({ pages, drive, serverEnv = {} }) {
   const { files, bundleNames } = await buildAssets({ pages });
   // The proxy's port is claimed *before* the server starts, because the server must be told to accept upgrades from
   // this origin and reads that allowlist once, at startup. See the note on VELLUM_ALLOWED_ORIGINS below.
-  const proxyPort = await freePort();
+  // All three ports from one freePorts call: a proxy port picked alone is closed again before the server picks its
+  // two, and the server can be handed the same number and bind it first, leaving the proxy EADDRINUSE (which a CI run
+  // hit in run-live-loop.mjs).
+  const [proxyPort, serverPort, adminPort] = await freePorts(3);
   const proxyOrigin = `http://127.0.0.1:${proxyPort}`;
   const server = await startServer({
     // The page is served by the proxy and the API is upstream, so from the server's point of view every browser here
@@ -371,7 +375,7 @@ export async function runHarness({ pages, drive, serverEnv = {} }) {
     // Chromium socket straight at the server, bypassing the proxy entirely, is refused the same way.
     VELLUM_ALLOWED_ORIGINS: proxyOrigin,
     ...serverEnv,
-  });
+  }, [serverPort, adminPort]);
   const proxy = await startProxy({ files, serverUrl: server.serverUrl, port: proxyPort });
   console.log(`origin ${proxy.origin}  → server ${server.serverUrl}\nserver ready`);
   const shell = resolveHeadlessShell();

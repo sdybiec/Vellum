@@ -1,6 +1,6 @@
 {
   "name": "@emf-vellum/svelte",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Thin Svelte bindings for the Vellum browser client (ADR 0015 phase 4) \u2014 stores over the framework-neutral @emf-vellum/client.",
   "type": "module",
   "license": "EPL-2.0",
