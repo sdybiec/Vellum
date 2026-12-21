@@ -20,6 +20,51 @@ final class ModifiedUtf8 {
     private ModifiedUtf8() {
     }
 
+    /**
+     * The number of bytes {@code writeUTF} would write for {@code s}, without its two-byte length.
+     *
+     * <p>{@code DataOutputStream.writeUTF}'s own rule: one byte for U+0001 to U+007F, two for NUL and U+0080 to
+     * U+07FF, three for the rest, each surrogate counted on its own. A {@code long}, so a string too long even
+     * for an {@code int} is refused rather than wrapped.
+     */
+    static int lengthOf(String s) {
+        long length = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 0x0001 && c <= 0x007F) {
+                length += 1;
+            } else if (c <= 0x07FF) {
+                length += 2;
+            } else {
+                length += 3;
+            }
+        }
+        if (length > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("string of " + s.length() + " chars is too long to encode");
+        }
+        return (int) length;
+    }
+
+    /**
+     * Writes {@code s} as modified UTF-8 with no length prefix: the bytes {@code writeUTF} writes after its
+     * length, for a string of any length. {@link #decode} reads them back.
+     */
+    static void write(java.io.DataOutput out, String s) throws java.io.IOException {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 0x0001 && c <= 0x007F) {
+                out.write(c);
+            } else if (c <= 0x07FF) {
+                out.write(0xC0 | ((c >> 6) & 0x1F));
+                out.write(0x80 | (c & 0x3F));
+            } else {
+                out.write(0xE0 | ((c >> 12) & 0x0F));
+                out.write(0x80 | ((c >> 6) & 0x3F));
+                out.write(0x80 | (c & 0x3F));
+            }
+        }
+    }
+
     /** Decodes {@code length} bytes of modified UTF-8 starting at {@code from}. */
     static String decode(byte[] bytes, int from, int length) {
         char[] out = new char[length];
