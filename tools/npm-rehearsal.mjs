@@ -30,6 +30,9 @@ import {
 } from "../vellum-engine-mergecore/parity/freshness.mjs";
 import { scaffold } from "../vellum-create-app/src/scaffold.mjs";
 
+/** The repository npm's provenance check expects every package's repository.url to name. */
+const PROVENANCE_REPOSITORY = "https://github.com/sdybiec/Vellum";
+
 /** Entry points that only load inside a test runner. */
 const INSIDE_VITEST = new Set(["@emf-vellum/testkit/contract"]);
 
@@ -89,6 +92,15 @@ try {
       ([, spec]) => String(spec).startsWith("file:"),
     );
     check(`${p.name}: the packed package.json installs nothing by file:`, links.length === 0, JSON.stringify(links));
+    // npm's provenance check refuses a package whose repository.url does not name the repository that built it, and
+    // only at publish time: v1.1.1's first publish failed on exactly that (E422), for the five packages without one.
+    const repo = manifest.repository ?? {};
+    const url = String(repo.url ?? "").replace(/^git\+/, "").replace(/\.git$/, "");
+    check(
+      `${p.name}: the packed package.json names this repository and its directory, as npm provenance requires`,
+      url === PROVENANCE_REPOSITORY && repo.directory === p.dir,
+      `repository is ${JSON.stringify(manifest.repository ?? null)}; expected url ${PROVENANCE_REPOSITORY} and directory ${p.dir}`,
+    );
   }
 
   // ---- 2. install into an empty project -----------------------------------------------------------------------

@@ -9,7 +9,7 @@
   so type="features" here reuses that one feature; autoIncludeRequirements pulls the platform bundles (RCP + EMF
   edit.ui) the perspective and reflective editor need.
 -->
-<product name="Vellum Model Editor" uid="com.vellum.workbench.minimal.product" id="com.vellum.workbench.minimal.product" application="com.vellum.workbench.minimal.application" version="1.1.1" type="features" includeLaunchers="true" autoIncludeRequirements="true">
+<product name="Vellum Model Editor" uid="com.vellum.workbench.minimal.product" id="com.vellum.workbench.minimal.product" application="com.vellum.workbench.minimal.application" version="1.1.2" type="features" includeLaunchers="true" autoIncludeRequirements="true">
 
    <configIni use="default">
    </configIni>
@@ -39,7 +39,7 @@
    </plugins>
 
    <features>
-      <feature id="com.vellum.workbench.feature" version="1.1.1"/>
+      <feature id="com.vellum.workbench.feature" version="1.1.2"/>
       <feature id="org.eclipse.emf.ecore" installMode="root"/>
       <feature id="org.eclipse.emf.edit.ui" installMode="root"/>
       <feature id="org.eclipse.rcp" installMode="root"/>

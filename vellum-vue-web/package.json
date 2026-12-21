@@ -1,7 +1,7 @@
 {
   "name": "@emf-vellum/vue",
-  "version": "1.1.1",
-  "description": "Thin Vue bindings for the Vellum browser client (ADR 0015 phase 4) \u2014 composables over the framework-neutral @emf-vellum/client.",
+  "version": "1.1.2",
+  "description": "Thin Vue bindings for the Vellum browser client (ADR 0015 phase 4) — composables over the framework-neutral @emf-vellum/client.",
   "type": "module",
   "license": "EPL-2.0",
   "sideEffects": false,
@@ -33,5 +33,11 @@
     "vue": "^3.4.38",
     "typescript": "^5.5.4",
     "vitest": "^2.0.5"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sdybiec/Vellum.git",
+    "directory": "vellum-vue-web"
+  },
+  "homepage": "https://sdybiec.github.io/Vellum/"
 }

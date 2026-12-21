@@ -1,6 +1,6 @@
 {
   "name": "@emf-vellum/testkit",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "license": "EPL-2.0",
   "description": "Test doubles and a conformance contract for apps built on @emf-vellum/client — an offline workspace with no worker, no engine bundle and no server.",
   "type": "module",
@@ -50,5 +50,11 @@
     "vitest": {
       "optional": true
     }
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sdybiec/Vellum.git",
+    "directory": "vellum-testkit-web"
+  },
+  "homepage": "https://sdybiec.github.io/Vellum/"
 }

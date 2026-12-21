@@ -1,6 +1,6 @@
 {
   "name": "@emf-vellum/sapwood",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "license": "EPL-2.0",
   "description": "A Sapwood live model synced through a Vellum workspace (ADR 0022): edits made through Sapwood's API are recorded, merged and stored by Vellum.",
   "type": "module",
