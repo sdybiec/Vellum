@@ -919,7 +919,8 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
                     (String) m.get("stateDigest"),
                     m.get("previous") == null ? null : VersionId.of((String) m.get("previous")),
                     m.get("mergedFrom") == null ? null : VersionId.of((String) m.get("mergedFrom")),
-                    decodeTags(m.get("tags"))));
+                    decodeTags(m.get("tags")),
+                    m.get("time") == null ? null : java.time.Instant.parse((String) m.get("time"))));
         }
         return out;
     }

@@ -1,6 +1,7 @@
 package com.humanfactor.emf.repository.clientkit.history;
 
 import com.humanfactor.emf.repository.version.VersionId;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -18,13 +19,21 @@ import java.util.List;
  * @param previous   the parent version, or {@code null} for the root (topology extension)
  * @param mergedFrom the other parent when this version is a cross-branch merge, else {@code null} (topology extension)
  * @param tags       named tags on this version (topology extension)
+ * @param time       when the version was committed, or {@code null} if the server sent none
  */
 public record HistoryEntry(VersionId id, String branch, String author, String message,
                            int operations, boolean hasSnapshot,
-                           VersionId previous, VersionId mergedFrom, List<String> tags) {
+                           VersionId previous, VersionId mergedFrom, List<String> tags,
+                           Instant time) {
 
     public HistoryEntry {
         tags = tags == null ? List.of() : List.copyOf(tags);
+    }
+
+    /** An entry without a commit time, as before the field. */
+    public HistoryEntry(VersionId id, String branch, String author, String message, int operations,
+                        boolean hasSnapshot, VersionId previous, VersionId mergedFrom, List<String> tags) {
+        this(id, branch, author, message, operations, hasSnapshot, previous, mergedFrom, tags, null);
     }
 
     /** The root version has no parent. */

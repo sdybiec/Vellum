@@ -1,7 +1,10 @@
 package com.humanfactor.emf.repository.it.conformance;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.change.LogMessage;
+import com.humanfactor.emf.repository.clientkit.history.HistoryEntry;
 import com.humanfactor.emf.repository.clientkit.history.HistoryGateway;
 import com.humanfactor.emf.repository.clientkit.testkit.HistoryGatewayContract;
 import com.humanfactor.emf.repository.model.InMemoryProject;
@@ -11,12 +14,11 @@ import com.humanfactor.emf.repository.operation.AbstractOperation;
 import com.humanfactor.emf.repository.operation.AttributeOperation;
 import com.humanfactor.emf.repository.version.Branch;
 import com.humanfactor.emf.repository.version.VersionId;
-
 import java.time.Instant;
 import java.util.List;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 /**
  * The Hessian transport satisfies the same {@link HistoryGatewayContract} as the fake and the JSON gateway,
@@ -71,5 +73,18 @@ class HessianHistoryGatewayConformanceTest extends HistoryGatewayContract {
     @Override
     protected String headTag() {
         return "v1.0";
+    }
+
+    /**
+     * Each row carries when its version was committed, from the version's log message, so a client can show a
+     * history with times without fetching every change package (the field is the summary's last component).
+     */
+    @Test
+    void eachVersionCarriesTheTimeItsLogMessageRecords() {
+        List<HistoryEntry> history = gateway.history("P", Branch.DEFAULT);
+        assertEquals(2, history.size(), "the share and the commit");
+        for (HistoryEntry entry : history) {
+            assertEquals(LOG.timestamp(), entry.time(), entry.id().value());
+        }
     }
 }

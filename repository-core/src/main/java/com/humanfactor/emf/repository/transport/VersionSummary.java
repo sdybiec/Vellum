@@ -1,6 +1,7 @@
 package com.humanfactor.emf.repository.transport;
 
 import com.humanfactor.emf.repository.version.VersionId;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -15,13 +16,24 @@ import java.util.List;
  * when {@code hasSnapshot} is true and the blob was written since digests existed. <b>Null is not a mismatch</b>:
  * it means this row cannot answer, and a client that wants an answer for such a version asks the server to
  * compute one rather than reading the blank as agreement.
+ *
+ * <p>{@code time} is when the version was committed, from its log message, or null for a server that sent none
+ * (one older than the field). It is the last component so the constructor without it keeps compiling.
  */
 public record VersionSummary(VersionId id, String branch, String author, String message,
                              int operations, boolean hasSnapshot, String stateDigest,
-                             VersionId previous, VersionId mergedFrom, List<String> tags) {
+                             VersionId previous, VersionId mergedFrom, List<String> tags,
+                             Instant time) {
 
     public VersionSummary {
         tags = tags == null ? List.of() : List.copyOf(tags);
+    }
+
+    /** A row without a commit time, as servers before the field sent. */
+    public VersionSummary(VersionId id, String branch, String author, String message, int operations,
+                          boolean hasSnapshot, String stateDigest, VersionId previous, VersionId mergedFrom,
+                          List<String> tags) {
+        this(id, branch, author, message, operations, hasSnapshot, stateDigest, previous, mergedFrom, tags, null);
     }
 
     /** The root version has no parent. */
