@@ -163,6 +163,23 @@ public final class BinaryVersionCodec implements VersionCodec {
     private static final int V_CHAR = 9;
     private static final int V_JAVA = 10; // escape: JDK-stable value serialized with ObjectOutputStream
     private static final int V_REF = 11;  // a ModelElementId (an EObject map key), written as its id string
+    /**
+     * A string value too long for {@code V_STRING}: an {@code int} byte length, then the same modified UTF-8
+     * {@code writeUTF} would have written.
+     *
+     * <p>{@code V_STRING} carries {@code writeUTF}'s two-byte length, so it stops at 65,535 bytes, and a longer
+     * value used to make the encode throw {@code UTFDataFormatException} (issue #70). This tag is written only
+     * for those values. Every value an earlier build could encode is still encoded byte for byte as before, so
+     * no blob changes shape and no format number moves: the tag appears only in blobs no earlier build could
+     * have written at all.
+     *
+     * <p>Modified UTF-8 rather than standard UTF-8 so the value round-trips exactly, unpaired surrogates and
+     * NULs included, and so it is decoded by the same {@link ModifiedUtf8#decode} the snapshot index uses.
+     */
+    private static final int V_LONG_STRING = 12;
+
+    /** The most bytes {@code writeUTF} can write: its length field is an unsigned short. */
+    private static final int MAX_UTF_BYTES = 0xFFFF;
 
     private final VersionCodec legacy = new JavaSerializationVersionCodec();
 
@@ -1771,8 +1788,7 @@ public final class BinaryVersionCodec implements VersionCodec {
         if (v == null) {
             out.writeByte(V_NULL);
         } else if (v instanceof String s) {
-            out.writeByte(V_STRING);
-            out.writeUTF(s);
+            writeStringValue(out, s);
         } else if (v instanceof Boolean b) {
             out.writeByte(V_BOOL);
             out.writeBoolean(b);
@@ -1808,6 +1824,30 @@ public final class BinaryVersionCodec implements VersionCodec {
         }
     }
 
+    /**
+     * Writes a string attribute value as {@code V_STRING} when {@code writeUTF} can hold it, else as
+     * {@code V_LONG_STRING}.
+     *
+     * <p>A string of at most 21,845 chars always fits, since modified UTF-8 spends at most three bytes a char, so
+     * only longer strings pay for counting their bytes.
+     */
+    private static void writeStringValue(DataOutputStream out, String s) throws IOException {
+        if (s.length() <= MAX_UTF_BYTES / 3) {
+            out.writeByte(V_STRING);
+            out.writeUTF(s);
+            return;
+        }
+        int length = ModifiedUtf8.lengthOf(s);
+        if (length <= MAX_UTF_BYTES) {
+            out.writeByte(V_STRING);
+            out.writeUTF(s);
+            return;
+        }
+        out.writeByte(V_LONG_STRING);
+        out.writeInt(length);
+        ModifiedUtf8.write(out, s);
+    }
+
     private static Object readValue(DataInputStream in) throws IOException {
         return readValue(in, true);
     }
@@ -1840,6 +1880,19 @@ public final class BinaryVersionCodec implements VersionCodec {
             case V_BYTE: { byte v = in.readByte(); return keep ? v : null; }
             case V_CHAR: { char v = in.readChar(); return keep ? v : null; }
             case V_REF: { String v = readStr(in, keep); return keep ? id(v) : null; }
+            case V_LONG_STRING: {
+                int length = in.readInt();
+                if (length < 0) {
+                    throw new PersistenceException("negative string length in binary blob: " + length, null);
+                }
+                if (!keep) {
+                    skipFully(in, length);
+                    return null;
+                }
+                byte[] bytes = new byte[length];
+                in.readFully(bytes);
+                return ModifiedUtf8.decode(bytes, 0, length);
+            }
             case V_JAVA: {
                 int length = in.readInt();
                 if (!keep) {
