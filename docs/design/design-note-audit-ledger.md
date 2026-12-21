@@ -48850,3 +48850,30 @@ second pick was inside `startServer`. The other runners start their proxies afte
 nothing else picks a port the server could take.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 21 ledger entries ago.
+
+## 2026-12-21 — Vellum 1.1.1 released; its npm publish refused; 1.1.2 prepared
+
+**1.1.1 went out to GitHub and Maven Central.** The release workflow on `main` created `v1.1.1` on `a13dcc23` (gate,
+verify and publish all passed) with a draft release; this session's attempt to put the release notes into the draft
+was refused (*editing releases is not permitted for this session type*), so the owner pasted them in and published it.
+`central` on the tag succeeded, and `repository-clientkit:1.1.1` resolved into an empty local repository from Central
+alone, pulling `repository-core`, `repository-client`, `repository-parent` and `com.vellum.ui.host` with it.
+
+**The first npm publish failed twice, on the first package, and published nothing.** The first run had no credentials
+(npm answered 404, *not found or you do not have permission*). The second authenticated, signed the provenance
+statement, and was refused with E422: *package.json: "repository.url" is "", expected to match
+"https://github.com/sdybiec/Vellum" from provenance*. Five of the seven packages (`client`, `react`, `svelte`, `vue`,
+`testkit`) had no `repository` field; the two this branch created had one. The rehearsal could not have seen it: it
+checks what installs, and the field matters only to the registry's provenance check at publish time, which nothing
+here can run without publishing.
+
+**The fix and the check.** All seven packages now name `git+https://github.com/sdybiec/Vellum.git` and their own
+directory, and the rehearsal checks every packed manifest for exactly that (35 checks, from 28). Falsified: with
+`@emf-vellum/client`'s old manifest the new check failed and nothing else did. The workflow publishes from the tag's own
+commit, so the fix cannot reach `v1.1.1`; `mvn -Pbump -Dnewversion=1.1.2 validate` and `java tools/ReleaseGate.java --tag
+v1.1.2` prepare a patch release that carries it. npm's first version of these packages will be 1.1.2.
+
+**What it cannot say.** That 1.1.2 will publish: provenance has more than one field it checks, and this is the first
+that has been tried. The rehearsal now covers the one that failed.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 22 ledger entries ago.
