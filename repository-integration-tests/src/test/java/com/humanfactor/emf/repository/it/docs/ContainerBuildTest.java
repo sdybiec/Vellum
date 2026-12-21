@@ -146,6 +146,28 @@ class ContainerBuildTest {
                 "building an image that cannot start is the next failure mode after one that cannot build");
     }
 
+    /**
+     * The image build resolves from the CI job's own Maven repository before Maven Central. It used to start
+     * empty and download the whole server closure on every run, and on 2026-12-21 Central's 429s failed it for a
+     * docs-only commit. The two halves are a pair: a context the Dockerfile does not read, or a Dockerfile read of
+     * a context CI does not pass, both build green while going back to Central for everything.
+     */
+    @Test void theImageBuildResolvesFromTheJobsMavenRepositoryFirst() {
+        String dockerfile = read(repoRoot().resolve("deploy/Dockerfile"));
+        assertTrue(dockerfile.contains("FROM scratch AS m2"),
+                "the Dockerfile must declare the empty `m2` stage, so a plain `docker build` still works");
+        assertTrue(dockerfile.contains("--mount=type=bind,from=m2,target=/m2-tail")
+                        && dockerfile.contains("-Dmaven.repo.local.tail=/m2-tail"),
+                "the Maven build must read the `m2` context as a read-only local-repository tail");
+
+        String workflow = read(repoRoot().resolve(".github/workflows/ci.yml"));
+        int step = workflow.indexOf("- name: Build image");
+        int next = workflow.indexOf("      - name:", step + 10);
+        String body = next > 0 ? workflow.substring(step, next) : workflow.substring(step);
+        assertTrue(body.contains("--build-context m2=\"$HOME/.m2/repository\""),
+                "ci.yml's `Build image` step must pass the job's Maven repository as the `m2` build context");
+    }
+
     /** The trap this nearly shipped with: a blanket `**&#47;dist` rule eats the launcher scripts. */
     @Test void theDockerignoreKeepsTheDistributionSources() {
         List<String> offending = new ArrayList<>();

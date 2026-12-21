@@ -91,6 +91,7 @@ jobs:
       - name: Build image
         run: |
           docker build -f deploy/Dockerfile \
+            --build-context m2="$HOME/.m2/repository" \
             --build-arg SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)" \
             -t "$IMAGE:${{ github.sha }}" .
 

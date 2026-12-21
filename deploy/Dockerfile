@@ -24,6 +24,18 @@
 # Both base images are Docker Hub's official images through the public.ecr.aws mirror, which serves the same
 # images without Docker Hub's anonymous-pull limits: on 2026-12-16 Docker Hub refused CI's pulls for over an hour.
 
+# ---- an optional Maven repository to resolve from first ----
+# Empty unless the build supplies one as a named context, which replaces this stage:
+#
+#   docker build -f deploy/Dockerfile --build-context m2="$HOME/.m2/repository" -t vellum:dev .
+#
+# CI does, with the repository its own `mvn verify` has just filled. Maven 3.9 reads it read-only, as a
+# "tail" behind the build's own empty local repository, so the build downloads only what that repository
+# lacks. Without it, every image build fetched the whole server closure from Maven Central again, and on
+# 2026-12-21 Central answered with 429 Too Many Requests for six minutes and failed the build. A plain
+# `docker build` mounts this empty stage and resolves everything from Central, as before.
+FROM scratch AS m2
+
 # ---- build stage ----
 FROM public.ecr.aws/docker/library/maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /src
@@ -36,7 +48,11 @@ COPY . .
 
 # Unset means "use the timestamp pinned in the root pom".
 ARG SOURCE_DATE_EPOCH=""
-RUN mvn -B -e -DskipTests \
+# ignoreAvailability: an artifact in the tail is used whichever repository id recorded it, which is what a
+# copy of another machine's local repository needs.
+RUN --mount=type=bind,from=m2,target=/m2-tail \
+    mvn -B -e -DskipTests \
+        -Dmaven.repo.local.tail=/m2-tail -Dmaven.repo.local.tail.ignoreAvailability=true \
         ${SOURCE_DATE_EPOCH:+-Dproject.build.outputTimestamp=$SOURCE_DATE_EPOCH} \
         -pl repository-dist -am package
 

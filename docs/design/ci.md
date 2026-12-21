@@ -889,6 +889,15 @@ have caught it was the one step that never ran on an ordinary commit, and it wou
 moment it mattered most. Building unconditionally is what stops that recurring — only *publishing* is
 release-gated below. ContainerBuildTest fails the suite if this gate comes back.
 
+--- And it resolves from this job's Maven repository first ---
+`--build-context m2=$HOME/.m2/repository` hands the image build the repository the `Build + test` step has
+just filled, and the Dockerfile gives it to Maven as a read-only `maven.repo.local.tail`. The image build
+used to start from an empty repository and fetch the whole server closure from Maven Central again, on
+every run: on 2026-12-21 Central answered 429 Too Many Requests for six minutes and failed a docs-only
+merge to main. Built offline from an empty repository with this job's repository as the tail, the build
+needs nothing from Central; without the tail it stops at the first plugin. ContainerBuildTest fails the
+suite if either half of the pair is dropped.
+
 ### supply-chain.yml §8
 
 Above: `- name: Smoke-test image`

@@ -49024,3 +49024,31 @@ through. Its npm commands name 1.2.0, which is not on npm until the failed 1.2.0
 is not installed; their labels fit either way at the site's width, but less exactly.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 27 ledger entries ago.
+
+## 2026-12-21 — The image build resolves from the CI job's Maven repository first
+
+`ci` on `main` failed for `acb75e77`, the merge of a documentation-only pull request whose head had passed all
+seven jobs. The failure was `java`'s *Build image*: inside `docker build`, Maven Central answered
+`biz.aQute.bnd:bnd-maven-plugin:pom:7.0.0` with **429 Too Many Requests** for six minutes. One rerun of the job
+passed, so the code was never in question; what was is why the image build asks Central for anything. It started
+from an empty local repository and downloaded the whole server closure on every run, minutes after the same job's
+`mvn verify` had downloaded all of it. This is the second Central rate-limit failure in CI this week (the release's
+SBOM step hung on one).
+
+**The change.** `deploy/Dockerfile` declares an empty `FROM scratch AS m2` stage and bind-mounts it into the Maven
+build as `maven.repo.local.tail`, Maven 3.9's read-only chain of extra local repositories (with
+`ignoreAvailability`, so an artifact counts whichever repository id recorded it). `ci.yml` passes
+`--build-context m2="$HOME/.m2/repository"`, which replaces that stage with the job's own repository. A plain
+`docker build` mounts the empty stage and resolves from Central exactly as before.
+
+**Checks.** Offline, from an empty local repository with this container's `~/.m2/repository` as the tail,
+`-pl repository-dist -am package` builds and writes nothing to the empty repository; without the tail it fails
+offline at the same plugin CI failed on. `ContainerBuildTest.theImageBuildResolvesFromTheJobsMavenRepositoryFirst`
+guards the pair, and was falsified both ways: without the `--build-context` line in `ci.yml`, and without the tail
+flag in the Dockerfile, it fails naming the missing half.
+
+**What it cannot say.** There is no Docker daemon in this container, so the image build itself with a named
+context and a bind mount from a `scratch` stage is proven only by the pull request's CI. The tail removes the
+downloads, not the possibility: a dependency the job's repository lacks is still fetched from Central.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 28 ledger entries ago.
