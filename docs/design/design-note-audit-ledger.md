@@ -48942,3 +48942,44 @@ code changes reached `main` through pull requests whose CI passed. This release'
 trusted publishing alone, so it is the check of the trusted-publisher settings the owner made after 1.1.2.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 25 ledger entries ago.
+
+## 2026-12-21 — `@emf-vellum/sapwood`: Ecore's scalar types and `EDate` travel as the desktop sends them
+
+Asked: a timing app (TimingPad, on the Timing Data Interchange metamodel) could not record a crossing through the
+binding. Its spike failed with `the spike has no wire form for a value of ELong`: `TimeCapture.time` is an `ELong`.
+The spike worked around it by patching the published 1.1.2 binding at build time; this is the fix that patch stood in
+for.
+
+**The defect.** `wireValue` (in `src/model.ts`) knew `EString`, `EInt`, `EBoolean`, enums and data types of the app's
+own metamodel, and refused every other value, so no model with a long, a double, a float, a short, a byte, a char, a
+big integer, a big decimal or a date could be recorded or shared. The write-back's `valueOf` had the matching gap: it
+handed a wire value's `v` back as it came, so a long came back as a string.
+
+**The fix.** The binding now follows the desktop's rule exactly. `EmfEnums.toStorable` sends a JDK scalar
+(`EmfEnums.isNativeScalar`) as itself and anything else that is not an enum as its factory string, and
+`WireCodec.encodeValue` writes each scalar under its own kind. So `wireValue` chooses by the data type's instance
+class: `l` and `bi` as decimal strings, `d` and `f` as the decimal string of the double's IEEE bits
+(`Double.doubleToLongBits`, a float widened first), `sh`, `by` and `i` as numbers, `c` as the character, `bd` as the
+canonical text. Ecore's `EDate` is not a scalar there, so it travels as its factory string, as the desktop's own
+`EcoreConformanceAgreesWithTheMapperTest` says it does; `isCustomDataType` became `travelsAsFactoryString`, which no
+longer excludes Ecore's package. `valueOf` reads each kind back into the value Sapwood holds (a `bigint` for a long or
+a big integer, `Math.fround` for a float, a `Decimal` for a big decimal), and the write-back compares a date or a big
+decimal by value, so reloading a project holding one is not counted as a change.
+
+**Checks.** A new test, `test/scalar-values.test.ts`, puts every one of those types on one class: the wire form of
+each equals what Java's `WireCodec` writes for the same value (a long past 2^53 included), a binding opened on a
+workspace holding them reads back Sapwood's values, an edit syncs to the server in the same kinds, and a reload of an
+unchanged project reports no changed features. The Java side was checked by hand: `WireCodec.decodeValue` reads each
+wire value the browser wrote back to the same Java value, and `EcoreFactory.createFromString(EDATE, …)` reads the
+browser's date text to the same instant. The package's other 12 tests, its typecheck and build, and the Sapwood
+example's typecheck and 7 tests pass. Falsified three ways, each restoring the committed code afterwards: with the old
+`model.ts` and `writeback.ts` both tests fail with `no wire form for a value of ELong`; with `valueOf`'s kind switch
+removed the first fails with *expected '9007199254740993' to be 9007199254740993n*; with the write-back comparing by
+`===` again the second fails with *expected 2 to be +0*.
+
+**What it cannot say.** `EDate` keeps Sapwood's literal, written in UTC, which Java EMF reads as the same instant but
+does not write in that zone; a value round-trips, its text need not match a desktop commit's byte for byte. Nothing
+here runs `vellum-sapwood-web`'s tests in CI beyond what the Sapwood example's job already builds. XMLType's data types
+(`XMLTypePackage`), which the timing spike also met, are a Sapwood gap, not the binding's, and are not touched.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 26 ledger entries ago.
