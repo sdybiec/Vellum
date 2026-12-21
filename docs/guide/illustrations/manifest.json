@@ -1,0 +1,222 @@
+[
+  {
+    "id": "V01",
+    "slug": "01-every-change-written-to-last",
+    "title": "Every change, written to last",
+    "description": "The vellum-leaf motif represents changes accumulating as a durable record. An abstract model graph on the top leaf connects identified objects.",
+    "height": 295,
+    "guide_page": 1,
+    "guide_figure": "Cover",
+    "svg": "svg/01-every-change-written-to-last.svg",
+    "png": "png/01-every-change-written-to-last.png"
+  },
+  {
+    "id": "V02",
+    "slug": "02-files-vs-model-operations",
+    "title": "File-based versus model-based version control",
+    "description": "A line-based diff compares serialized content; Vellum records a typed feature change on the stable book element b0.",
+    "height": 255,
+    "guide_page": 3,
+    "guide_figure": "1",
+    "svg": "svg/02-files-vs-model-operations.svg",
+    "png": "png/02-files-vs-model-operations.png"
+  },
+  {
+    "id": "V03",
+    "slug": "03-neutral-core",
+    "title": "A metamodel-neutral core",
+    "description": "Java EMF and Sapwood use Ecore; Rubric and JSON-LD provide other bindings. Model mapping and recording feed one neutral operation engine, which is hosted by Java or transpiled for the browser. Same semantics do not guarantee arbitrary cross-binding compatibility.",
+    "height": 565,
+    "guide_page": 5,
+    "guide_figure": "3",
+    "svg": "svg/03-neutral-core.svg",
+    "png": "png/03-neutral-core.png"
+  },
+  {
+    "id": "V04",
+    "slug": "04-anatomy-of-an-operation",
+    "title": "Anatomy of a model element and operation",
+    "description": "A Library contains Book b0. A typed attribute operation names that same book, specifies feature title, and carries the prior and new values.",
+    "height": 230,
+    "guide_page": 4,
+    "guide_figure": "2",
+    "svg": "svg/04-anatomy-of-an-operation.svg",
+    "png": "png/04-anatomy-of-an-operation.png"
+  },
+  {
+    "id": "V05",
+    "slug": "05-parallel-editing",
+    "title": "Parallel editing on local replicas",
+    "description": "Both Ada and Bob check out v10; Ada creates a local title change while offline and Bob changes a page count. Local changes do not advance server history until an accepted commit.",
+    "height": 470,
+    "guide_page": 8,
+    "guide_figure": "6",
+    "svg": "svg/05-parallel-editing.svg",
+    "png": "png/05-parallel-editing.png"
+  },
+  {
+    "id": "V06",
+    "slug": "06-offline-and-reconnect",
+    "title": "Working offline and reconnecting",
+    "description": "Edit and persist a pending log offline; upon reconnect, authenticate as required, try commit, update/rebase if stale, then retry. Pending conflicts may need a decision.",
+    "height": 450,
+    "guide_page": 8,
+    "guide_figure": "7",
+    "svg": "svg/06-offline-and-reconnect.svg",
+    "png": "png/06-offline-and-reconnect.png"
+  },
+  {
+    "id": "V07",
+    "slug": "07-non-conflicting-merge",
+    "title": "A non-conflicting model-level merge",
+    "description": "Ada retitles Book b0 while Bob changes its page count. Bob commits first; Ada rebases over the new head and commits, preserving both independent feature edits.",
+    "height": 414,
+    "guide_page": 9,
+    "guide_figure": "8",
+    "svg": "svg/07-non-conflicting-merge.svg",
+    "png": "png/07-non-conflicting-merge.png"
+  },
+  {
+    "id": "V08",
+    "slug": "08-conflict-scenarios",
+    "title": "Conflict detection scenarios",
+    "description": "Four representative operation pairs. Independent features can merge; divergent writes or deletion versus edit require a decision. Two additions to one list are a soft conflict by default: both are kept, and only their order is in question.",
+    "height": 475,
+    "guide_page": 11,
+    "guide_figure": "9",
+    "svg": "svg/08-conflict-scenarios.svg",
+    "png": "png/08-conflict-scenarios.png"
+  },
+  {
+    "id": "V09",
+    "slug": "09-interactive-conflict-resolution",
+    "title": "Interactive conflict resolution",
+    "description": "Two clients edit Book b0 title differently. Incoming Dune is at v11; Bob retains local Solaris by selecting Keep Mine, then commits a newly rebased operation to v12. Not a screenshot.",
+    "height": 410,
+    "guide_page": 15,
+    "guide_figure": "12",
+    "svg": "svg/09-interactive-conflict-resolution.svg",
+    "png": "png/09-interactive-conflict-resolution.png"
+  },
+  {
+    "id": "V10",
+    "slug": "10-version-lineage",
+    "title": "Version lineage, branching and merging",
+    "description": "The trunk continues from v10 through v11 to v12. A feature branch diverges at v10; independent work is merged into trunk to create v12. A label points to v10 without moving that version.",
+    "height": 455,
+    "guide_page": 17,
+    "guide_figure": "14",
+    "svg": "svg/10-version-lineage.svg",
+    "png": "png/10-version-lineage.png"
+  },
+  {
+    "id": "V11",
+    "slug": "11-end-to-end-architecture",
+    "title": "End-to-end architecture",
+    "description": "Domain model bindings and workspace SDKs use local persistence and a repository endpoint. The server authenticates and validates commits, coordinates versions, and persists version/snapshot and blob data.",
+    "height": 492,
+    "guide_page": 7,
+    "guide_figure": "4",
+    "svg": "svg/11-end-to-end-architecture.svg",
+    "png": "png/11-end-to-end-architecture.png"
+  },
+  {
+    "id": "V12",
+    "slug": "12-offline-workspace",
+    "title": "The anatomy of an offline workspace",
+    "description": "Visible local state combines the last committed base with pending operations. Durable local data and sync metadata enable recovery; the attachment cache is separate from the model graph.",
+    "height": 475,
+    "guide_page": 11,
+    "guide_figure": "10",
+    "svg": "svg/12-offline-workspace.svg",
+    "png": "png/12-offline-workspace.png"
+  },
+  {
+    "id": "V13",
+    "slug": "13-capture-and-replay",
+    "title": "Change capture and replay",
+    "description": "A model edit becomes a neutral attribute operation; operations and a log message form a change package, sent against its base version; commits are validated and recorded, then peers apply incoming changes through their bindings without echoing the change as a new edit.",
+    "height": 475,
+    "guide_page": 23,
+    "guide_figure": "16",
+    "svg": "svg/13-capture-and-replay.svg",
+    "png": "png/13-capture-and-replay.png"
+  },
+  {
+    "id": "V14",
+    "slug": "14-java-and-browser",
+    "title": "Same merge semantics, different runtimes",
+    "description": "Java applications use the SDK directly; browser applications use a TypeScript facade and engine worker hosting the transpiled core, alongside durable browser storage. Both communicate with the repository server.",
+    "height": 495,
+    "guide_page": 23,
+    "guide_figure": "17",
+    "svg": "svg/14-java-and-browser.svg",
+    "png": "png/14-java-and-browser.png"
+  },
+  {
+    "id": "V15",
+    "slug": "15-binding-contract",
+    "title": "Metamodel binding contract",
+    "description": "A binding is more than a format converter. It maps round-trip identity, captures operations, applies feature semantics, resolves schema identity, and defines validation; test fidelity before adoption.",
+    "height": 488,
+    "guide_page": 7,
+    "guide_figure": "5",
+    "svg": "svg/15-binding-contract.svg",
+    "png": "png/15-binding-contract.png"
+  },
+  {
+    "id": "V16",
+    "slug": "16-snapshot-reconstruction",
+    "title": "Snapshots and version reconstruction",
+    "description": "A saved snapshot at v20 provides a materialized base. Replay the ordered change packages for v21 through v23 to reconstruct v23 instead of replaying from the earliest version.",
+    "height": 455,
+    "guide_page": 17,
+    "guide_figure": "15",
+    "svg": "svg/16-snapshot-reconstruction.svg",
+    "png": "png/16-snapshot-reconstruction.png"
+  },
+  {
+    "id": "V17",
+    "slug": "17-vellum-ecosystem",
+    "title": "Vellum in the model software ecosystem",
+    "description": "Vellum is the history and collaboration framework; Cambium supplies model evolution, Tessera partitioning, and Sapwood live browser Ecore; Rubric is Vellum's own built-in JSON metamodel grammar. Integrations use their relevant adapters.",
+    "height": 496,
+    "guide_page": 26,
+    "guide_figure": "19",
+    "svg": "svg/17-vellum-ecosystem.svg",
+    "png": "png/17-vellum-ecosystem.png"
+  },
+  {
+    "id": "V18",
+    "slug": "18-integrity-and-validation",
+    "title": "Model integrity and validation",
+    "description": "Structural validity at the server boundary, metamodel conformance and application invariants are distinct responsibilities. Conflict resolution and a successful commit must not be treated as proof of domain correctness.",
+    "height": 465,
+    "guide_page": 29,
+    "guide_figure": "22",
+    "svg": "svg/18-integrity-and-validation.svg",
+    "png": "png/18-integrity-and-validation.png"
+  },
+  {
+    "id": "V19",
+    "slug": "19-deployment-topology",
+    "title": "Production deployment topology",
+    "description": "Illustrative fleet: clients connect securely to a load-balanced service; Vellum nodes share durable version, coordination, identity/session and blob services as configured. Monitoring and separately protected administrative access support operations.",
+    "height": 500,
+    "guide_page": 29,
+    "guide_figure": "21",
+    "svg": "svg/19-deployment-topology.svg",
+    "png": "png/19-deployment-topology.png"
+  },
+  {
+    "id": "V20",
+    "slug": "20-binary-attachment-lifecycle",
+    "title": "Binary attachment lifecycle",
+    "description": "File bytes are staged locally, hashed, uploaded before an operation referencing the hash is committed, and retrieved or cached by peers. The model carries a reference rather than the binary payload.",
+    "height": 480,
+    "guide_page": 26,
+    "guide_figure": "20",
+    "svg": "svg/20-binary-attachment-lifecycle.svg",
+    "png": "png/20-binary-attachment-lifecycle.png"
+  }
+]

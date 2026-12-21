@@ -36,7 +36,7 @@ export interface SyncResult {
  * </pre>
  *
  * <p>What it does not do: answer a conflict that needs a person (the update's status says so, and the resource is
- * left as the workspace holds it); bundle for a browser (the package is unpublished, see README.md).
+ * left as the workspace holds it); bundle itself for a browser (the app's bundler does that, see README.md).
  */
 export class SapwoodBinding {
   private constructor(

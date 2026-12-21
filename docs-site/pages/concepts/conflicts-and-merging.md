@@ -40,6 +40,8 @@ without losing what one side meant, so they wait for a choice.
 Some problems only show on the whole model, such as a cycle in a hierarchy the metamodel forbids. The server checks
 those in the background, at an interval, and reports them as warnings, without stopping anyone's work.
 
+![Three layers: structural validity checked by the repository, metamodel conformance by an optional server check and the binding's validator, and domain correctness by the application](../../../docs/guide/illustrations/svg/18-integrity-and-validation.svg){ .diagram }
+
 ## A choice is a cluster, not a pair
 
 Conflicting operations are grouped before you are asked anything. One **decision** is a set of local operations and

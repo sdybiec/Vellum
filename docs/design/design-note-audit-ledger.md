@@ -48983,3 +48983,44 @@ here runs `vellum-sapwood-web`'s tests in CI beyond what the Sapwood example's j
 (`XMLTypePackage`), which the timing spike also met, are a Sapwood gap, not the binding's, and are not touched.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 26 ledger entries ago.
+
+## 2026-12-21 — The Overview and User Guide, checked against the code, as edition 1.4
+
+The owner supplied an illustrated Overview and User Guide (edition 1.3, written against 1.1.2) with a package of
+twenty generated figures, and asked for four things: check it against the code, bring the figures to the docs site,
+keep the guide in the repository, and bring it to 1.2.0. It now lives in `docs/guide/`, as edition 1.4.
+
+**The check.** About 290 claims in the text, 49 linked paths and the text of every figure, against `main` at
+`d3915052`. The guide's Rubric and Java fragments were compiled and run, and work. Sixteen text corrections and eleven
+figure corrections came out of it; `docs/guide/README.md` lists the ones that change meaning. The two worth
+remembering: the guide told readers to *enable* Real-time Updates, which is on by default, so following it turned the
+feature off; and three figures named a `SetAttribute` operation that does not exist (`AttributeOperation`). One
+reviewer finding was wrong and was not applied: `docs/multi-user-demo.md`'s `repository-server/target/server-dist` is
+still assembled by that module's build, so only its launcher name (`./Vellum` → `./vellum-workbench`) was stale.
+
+**A figure defect that the guide's PNGs hid.** Every SVG set `font-family="Source Sans 3, sans-serif"`. Unquoted, a
+family name containing an identifier that starts with a digit is invalid CSS, so browsers drop the declaration and use
+their default; Inkscape, which made the guide's PNGs, accepts it. The generator now quotes both names. Before changing
+anything, the generator (`source/make_art.py`, Python 3.12+) was run unmodified and reproduced all twenty supplied SVGs
+byte for byte, so every difference since is a deliberate edit.
+
+**The `.docx`.** Edited in place: 28 exact-once text replacements, the footer, the title property, 65 link targets
+repinned from `69b34478` to the v1.2.0 tag commit `ef59707e`, the Central link, alt text for the four figures whose
+description changed, and eleven embedded PNGs replaced at the same size. No PDF is kept: the contents table carries
+page ranges for the layout the guide was set in, and LibreOffice sets it longer (36 pages for the unchanged 1.3, 38 for
+1.4), so a LibreOffice PDF would contradict its own contents page.
+
+**On the site.** Eight figures, on How sync works, Share and sync, Working offline, Conflicts and merging and the home
+page, served from `docs/guide/illustrations/svg/` through a new `extra.mount` pattern, so there is one copy. Figure 05
+was left out: its story (Bob changes a page count) is not the story of the page it would illustrate (Bob adds a book).
+`docs-site/build.py` passes strict with all eight injections refused, and the `docs`-tagged tests pass.
+
+**Found in passing and fixed.** `vellum-create-app/README.md` and a javadoc in `vellum-sapwood-web/src/binding.ts`
+still called the packages unpublished.
+
+**What it cannot say.** The guide's UI walkthroughs were checked against `plugin.xml` labels and code, not clicked
+through. Its npm commands name 1.2.0, which is not on npm until the failed 1.2.0 publish is rerun; the guide says the
+1.1.2 packages serve until then. The figures on the public site fall back to the reader's sans-serif when Source Sans 3
+is not installed; their labels fit either way at the site's width, but less exactly.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 27 ledger entries ago.

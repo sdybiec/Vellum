@@ -5,6 +5,8 @@ each change as it happens: set this attribute, add that element, move one across
 conflict detection and merge all work on those operations, on the model level, so a merge can never produce an
 invalid serialization or a dangling reference.
 
+![A file diff shows changed text in library.xmi; Vellum records an attribute operation on book b0: feature title, Foundation to Dune](../../../docs/guide/illustrations/svg/02-files-vs-model-operations.svg){ .diagram }
+
 ## Commit: optimistic, no lock
 
 A commit sends the workspace's pending operations, with the version they were made against. It succeeds only if
@@ -19,6 +21,8 @@ An update fetches the operations committed since the workspace's base. With no l
 applied as they are. With edits pending, Vellum compares the incoming operations with the local ones. Edits that
 do not interfere are both kept. Hard conflicts go to the merger, where a policy or the user chooses per element,
 and the merged result is recorded again on the workspace.
+
+![Ada retitles book b0 while Bob changes its page count; Bob commits first, Ada rebases and commits, and both edits are kept](../../../docs/guide/illustrations/svg/07-non-conflicting-merge.svg){ .diagram }
 
 ![The update protocol: apply directly, or detect conflicts and merge first](../../../docs/diagrams/update-protocol.svg){ .diagram }
 

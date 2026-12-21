@@ -154,6 +154,8 @@ bob.push("bob retitles (resolved)");
     A blanket policy picks one side for every conflict. The tour's later scenes walk a conflict inbox instead,
     choosing a side per element with an `InteractiveMergePolicy`, and plug in a declarative policy of their own.
 
+![Base v10 has title Foundation; Ada commits Dune as v11; Bob keeps his Solaris with Keep Mine, and his rebased edit is committed as v12](../../../docs/guide/illustrations/svg/09-interactive-conflict-resolution.svg){ .diagram }
+
 ## Next
 
 - The [sample's README](../../../vellum-sdk-emf-goldenpaths-sample/README.md) lists all twenty-nine scenes: live updates, undo, attachments, history, branches,

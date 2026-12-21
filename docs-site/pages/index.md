@@ -62,3 +62,5 @@ problem it solves and why it solves it on the model rather than the file.
 
 Vellum works with **Cambium**, for model evolution across metamodel versions, and **Tessera**, for partitioning
 large models.
+
+![Vellum at the centre, with Cambium for model evolution, Tessera for partitioning, Sapwood for live Ecore models in the browser, and Rubric, Vellum's built-in JSON metamodel grammar](../../docs/guide/illustrations/svg/17-vellum-ecosystem.svg){ .diagram }

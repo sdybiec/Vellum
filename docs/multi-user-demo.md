@@ -67,9 +67,9 @@ Run the built product twice, each pointed at its own `-data`:
 
 ```sh
 # Client A
-./Vellum -data /tmp/ws-alice
+./vellum-workbench -data /tmp/ws-alice
 # Client B (second machine, or second -data on the same box)
-./Vellum -data /tmp/ws-bob
+./vellum-workbench -data /tmp/ws-bob
 ```
 
 *(From Eclipse, two launch configs each with a distinct `-data` and `-Dvellum.server.dist=${workspace_loc:/repository-server}/target/server-dist`.)*
