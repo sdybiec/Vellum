@@ -16,8 +16,8 @@ import { selectBundles } from "../../vellum-engine-mergecore/parity/load-bundle.
  */
 const BOOTSTRAP = "org.kie.j2cl.tools-bootstrap-v20260527-1-jszip-3eac2a8b.bundle.js";
 const JRE = "org.kie.j2cl.tools-jre-v20260527-1-jszip-1bb1a0ba.bundle.js";
-const APP = "com.humanfactor.emf-vellum-engine-mergecore-1.1.1-a3a136dd.bundle.js";
-const STALE_APP = "com.humanfactor.emf-vellum-engine-mergecore-1.1.1-7887efb5.bundle.js";
+const APP = "com.humanfactor.emf-vellum-engine-mergecore-1.1.2-a3a136dd.bundle.js";
+const STALE_APP = "com.humanfactor.emf-vellum-engine-mergecore-1.1.2-7887efb5.bundle.js";
 
 describe("selectBundles", () => {
   it("orders the trio bootstrap → JRE → app, whatever order the directory lists them in", () => {

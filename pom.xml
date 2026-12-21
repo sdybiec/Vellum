@@ -6,7 +6,7 @@
 
   <groupId>com.humanfactor.emf</groupId>
   <artifactId>repository-parent</artifactId>
-  <version>1.1.1</version>
+  <version>1.1.2</version>
   <packaging>pom</packaging>
 
   <name>Vellum (reactor parent)</name>
