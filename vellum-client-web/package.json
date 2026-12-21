@@ -1,6 +1,6 @@
 {
   "name": "@emf-vellum/client",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "Browser client for the Vellum model repository — the online-mostly baseline (ADR 0015 phase 1). Framework-neutral; typed against the server's dependency-free JSON contract.",
   "type": "module",
   "license": "EPL-2.0",
