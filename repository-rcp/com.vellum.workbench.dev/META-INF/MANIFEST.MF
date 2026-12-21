@@ -2,7 +2,7 @@ Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: Vellum Workbench Developer Tools
 Bundle-SymbolicName: com.vellum.workbench.dev;singleton:=true
-Bundle-Version: 1.1.2
+Bundle-Version: 1.2.0
 Automatic-Module-Name: com.vellum.workbench.dev
 Bundle-Vendor: Human Factor
 Bundle-RequiredExecutionEnvironment: JavaSE-21

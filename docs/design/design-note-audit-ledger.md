@@ -48927,3 +48927,18 @@ timestamp, which the committing client sets. The tests seed a fixed one, so they
 right.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 24 ledger entries ago.
+
+## 2026-12-21 — Vellum 1.2.0 prepared: a commit time in history, and long string values
+
+Asked for as 1.1.3. Since `v1.1.2`, `main` gained two changes from other work: history rows carry their commit time
+(`HistoryEntry.time()` and `VersionSummary.time()`, each with a constructor that takes it), and string values over
+64 KB encode instead of failing. The first adds to the pinned public API (`published-api.txt`: four additions, no
+removals), and semantic versioning makes an addition a minor release, as 1.1.0 was for the same reason; the owner
+chose 1.2.0 when asked. `mvn -Pbump -Dnewversion=1.2.0 validate` moved 99 files, the npm packages among them, and
+`java tools/ReleaseGate.java --tag v1.2.0` agrees.
+
+As for 1.1.2, the pull request's CI is the check rather than a local sweep: the bump changes version strings, and both
+code changes reached `main` through pull requests whose CI passed. This release's npm publish is also the first through
+trusted publishing alone, so it is the check of the trusted-publisher settings the owner made after 1.1.2.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 25 ledger entries ago.
