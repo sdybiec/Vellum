@@ -48902,3 +48902,28 @@ The docs site's "Use the browser packages" page, the binding's README and guide,
 packages are on npm.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 23 ledger entries ago.
+
+## 2026-12-21 — History rows carry their commit time
+
+**Why.** Bindery's Vellum engine is to list a document's past commits (its ON-06, which its spec has always promised
+Vellum documents), and each of its commits needs a time. The server records one in every version's log message, and
+`HistoryBrowser` already reads it, but `VersionSummary`, the row `history()` returns over both transports, never
+carried it, so `HistoryEntry` couldn't either: a client could show who committed and why, not when.
+
+**The change.** `VersionSummary` and `HistoryEntry` gain a last component, `time` (an `Instant`, from the log
+message's timestamp; null when a server older than the field sent none). Each keeps its old constructor, which passes
+null, so code built against 1.1.x still compiles: the change is additive. `VersionSummaries.from` fills it, so the
+JSON route and the Hessian route answer from one definition as before; the JSON row adds `"time"` as an ISO-8601
+string, which `RepositoryHttpClient.history` parses; `HttpHistoryGateway` and the in-memory testkit gateway carry it
+through. The browser client (`vellum-client-web`) ignores the new JSON field and is unchanged.
+
+**Checked.** `HttpHistoryGatewayConformanceTest` and `HessianHistoryGatewayConformanceTest` each gain a test that
+every row's time is the one its log message recorded (8 tests each, passing). Falsified: with the server sending
+`"time": null`, the HTTP test failed with *expected 1970-01-01T00:28:20Z but was null*, and passed again once restored.
+The default reactor (CI's `java` job) ran locally; the other gate jobs are CI's.
+
+**What it cannot say.** That a server writes the time a user would call the commit time: it is the log message's
+timestamp, which the committing client sets. The tests seed a fixed one, so they show it travels, not that it is
+right.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 24 ledger entries ago.

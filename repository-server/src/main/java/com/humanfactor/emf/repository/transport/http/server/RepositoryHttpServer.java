@@ -1962,7 +1962,8 @@ public final class RepositoryHttpServer {
                     "stateDigest", v.stateDigest(),
                     "previous", v.previous() == null ? null : v.previous().value(),
                     "mergedFrom", v.mergedFrom() == null ? null : v.mergedFrom().value(),
-                    "tags", v.tags()));
+                    "tags", v.tags(),
+                    "time", v.time() == null ? null : v.time().toString()));
         }
         return Json.obj("versions", rows);
     }

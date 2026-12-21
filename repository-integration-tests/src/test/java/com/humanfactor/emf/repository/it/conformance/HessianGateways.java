@@ -217,6 +217,6 @@ final class HessianGateways {
     /** The same field-for-field mapping {@code HttpHistoryGateway} performs, from the same DTO. */
     private static HistoryEntry toEntry(VersionSummary v) {
         return new HistoryEntry(v.id(), v.branch(), v.author(), v.message(),
-                v.operations(), v.hasSnapshot(), v.previous(), v.mergedFrom(), v.tags());
+                v.operations(), v.hasSnapshot(), v.previous(), v.mergedFrom(), v.tags(), v.time());
     }
 }

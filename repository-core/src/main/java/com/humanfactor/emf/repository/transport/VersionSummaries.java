@@ -47,7 +47,8 @@ public final class VersionSummaries {
                     cp == null ? 0 : cp.size(),
                     v.hasSnapshot(), v.stateDigest(),
                     v.previous(), v.mergedFrom(),
-                    tagsByVersion.getOrDefault(v.id().value(), List.of())));
+                    tagsByVersion.getOrDefault(v.id().value(), List.of()),
+                    log == null ? null : log.timestamp()));
         }
         return rows;
     }
