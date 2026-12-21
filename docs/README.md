@@ -5,6 +5,9 @@ This is the map of the documentation: an **ordered on-ramp** first, then the **f
 
 New here? Don't read the docs top to bottom — pick the reading path for what you're doing and follow it.
 
+Prefer one document? The illustrated [Overview and User Guide](guide/README.md) covers concepts, the Workbench,
+the Java and browser SDKs and operations in a single Word file.
+
 ## Reading paths
 
 ### I'm new to Vellum — build the mental model

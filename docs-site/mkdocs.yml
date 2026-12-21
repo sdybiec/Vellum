@@ -51,6 +51,7 @@ extra:
   mount:
     - docs/branding/*.svg
     - docs/diagrams/*.svg
+    - docs/guide/illustrations/svg/*.svg
     - docs/design/rendered/*.html
     - docs/published/*.html
 

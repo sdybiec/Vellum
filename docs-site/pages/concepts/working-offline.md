@@ -15,6 +15,8 @@ back.
 
 ## What a workspace keeps
 
+![A workspace's visible state is its committed base plus pending operations, kept durably with sync metadata; the attachment cache sits apart from the model](../../../docs/guide/illustrations/svg/12-offline-workspace.svg){ .diagram }
+
 | | Holds | Changes |
 |---|---|---|
 | **The base snapshot** | The model as of the last version this workspace synced with | On sync |
@@ -56,6 +58,8 @@ Before a commit, the pending operations are tidied: an edit and its undo cancel 
 
 `push` commits first, and only updates if the server has moved on.
 
+![Edits go to a durable pending log offline; on reconnect the client commits, updates and rebases if the server moved, then commits again](../../../docs/guide/illustrations/svg/06-offline-and-reconnect.svg){ .diagram }
+
 1. **Commit.** Send the pending operations with the version they were made against.
 2. **If the server refuses because someone else committed first:** update, merge any conflicts under your policy
    (see [Conflicts and merging](conflicts-and-merging.md)), and commit again on top.
@@ -82,6 +86,8 @@ editing never waits on it.
 The browser client, `@emf-vellum/client`, works the same way, with its pending log and snapshot stored in the browser
 and the merge engine running in a web worker. The two implementations are held to each other by a shared corpus of
 merge cases, which both must agree on.
+
+![A Java application uses the workspace SDK and the Java merge core; a browser application uses the TypeScript client in a web worker and the transpiled merge core; both talk to the same server](../../../docs/guide/illustrations/svg/14-java-and-browser.svg){ .diagram }
 
 !!! contributors "For contributors"
 

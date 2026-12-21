@@ -59,10 +59,11 @@ once, in `vellum-engine-npm/engine-bundle-dir.mjs`; until the engine became a pa
 
 ## Dependencies of a generated app
 
-`@emf-vellum/client` and the framework adapter resolve through `file:` specs into this checkout, because they are not
-published to a registry. The path is relative when the generated app sits inside the checkout (so moving the pair
-together keeps working) and absolute when it does not. When those packages are published, the two `file:` specs in
-the generated `package.json` become version ranges and nothing else changes.
+`@emf-vellum/client` and the framework adapter resolve through `file:` specs into this checkout. The packages have
+been on npm since Vellum 1.1.2, but the generator still links the checkout, so a generated app builds against the same
+sources as the checkout's own tests. The path is relative when the generated app sits inside the checkout (so moving
+the pair together keeps working) and absolute when it does not. To use the published packages instead, change the two
+`file:` specs in the generated `package.json` to version ranges; nothing else changes.
 
 Every other dependency version is pinned to whatever the matching example app uses, and a test asserts they stay
 equal — so bumping Vite in `vellum-example-spa` fails here until the template is bumped too.
