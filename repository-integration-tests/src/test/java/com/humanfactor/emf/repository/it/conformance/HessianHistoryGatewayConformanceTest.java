@@ -123,6 +123,26 @@ class HessianHistoryGatewayConformanceTest extends HistoryGatewayContract {
                 gateway.history("P", Branch.DEFAULT).stream().map(HistoryEntry::metamodel).toList());
     }
 
+    /**
+     * Over Hessian as over JSON, each row names the user the server authenticated for the commit, not the author the
+     * client wrote: this harness's client writes a log author that is not its login.
+     */
+    @Test
+    void eachVersionNamesTheAuthenticatedCommitterNotTheClientsAuthor() {
+        LogMessage claimed = new LogMessage("vellum-emf", Instant.ofEpochSecond(1_800), "engine commit");
+        InMemoryProject project = new InMemoryProject();
+        project.addElement(ModelElement.create(X, "Thing"));
+        VersionId root = harness.client().projects().share("C", project, claimed, null, null, null).id();
+        harness.client().sync().commit("C", Branch.DEFAULT, root,
+                new ChangePackage(List.of(new AttributeOperation(X, "name", null, "n1")), claimed), claimed, null);
+
+        List<HistoryEntry> history = gateway.history("C", Branch.DEFAULT);
+        assertEquals(List.of(HessianConformanceHarness.USER, HessianConformanceHarness.USER),
+                history.stream().map(HistoryEntry::committedBy).toList());
+        assertEquals(List.of("vellum-emf", "vellum-emf"), history.stream().map(HistoryEntry::author).toList(),
+                "the client's own author is still sent back, unchanged");
+    }
+
     /** {@code title} renamed to {@code name}, migrating to {@code target}. */
     private static MigrationStrategy renameTo(String target) {
         AttributeRenameMigration rename = new AttributeRenameMigration("title", "name");

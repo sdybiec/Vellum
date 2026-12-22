@@ -26,6 +26,8 @@ public final class InMemoryPersistenceProvider implements PersistenceProvider {
         // version id → the metamodel id it was stored under. Synchronized, unlike its two neighbours, because a
         // history listing reads it outside the engine's lock while a commit may be recording into it.
         final Map<String, String> versionMetamodels = Collections.synchronizedMap(new LinkedHashMap<>());
+        // version id → the authenticated principal that committed it; synchronized for the same reason.
+        final Map<String, String> versionCommitters = Collections.synchronizedMap(new LinkedHashMap<>());
     }
 
     // Synchronized (but still insertion-ordered) so the project registry is safe when VersioningEngine's per-project
@@ -139,6 +141,7 @@ public final class InMemoryPersistenceProvider implements PersistenceProvider {
         }
         if (metamodelId == null) {
             s.versionMetamodels.remove(id.value());
+        s.versionCommitters.remove(id.value());
         } else {
             s.versionMetamodels.put(id.value(), metamodelId);
         }
@@ -148,6 +151,25 @@ public final class InMemoryPersistenceProvider implements PersistenceProvider {
     public Map<String, String> versionMetamodels(String projectId) {
         Map<String, String> recorded = store(projectId).versionMetamodels;
         synchronized (recorded) { // a synchronizedMap's copy iterates, so it must hold the map's own monitor
+            return Map.copyOf(recorded);
+        }
+    }
+
+    @Override
+    public void recordVersionCommitter(String projectId, VersionId id, String username) {
+        Store s = store(projectId);
+        if (!s.versions.containsKey(id)) {
+            throw new IllegalArgumentException("no such version: " + id + " in " + projectId);
+        }
+        if (username != null) {
+            s.versionCommitters.putIfAbsent(id.value(), username); // first record wins
+        }
+    }
+
+    @Override
+    public Map<String, String> versionCommitters(String projectId) {
+        Map<String, String> recorded = store(projectId).versionCommitters;
+        synchronized (recorded) {
             return Map.copyOf(recorded);
         }
     }

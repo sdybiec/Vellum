@@ -35,17 +35,26 @@ public final class ProjectHistoryBundle {
     /**
      * The decoded contents of a bundle. {@code versionMetamodels} is {@code version id → metamodel id} for the
      * versions the exporting server had recorded one for; empty for a bundle written before it carried them.
+     * {@code versionCommitters} is {@code version id → authenticated username} likewise, and empty for a bundle
+     * written before it carried them.
      */
     public record Decoded(String metamodelId, List<Version> versions, List<Branch> branches,
-                          Map<String, String> versionMetamodels) {
+                          Map<String, String> versionMetamodels, Map<String, String> versionCommitters) {
 
         public Decoded {
             versionMetamodels = versionMetamodels == null ? Map.of() : Map.copyOf(versionMetamodels);
+            versionCommitters = versionCommitters == null ? Map.of() : Map.copyOf(versionCommitters);
+        }
+
+        /** Contents without version committers, as a bundle written before they were carried decodes. */
+        public Decoded(String metamodelId, List<Version> versions, List<Branch> branches,
+                       Map<String, String> versionMetamodels) {
+            this(metamodelId, versions, branches, versionMetamodels, Map.of());
         }
 
         /** Contents without version metamodels, as a bundle written before they were carried decodes. */
         public Decoded(String metamodelId, List<Version> versions, List<Branch> branches) {
-            this(metamodelId, versions, branches, Map.of());
+            this(metamodelId, versions, branches, Map.of(), Map.of());
         }
     }
 
@@ -54,8 +63,12 @@ public final class ProjectHistoryBundle {
      * format: a {@code 'M'} byte, a count, then {@code version id, metamodel id} pairs. A bundle with none
      * recorded has no trailer, so it is what it was before; a build older than the trailer stops reading before
      * it and imports the versions as unknown rather than refusing a bundle it could otherwise import whole.
+     *
+     * <p>Who committed each version is a second trailer section of the same shape after it, a {@code 'C'} byte
+     * then {@code version id, username} pairs, written only when there is one. A 1.2.x build stops before both.
      */
     private static final int VERSION_METAMODELS = 'M';
+    private static final int VERSION_COMMITTERS = 'C';
 
     /**
      * Encodes a project's full history into a bundle. {@code metamodelId} may be {@code null} (legacy project);
@@ -72,6 +85,15 @@ public final class ProjectHistoryBundle {
      */
     public byte[] encode(String projectId, String metamodelId, List<Version> versions, List<Branch> branches,
                          Map<String, String> versionMetamodels) {
+        return encode(projectId, metamodelId, versions, branches, versionMetamodels, Map.of());
+    }
+
+    /**
+     * As {@link #encode(String, String, List, List, Map)}, also carrying who committed each version
+     * ({@code version id → authenticated username}; empty writes no section).
+     */
+    public byte[] encode(String projectId, String metamodelId, List<Version> versions, List<Branch> branches,
+                         Map<String, String> versionMetamodels, Map<String, String> versionCommitters) {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(buffer)) {
             out.writeByte(MAGIC_0);
@@ -91,14 +113,8 @@ public final class ProjectHistoryBundle {
                 out.writeInt(encoded.length);
                 out.write(encoded);
             }
-            if (!versionMetamodels.isEmpty()) {
-                out.writeByte(VERSION_METAMODELS);
-                out.writeInt(versionMetamodels.size());
-                for (Map.Entry<String, String> entry : versionMetamodels.entrySet()) {
-                    out.writeUTF(entry.getKey());
-                    out.writeUTF(entry.getValue());
-                }
-            }
+            writeSection(out, VERSION_METAMODELS, versionMetamodels);
+            writeSection(out, VERSION_COMMITTERS, versionCommitters);
         } catch (IOException impossible) {
             throw new UncheckedIOException("encoding a project-history bundle to memory should not fail", impossible);
         }
@@ -133,16 +149,21 @@ public final class ProjectHistoryBundle {
                 versions.add(versionCodec.decode(projectId, encoded));
             }
             Map<String, String> versionMetamodels = new LinkedHashMap<>();
+            Map<String, String> versionCommitters = new LinkedHashMap<>();
+            // The sections, in the order encode writes them; each is optional.
             int marker = in.read();
             if (marker == VERSION_METAMODELS) {
-                int count = in.readInt();
-                for (int i = 0; i < count; i++) {
-                    versionMetamodels.put(in.readUTF(), in.readUTF());
-                }
-            } else if (marker != -1) {
+                readPairs(in, versionMetamodels);
+                marker = in.read();
+            }
+            if (marker == VERSION_COMMITTERS) {
+                readPairs(in, versionCommitters);
+                marker = in.read();
+            }
+            if (marker != -1) {
                 throw new IllegalArgumentException("unexpected data after the versions of a project-history bundle");
             }
-            return new Decoded(metamodelId, versions, branches, versionMetamodels);
+            return new Decoded(metamodelId, versions, branches, versionMetamodels, versionCommitters);
         } catch (IOException malformed) {
             throw new IllegalArgumentException("malformed project-history bundle", malformed);
         }
@@ -157,5 +178,24 @@ public final class ProjectHistoryBundle {
 
     private static String readNullableString(DataInputStream in) throws IOException {
         return in.readBoolean() ? in.readUTF() : null;
+    }
+
+    private static void writeSection(DataOutputStream out, int marker, Map<String, String> pairs) throws IOException {
+        if (pairs.isEmpty()) {
+            return;
+        }
+        out.writeByte(marker);
+        out.writeInt(pairs.size());
+        for (Map.Entry<String, String> entry : pairs.entrySet()) {
+            out.writeUTF(entry.getKey());
+            out.writeUTF(entry.getValue());
+        }
+    }
+
+    private static void readPairs(DataInputStream in, Map<String, String> into) throws IOException {
+        int count = in.readInt();
+        for (int i = 0; i < count; i++) {
+            into.put(in.readUTF(), in.readUTF());
+        }
     }
 }

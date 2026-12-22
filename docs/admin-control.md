@@ -47,7 +47,7 @@ AdminControlApi admin = new AdminControlApi(sessions, Set.of("alice-ops"), audit
         .withTenants(tenantLifecycle)
         .withSnapshotPolicy(snapshotPolicy) // the SAME policy the VersioningEngine consults
         .withQuotas(securedService.quotas()) // the SAME quota instances the commit path reserves against
-        .withBackup(new StoreBackup(storeCodec), persistenceProvider); // DR: backup/verify/restore
+        .withBackup(new StoreBackup(storeCodec).withAclStore(aclStore), persistenceProvider); // DR: backup/verify/restore
 ```
 
 **ACL administration (§10, §13.2).** An operator grants, revokes, and reads the per-project role a user holds
@@ -85,6 +85,21 @@ so it is protected at rest exactly like the live store — restoring one needs t
 full data export, so it is operator-gated and **audited**; verify is a read-only integrity check that mutates
 nothing. **Restore is break-glass**: it is refused unless the target store is empty *and* the caller supplies
 the confirmation `"restore"`, so it can only rebuild a fresh recovery node and never clobber a live store.
+Given the ACL store (`StoreBackup.withAclStore`, as the launcher does), the archive also carries each project's ACL grants:
+verify checks them and restore puts them back, and both say in their result whether the archive carried any —
+an older archive restores with the target's ACLs left as they were. User accounts are never in the archive
+([backup-restore-dr.md](backup-restore-dr.md#access-control-in-the-archive)).
+
+**Project listing.** `listProjects(sid, after, limit)` — `GET /admin/projects`, `AdminHttpClient.listProjects` /
+`listAllProjects`, the CLI's `projects [after|-] [n]` — lists every project on the node from its durable store
+(wired by `withBackup`, or by `withStore` on a node without backups), so an operator sees projects they hold no
+grant on. Per project: the metamodel and content type recorded at share, how many versions and branches it holds,
+its latest version (the most recent branch head by log time) with that version's time, the user the server
+authenticated for it — `null`, "unknown" in the CLI, for a version from before the server recorded committers —
+and the author the client wrote, and its ACL grants and owners (the `ADMIN` holders). Pages run in project-id order
+and `next` is the cursor for the following one, so a project created or deleted between pages neither repeats
+nor skips another. There is no size column: no store can say what a project occupies without reading all of it.
+It reads, takes no lock and is not audited, like the other read-only queries; non-operators get `403`.
 
 ## The CLI
 
@@ -109,8 +124,13 @@ legal hold released on acme
 deleted (crypto-shred) acme
 > backup /var/backups/vellum-2026-08-05.vellum
 backup written to /var/backups/vellum-2026-08-05.vellum
+> projects - 2
+acme-docs: 41 version(s), latest v41 on trunk at 2026-08-05T09:12:44Z by alice, metamodel urn:acme:docs, owners alice
+archive: 3 version(s), latest v3 on trunk at 2025-11-02T16:01:09Z by unknown, owners (none)
+more: projects archive 2
 > verify /var/backups/vellum-2026-08-05.vellum
 archive OK (/var/backups/vellum-2026-08-05.vellum)
+  note: the archive carries 12 ACL grant(s) across 5 project(s)
 > quotas
 identity tenant
 > quota-usage identity alice
@@ -171,6 +191,7 @@ production) so the control surface is firewalled apart from the repository trans
 | `POST /admin/quotas/{q}/budget` | retune a quota's budget live — `{"maxCommits": n, "maxOperations": n}` (-1 = uncapped) |
 | `GET /admin/acl/{p}` · `GET /admin/acl/{p}/{u}` · `POST /admin/acl/{p}/{u}/{grant\|revoke}` | list grants · read a user's role · grant `{"role": "WRITER"}` / revoke |
 | `GET /admin/config` · `POST /admin/config/{key}` · `POST /admin/config/{key}/reset` | runtime-mutable config — list · retune `{"value": "…"}` / revert ([config reference](config-reference.md)) |
+| `GET /admin/projects?after=ID&limit=N` | every project, a page at a time in id order: metamodel, version and branch counts, the latest version with who the server authenticated for it (null = unknown), owners and grants; `next` is the following page's `after` |
 | `GET /admin/audit?limit=N` | the durable admin-action trail, newest first (fleet-wide over a JDBC log) |
 | `GET /admin/backup` · `POST /admin/backup/verify` · `POST /admin/backup/restore?confirm=restore` | download an archive · verify an uploaded archive · restore into a fresh store |
 

@@ -26,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -355,5 +356,22 @@ class VellumCliTest {
             Thread.sleep(50);
         }
         return last;
+    }
+
+    /**
+     * The history listing names the committer the server recorded, shows the client-written log author beside it
+     * when the two differ, and marks the log author as unverified for a version with no recorded committer.
+     */
+    @Test
+    void historyNamesTheRecordedCommitterAndMarksAnUnverifiedAuthor() {
+        var id = com.humanfactor.emf.repository.version.VersionId.of("v1");
+        assertEquals("alice", VellumCli.committerOf(new com.humanfactor.emf.repository.clientkit.history.HistoryEntry(
+                id, "trunk", "alice", "m", 1, false, null, null, null, null, null, "alice")));
+        assertEquals("alice, log author vellum-emf", VellumCli.committerOf(
+                new com.humanfactor.emf.repository.clientkit.history.HistoryEntry(
+                        id, "trunk", "vellum-emf", "m", 1, false, null, null, null, null, null, "alice")));
+        assertEquals("vellum-emf, unverified", VellumCli.committerOf(
+                new com.humanfactor.emf.repository.clientkit.history.HistoryEntry(
+                        id, "trunk", "vellum-emf", "m", 1, false, null, null, null, null, null, null)));
     }
 }

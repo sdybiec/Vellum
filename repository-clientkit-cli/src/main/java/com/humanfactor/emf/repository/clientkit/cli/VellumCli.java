@@ -383,13 +383,28 @@ public final class VellumCli {
             out.append(shortHash(row.entry().id().value())).append(' ')
                .append(marker).append("  ")
                .append(row.entry().message())
-               .append("  (").append(row.entry().author()).append(")");
+               .append("  (").append(committerOf(row.entry())).append(")");
             if (row.entry().isTagged()) {
                 out.append("  [").append(String.join(", ", row.entry().tags())).append(']');
             }
             out.append('\n');
         }
         return out.toString().stripTrailing();
+    }
+
+    /**
+     * Who committed a history row: the server-recorded {@code committedBy}, with the client-written log author
+     * beside it when the two differ, or — for a version the server recorded no committer for — the log author
+     * marked as the client's own claim.
+     */
+    static String committerOf(com.humanfactor.emf.repository.clientkit.history.HistoryEntry entry) {
+        if (entry.committedBy() == null) {
+            return entry.author() + ", unverified";
+        }
+        if (entry.author() == null || entry.committedBy().equals(entry.author())) {
+            return entry.committedBy();
+        }
+        return entry.committedBy() + ", log author " + entry.author();
     }
 
     /** Binds a named tag to a version (default: the current branch head) — M7 tags from a non-RCP client. */

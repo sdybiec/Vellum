@@ -1508,6 +1508,9 @@ public final class ServerLauncher {
                 // Model inspection for the `digest`, `canonical` and `diff` commands: the operator's route to
                 // "the digests disagree, where?" without a running client that can still reach the server.
                 .withRepository(repositoryService)
+                // The operator's project listing reads this store; withBackup below wires the same one, and this
+                // says so on its own, so the listing does not hang on a backup wiring it has no other reason to need.
+                .withStore(provider)
                 .withQuotas(secured.quotas())
                 // The STORE's codec, and the store's salts (PROD-05). Both halves were wrong here and each was
                 // severe on its own. A hardcoded BinaryVersionCodec meant `backup` re-encoded versions the
@@ -1516,7 +1519,10 @@ public final class ServerLauncher {
                 // box, and a way around the PROD-10 crypto-shred, while the live store beside it was ciphertext.
                 // And without the salts an encrypted archive cannot be restored at all: the keys are
                 // HKDF(master, salt), the master is outside the database, and the salts were not archived.
-                .withBackup(new StoreBackup(storeCodec).withKeySalts(keySalts), provider)
+                // The ACL travels in the archive too: the same store the authorization strategy enforces, so a
+                // restored node comes back with its grants instead of readable by nobody (null on a node whose
+                // embedder supplied its own authorization backend, which then archives none, as before).
+                .withBackup(new StoreBackup(storeCodec).withKeySalts(keySalts).withAclStore(aclStore), provider)
                 .withEventBus(events)
                 .withMutableConfig(runtimeConfig);
         // Metamodel migration (spec §13.4), on every node: the operator's `migrate` command re-baselines a

@@ -98,6 +98,23 @@ components:
             properties:
               project: { type: string }
               detail: { type: string }
+        notes:
+          type: array
+          description: Statements that are not problems, e.g. whether the archive carries project ACL grants.
+          items: { type: string }
+    RestoreReport:
+      type: object
+      properties:
+        ok: { type: boolean }
+        action: { type: string }
+        shreddedTenants: { type: array, items: { type: string } }
+        aclCarried:
+          type: boolean
+          description: >
+            Whether the archive carried project ACL grants. False for an archive written before archives carried
+            them: this node's ACLs were then left as they were, and `notes` says so.
+        aclGrantsRestored: { type: integer }
+        notes: { type: array, items: { type: string } }
     QuotaUsage:
       type: object
       properties:
@@ -116,6 +133,42 @@ components:
             properties:
               username: { type: string }
               role: { type: string, enum: [READER, WRITER, ADMIN] }
+    ProjectListingPage:
+      type: object
+      properties:
+        projects:
+          type: array
+          items:
+            type: object
+            properties:
+              project: { type: string }
+              metamodel: { type: string, nullable: true, description: "Recorded at share; null for a legacy project." }
+              contentType: { type: string, nullable: true }
+              versions: { type: integer, description: "How many versions the project holds, on every branch." }
+              branches: { type: integer }
+              latestVersion: { type: string, nullable: true, description: "The most recent branch head by log time." }
+              latestBranch: { type: string, nullable: true }
+              latestTime: { type: string, format: date-time, nullable: true }
+              latestCommittedBy:
+                type: string
+                nullable: true
+                description: >
+                  The user the server authenticated for the latest version. Null means unknown — a version
+                  written before the server recorded committers, or with no authenticated session — never the
+                  log's author.
+              latestAuthor: { type: string, nullable: true, description: "The author the client wrote in the log message — its claim." }
+              owners: { type: array, items: { type: string }, description: "Users holding ADMIN on the project." }
+              grants:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    username: { type: string }
+                    role: { type: string, enum: [READER, WRITER, ADMIN] }
+        next:
+          type: string
+          nullable: true
+          description: The cursor for the next page (pass it as `after`); null when this page is the last.
     AuditEvents:
       type: object
       properties:
@@ -661,6 +714,32 @@ paths:
         "403": { $ref: '#/components/responses/Forbidden' }
         "501": { $ref: '#/components/responses/NotConfigured' }
 
+  /admin/projects:
+    get:
+      summary: Every project on the node, a page at a time in project-id order (operator only)
+      description: >
+        Read from the node's durable store, not a session's view, so an operator sees every project whatever
+        their own grants: its metamodel, version and branch counts, its latest version with the user the server
+        authenticated for it, and its ACL grants (empty when the node has no ACL store). There is no size: no
+        store can say what a project occupies without reading every version. Not audited, like the other reads.
+      parameters:
+        - name: after
+          in: query
+          required: false
+          description: The previous page's `next` — the last project id on it. Omit for the first page.
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          description: Maximum projects to return (default 100, capped at 1000).
+          schema: { type: integer, minimum: 1, maximum: 1000 }
+      responses:
+        "200":
+          description: One page of projects and the cursor for the next.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ProjectListingPage' } } }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "501": { $ref: '#/components/responses/NotConfigured' }
+
   /admin/audit:
     get:
       summary: The most recent admin-action audit events, newest first (durable + fleet-wide)
@@ -697,7 +776,10 @@ paths:
   /admin/backup/verify:
     post:
       summary: Verify an archive without mutating any store
-      description: Decodes every version and checks each project's chain; returns the problems found (empty ⇒ sound).
+      description: >
+        Decodes every version and checks each project's chain, and — when the archive carries project ACL grants —
+        that each names a project in the archive, a user, and a known role; returns the problems found (empty ⇒
+        sound) and notes, which say whether the archive carries ACL grants at all.
       requestBody:
         required: true
         content:
@@ -715,7 +797,10 @@ paths:
       summary: Restore an archive into a fresh store (break-glass DR, irreversible)
       description: >
         Rebuilds this node's store from the archive. Refused (409) unless the store is empty, so it recovers a
-        fresh node and never clobbers a live one; the confirmation must equal "restore".
+        fresh node and never clobbers a live one; the confirmation must equal "restore". Project ACL grants the
+        archive carries are restored (replacing this node's grant for the same project and user, leaving others);
+        an archive without them leaves this node's ACLs as they are. User accounts and password verifiers are
+        never in the archive.
       parameters:
         - name: confirm
           in: query
@@ -728,7 +813,7 @@ paths:
           application/octet-stream:
             schema: { type: string, format: binary }
       responses:
-        "200": { description: Restored., content: { application/json: { schema: { $ref: '#/components/schemas/Ok' } } } }
+        "200": { description: Restored., content: { application/json: { schema: { $ref: '#/components/schemas/RestoreReport' } } } }
         "403": { $ref: '#/components/responses/Forbidden' }
         "409": { $ref: '#/components/responses/Conflict' }
         "400": { $ref: '#/components/responses/BadRequest' }

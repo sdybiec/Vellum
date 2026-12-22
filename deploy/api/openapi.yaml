@@ -438,11 +438,16 @@ paths:
   /projects/{projectId}/history:
     get:
       summary: The version history of a branch
+      description: >
+        Each row carries `author`, the name the client wrote into the commit's log message (echoed verbatim — a
+        client library may write its own name there), and `committedBy`, the username of the session the server
+        authenticated for the commit, recorded by the server. `committedBy` is null when unknown: a version
+        committed before the server recorded it, or through an unauthenticated in-process embedding.
       parameters:
         - { name: projectId, in: path, required: true, schema: { type: string } }
         - { $ref: '#/components/parameters/Branch' }
       responses:
-        "200": { description: The versions, oldest first. }
+        "200": { description: "The versions, oldest first: { versions: [ { id, branch, author, committedBy, message, operations, hasSnapshot, stateDigest, previous, mergedFrom, tags, time, metamodel } ] }" }
 
   /projects/{projectId}/stateDigest:
     get:

@@ -63,6 +63,7 @@ public final class AdminCli {
                 case "quota-usage" -> usage(arg(t, 1), arg(t, 2));
                 case "reconcile" -> reconcile(arg(t, 1), arg(t, 2));
                 case "quota-budget" -> quotaBudget(arg(t, 1), arg(t, 2), arg(t, 3));
+                case "projects" -> projects(t.length > 1 ? t[1] : null, t.length > 2 ? Integer.parseInt(t[2]) : 50);
                 case "acl" -> acl(arg(t, 1));
                 case "acl-grant" -> aclGrant(arg(t, 1), arg(t, 2), arg(t, 3));
                 case "acl-revoke" -> aclRevoke(arg(t, 1), arg(t, 2));
@@ -119,6 +120,38 @@ public final class AdminCli {
         return "budget for " + quota + " set: maxCommits=" + maxCommits + " maxOperations=" + maxOperations;
     }
 
+    /**
+     * One page of projects, one per line: id, version count, the latest version with its time and who the server
+     * recorded committing it ("unknown" when it holds no record), the metamodel, and the owners. {@code after} is
+     * the previous page's last id; the last line says how to ask for the next page when there is one.
+     */
+    private String projects(String after, int limit) {
+        var page = api.listProjects(require(), after == null || after.equals("-") ? null : after, limit);
+        if (page.projects().isEmpty()) {
+            return after == null ? "(no projects)" : "(no projects after " + after + ")";
+        }
+        StringBuilder b = new StringBuilder();
+        for (var p : page.projects()) {
+            b.append(p.projectId()).append(": ").append(p.versionCount()).append(" version(s)");
+            if (p.latestVersion() != null) {
+                b.append(", latest ").append(p.latestVersion()).append(" on ").append(p.latestBranch());
+                if (p.latestTime() != null) {
+                    b.append(" at ").append(p.latestTime());
+                }
+                b.append(" by ").append(p.latestCommittedBy() == null ? "unknown" : p.latestCommittedBy());
+            }
+            if (p.metamodelId() != null) {
+                b.append(", metamodel ").append(p.metamodelId());
+            }
+            b.append(", owners ").append(p.owners().isEmpty() ? "(none)" : String.join(" ", p.owners()));
+            b.append('\n');
+        }
+        if (page.next() != null) {
+            b.append("more: projects ").append(page.next()).append(' ').append(limit).append('\n');
+        }
+        return b.toString().stripTrailing();
+    }
+
     private String acl(String project) {
         var grants = api.listAcl(require(), project);
         if (grants.isEmpty()) {
@@ -171,19 +204,28 @@ public final class AdminCli {
         try (InputStream in = Files.newInputStream(Path.of(file))) {
             report = api.verifyBackup(require(), in);
         }
-        if (report.ok()) {
-            return "archive OK (" + file + ")";
-        }
-        StringBuilder b = new StringBuilder("archive has ").append(report.problems().size()).append(" problem(s):");
+        StringBuilder b = report.ok()
+                ? new StringBuilder("archive OK (" + file + ")")
+                : new StringBuilder("archive has ").append(report.problems().size()).append(" problem(s):");
         report.problems().forEach(p -> b.append("\n  ").append(p.projectId()).append(": ").append(p.detail()));
+        report.notes().forEach(n -> b.append("\n  note: ").append(n));
         return b.toString();
     }
 
     private String restore(String file) throws IOException {
+        com.humanfactor.emf.repository.api.backup.RestoreReport report;
         try (InputStream in = Files.newInputStream(Path.of(file))) {
-            api.restoreStore(require(), in, "restore");
+            report = api.restoreStore(require(), in, "restore");
         }
-        return "restored from " + file;
+        StringBuilder b = new StringBuilder("restored from ").append(file);
+        if (report.archiveCarriedAcl()) {
+            b.append("; ").append(report.aclGrantsRestored()).append(" ACL grant(s) restored");
+        }
+        if (!report.shreddedTenants().isEmpty()) {
+            b.append("; crypto-shredded tenant(s) kept deleted: ").append(report.shreddedTenants());
+        }
+        report.notes().forEach(n -> b.append("\n  note: ").append(n));
+        return b.toString();
     }
 
     private String login(String[] t) {
@@ -273,7 +315,7 @@ public final class AdminCli {
                 + "  tenant-status <t> | suspend <t> | resume <t> | delete <t> <confirm=t> |\n"
                 + "  hold <t> | release <t> | quotas | quota-usage <quota> <subject> |\n"
                 + "  reconcile <quota> <subject> | quota-budget <quota> <maxCommits> <maxOperations> |\n"
-                + "  acl <project> | acl-grant <project> <user> <role> |\n"
+                + "  projects [after|-] [n] | acl <project> | acl-grant <project> <user> <role> |\n"
                 + "  acl-revoke <project> <user> | config | config-set <key> <value> | config-reset <key> |\n"
                 + "  audit [n] | backup <file> | verify <file> | restore <file> |\n"
                 + "  digest <project> <version> | canonical <project> <version> [outFile] |\n"

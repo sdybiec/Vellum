@@ -718,6 +718,7 @@
       const n = (json.problems || []).length;
       chip.textContent = json.ok ? 'archive OK' : (n + ' problem' + (n === 1 ? '' : 's'));
       chip.className = 'chip ' + (json.ok ? 'ok' : 'danger');
+      chip.title = (json.notes || []).join('\n'); // e.g. whether the archive carries ACL grants
       chip.classList.remove('hidden');
     }
 
@@ -735,7 +736,9 @@
         { method: 'POST', headers: { 'X-Session-Id': session, 'Content-Type': 'application/octet-stream' }, body: f });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) { fail({ status: res.status, json }); return; }
-      toast('store restored from archive', 'good');
+      toast(json.aclCarried
+        ? 'store restored from archive; ' + json.aclGrantsRestored + ' ACL grant(s) restored'
+        : 'store restored from archive; the archive carries no ACL grants, ACLs left as they were', 'good');
       document.getElementById('restoreConfirm').value = ''; onRestoreConfirmInput();
     }
 

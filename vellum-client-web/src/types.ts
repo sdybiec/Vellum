@@ -22,7 +22,16 @@ export interface VersionSummary {
   /** The version id. */
   id: string;
   branch: string;
+  /**
+   * The author the client wrote into the commit's log message, echoed verbatim — the client's claim (a library
+   * may write its own name here), not the server's. For who committed, read `committedBy`.
+   */
   author?: string;
+  /**
+   * The username the server authenticated for the commit, recorded by the server. Absent when unknown: a version
+   * from before the server recorded committers, or a server older than the field.
+   */
+  committedBy?: string;
   message?: string;
   /** The number of operations this version's change package carried. */
   operations: number;

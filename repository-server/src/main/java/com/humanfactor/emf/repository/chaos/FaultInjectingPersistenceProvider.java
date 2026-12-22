@@ -89,6 +89,21 @@ public final class FaultInjectingPersistenceProvider implements PersistenceProvi
     }
 
     @Override
+    public void recordVersionCommitter(String projectId, VersionId id, String username) {
+        delegate.recordVersionCommitter(projectId, id, username);
+    }
+
+    @Override
+    public java.util.Map<String, String> versionCommitters(String projectId) {
+        return delegate.versionCommitters(projectId);
+    }
+
+    @Override
+    public String versionCommitter(String projectId, VersionId id) {
+        return delegate.versionCommitter(projectId, id);
+    }
+
+    @Override
     public void setContentType(String projectId, String contentType) {
         delegate.setContentType(projectId, contentType);
     }

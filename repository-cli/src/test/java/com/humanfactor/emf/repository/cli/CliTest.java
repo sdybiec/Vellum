@@ -52,6 +52,17 @@ class CliTest {
         assertTrue(history.contains("alice: initial content"));
     }
 
+    /** The listing names who committed from the server's record; a row whose log author differs says so. */
+    @Test
+    void historyNamesTheRecordedCommitterAndShowsADifferentLogAuthor() {
+        Cli cli = newCli();
+        cli.execute("login alice pw");
+        cli.execute("share proj");
+        String history = cli.execute("history");
+        assertTrue(history.contains("alice: share proj"), history);
+        assertTrue(!history.contains("log author"), "the same name is not repeated: " + history);
+    }
+
     @Test
     void secondClientUpdatesToSeeFirstClientsCommit() {
         Cli alice = newCli();

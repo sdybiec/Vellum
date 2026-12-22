@@ -54,7 +54,7 @@ an item ships. `Status`: `todo` · `in-progress` · `blocked` · `done`.
 > proven by a test that boots a node and observes the control's *effect*, each paired with a control that rules
 > out its boring explanation, and each falsified by deleting its wire and watching the test go red for the
 > stated reason. The injections are data:
-> [`falsification-manifest.tsv`](falsification-manifest.tsv) holds **376 rows, all reproducing**.
+> [`falsification-manifest.tsv`](falsification-manifest.tsv) holds **379 rows, all reproducing**.
 >
 > **One finding arrived after the account was settled, from outside the audit entirely** — a question about
 > which functions the optional Hessian port serves. It served all of them to anyone: the launcher opened it on
@@ -77,8 +77,8 @@ an item ships. `Status`: `todo` · `in-progress` · `blocked` · `done`.
 >
 > **Three things are still not true, and they are of a different kind** — not unmet claims but stated limits,
 > each written where it applies rather than here: escrow is *inapplicable* to a derived key and key rotation is
-> a deliberate non-goal (PROD-10); a DR archive carries no ACLs and cannot be reached by a later crypto-shred
-> (PROD-05); and one link in the node drain's wiring is held by a source assertion because no effect test can
+> a deliberate non-goal (PROD-10); a DR archive cannot be reached by a later crypto-shred, and carries project
+> ACL grants but not user accounts (PROD-05); and one link in the node drain's wiring is held by a source assertion because no effect test can
 > reach it (PROD-06). A `[x]` on this page means the acceptance bullet is met. It does not license a broader
 > claim than the bullet makes, and where the two could be confused the row says so.
 >
@@ -201,7 +201,7 @@ an item ships. `Status`: `todo` · `in-progress` · `blocked` · `done`.
 >
 > The first two hid each other: a plaintext archive needs no keys, so the missing salts could not surface.
 >
-> **Not yet true:** the archive carries no ACLs, so a restored store is readable by nobody until an operator re-grants — a real RTO step, now in the runbook and in the drill rather than skipped by it. And **a crypto-shred does not reach DR archives taken before it**, which is the price of making the archive restorable at all; it is a backup-expiry obligation on the operator, and pinned in both directions so nobody "fixes" it by dropping the salts and silently restoring defect 2.
+> **Now true:** the archive carries each archived project's ACL grants, verify checks them and restore puts them back, so a restored store is readable by its users without an operator re-granting by hand; an archive from before that restores with the target's ACLs untouched and says so. The drill asserts the grants came back instead of re-granting. User accounts and password verifiers stay out of the archive, by decision (`docs/backup-restore-dr.md`). **Not yet true:** **a crypto-shred does not reach DR archives taken before it**, which is the price of making the archive restorable at all; it is a backup-expiry obligation on the operator, and pinned in both directions so nobody "fixes" it by dropping the salts and silently restoring defect 2.
 - **Have → Need:** ~~append-only store (easy to copy)~~ → point-in-time backup + a **rehearsed** restore +
   key backup/DR (key loss = data loss for encrypted tenants). **Shipped** as `server/persistence/StoreBackup` +
   `server/codec/IntegrityVerifier`, over the existing escrow key-DR machinery.

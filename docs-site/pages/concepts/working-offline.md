@@ -1,6 +1,6 @@
 ---
 drawn_from:
-  docs/Vellum-Specification.md: 80120838be2309c4
+  docs/Vellum-Specification.md: 6beee91a3e8ff13c
   docs/design/the-pending-log.md: a88c634406c26263
   docs/design/vellum-offline-client.md: 91049f769b98a577
   docs/design/sync-and-rebase.md: e85b3918a3700de1

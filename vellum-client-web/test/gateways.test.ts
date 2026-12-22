@@ -135,6 +135,23 @@ describe("HistoryGateway", () => {
     expect(rows[1]).not.toHaveProperty("previous");
   });
 
+  // committedBy is the server's record of the authenticated committer, author the client's own log author;
+  // a null committedBy (a version from before the record, or an older server) is dropped, never filled from author.
+  it("maps committedBy beside the client's author, and drops it when the server recorded none", async () => {
+    const mf = mockFetch({
+      json: {
+        versions: [
+          { id: "v2", branch: "trunk", author: "vellum-emf", committedBy: "alice", operations: 1 },
+          { id: "v1", branch: "trunk", author: "vellum-emf", committedBy: null, operations: 0 },
+        ],
+      },
+    });
+    const rows = await new HistoryGateway(transport(mf)).history("p");
+    expect(rows[0]).toMatchObject({ author: "vellum-emf", committedBy: "alice" });
+    expect(rows[1]?.author).toBe("vellum-emf");
+    expect(rows[1]).not.toHaveProperty("committedBy");
+  });
+
   it("returns an empty list when the server sends no versions field", async () => {
     const rows = await new HistoryGateway(transport(mockFetch({ json: {} }))).history("p", "wip");
     expect(rows).toEqual([]);

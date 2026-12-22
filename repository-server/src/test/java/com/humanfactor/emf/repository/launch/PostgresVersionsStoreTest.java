@@ -190,6 +190,33 @@ class PostgresVersionsStoreTest {
                 () -> provider.setVersionMetamodel(project, VersionId.of("v999"), "urn:a"), "no such version");
     }
 
+    /**
+     * {@code versions.committed_by} (V18) on PostgreSQL: the first record of who committed a version wins — the
+     * conditional {@code UPDATE … AND committed_by IS NULL} must not overwrite — and the column is per row, so
+     * another project's rows are untouched. The same calls run on H2 in {@code EachVersionRecordsWhoCommittedItTest};
+     * this is the dialect check.
+     */
+    @Test
+    void eachVersionsCommitterIsKeptInItsRowAndTheFirstRecordWins() {
+        String project = project();
+        String other = project();
+        JdbcPersistenceProvider provider = new JdbcPersistenceProvider(pool);
+        List<VersionId> ids = new ArrayList<>(aHistoryWithSnapshotsEveryOtherVersion(provider, project).keySet());
+        aHistoryWithSnapshotsEveryOtherVersion(provider, other);
+        assertEquals(Map.of(), provider.versionCommitters(project), "nothing recorded without a session");
+
+        provider.recordVersionCommitter(project, ids.get(0), "alice");
+        provider.recordVersionCommitter(project, ids.get(1), "bob");
+        provider.recordVersionCommitter(project, ids.get(1), "mallory");
+        provider.recordVersionCommitter(project, ids.get(2), null);
+
+        assertEquals(Map.of(ids.get(0).value(), "alice", ids.get(1).value(), "bob"),
+                provider.versionCommitters(project));
+        assertEquals(Map.of(), provider.versionCommitters(other), "another project's rows are not touched");
+        assertThrows(IllegalArgumentException.class,
+                () -> provider.recordVersionCommitter(project, VersionId.of("v999"), "alice"), "no such version");
+    }
+
     // ---- fixtures ------------------------------------------------------------------------------------------
 
     private static String project() {

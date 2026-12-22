@@ -59,6 +59,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * {@code POST /admin/quotas/{quota}/{subject}/reconcile} (leaked-reservation crash recovery, spec §13.2);
  * {@code GET /admin/acl/{project}}, {@code GET /admin/acl/{project}/{user}},
  * {@code POST /admin/acl/{project}/{user}/{grant|revoke}} (grant carries {@code {"role": "WRITER"}});
+ * {@code GET /admin/projects?after=ID&limit=N} (every project, a page at a time in id order);
  * {@code GET /admin/audit?limit=N} (the durable admin-action trail, spec §13.5);
  * {@code GET /admin/backup} (archive download), {@code POST /admin/backup/verify},
  * {@code POST /admin/backup/restore?confirm=restore} (disaster recovery, PROD-05).
@@ -401,6 +402,12 @@ public final class AdminHttpServer {
                         return Json.obj("ok", true, "action", "config-reset", "key", p[2]);
                     }
                     break;
+                case "projects":
+                    if (method.equals("GET") && p.length == 2) {
+                        int limit = parseLimit(queryParam(ex, "limit"), 100);
+                        return renderProjects(api.listProjects(sid, queryParam(ex, "after"), limit));
+                    }
+                    break;
                 case "audit":
                     if (method.equals("GET") && p.length == 2) {
                         int limit = parseLimit(queryParam(ex, "limit"), 100);
@@ -415,8 +422,12 @@ public final class AdminHttpServer {
                         return renderReport(api.verifyBackup(sid, ex.requestBody()));
                     }
                     if (method.equals("POST") && p.length == 3 && p[2].equals("restore")) {
-                        api.restoreStore(sid, ex.requestBody(), queryParam(ex, "confirm"));
-                        return Json.obj("ok", true, "action", "store-restore");
+                        var restored = api.restoreStore(sid, ex.requestBody(), queryParam(ex, "confirm"));
+                        return Json.obj("ok", true, "action", "store-restore",
+                                "shreddedTenants", restored.shreddedTenants(),
+                                "aclCarried", restored.archiveCarriedAcl(),
+                                "aclGrantsRestored", (long) restored.aclGrantsRestored(),
+                                "notes", restored.notes());
                     }
                     break;
                 default:
@@ -502,6 +513,23 @@ public final class AdminHttpServer {
         return Json.obj("quota", quota, "subject", subject, "commits", u.commits(), "operations", u.operations());
     }
 
+    private static Object renderProjects(com.humanfactor.emf.repository.api.admin.ProjectListingPage page) {
+        List<Object> rows = new ArrayList<>();
+        for (com.humanfactor.emf.repository.api.admin.ProjectListing p : page.projects()) {
+            List<Object> grants = new ArrayList<>();
+            for (AclGrant g : p.grants()) {
+                grants.add(Json.obj("username", g.username(), "role", g.role().name()));
+            }
+            rows.add(Json.obj("project", p.projectId(), "metamodel", p.metamodelId(), "contentType", p.contentType(),
+                    "versions", (long) p.versionCount(), "branches", (long) p.branchCount(),
+                    "latestVersion", p.latestVersion(), "latestBranch", p.latestBranch(),
+                    "latestTime", p.latestTime() == null ? null : p.latestTime().toString(),
+                    "latestCommittedBy", p.latestCommittedBy(), "latestAuthor", p.latestAuthor(),
+                    "owners", new ArrayList<Object>(p.owners()), "grants", grants));
+        }
+        return Json.obj("projects", rows, "next", page.next());
+    }
+
     private static Object renderAcl(String project, List<AclGrant> grants) {
         List<Object> rows = new ArrayList<>();
         for (AclGrant g : grants) {
@@ -556,7 +584,7 @@ public final class AdminHttpServer {
     private static Object renderReport(com.humanfactor.emf.repository.api.backup.IntegrityReport report) {
         List<Object> problems = new ArrayList<>();
         report.problems().forEach(pr -> problems.add(Json.obj("project", pr.projectId(), "detail", pr.detail())));
-        return Json.obj("ok", report.ok(), "problems", problems);
+        return Json.obj("ok", report.ok(), "problems", problems, "notes", report.notes());
     }
 
     /** Reads a query-string parameter (the archive is the request body, so restore's confirm rides the URL). */

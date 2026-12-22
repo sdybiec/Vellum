@@ -921,7 +921,8 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
                     m.get("mergedFrom") == null ? null : VersionId.of((String) m.get("mergedFrom")),
                     decodeTags(m.get("tags")),
                     m.get("time") == null ? null : java.time.Instant.parse((String) m.get("time")),
-                    (String) m.get("metamodel")));
+                    (String) m.get("metamodel"),
+                    (String) m.get("committedBy")));
         }
         return out;
     }
