@@ -49052,3 +49052,69 @@ context and a bind mount from a `scratch` stage is proven only by the pull reque
 downloads, not the possibility: a dependency the job's repository lacks is still fetched from Central.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 28 ledger entries ago.
+
+## 2026-12-22 — History rows say which metamodel each version was stored under
+
+**Why.** Bindery's Vellum engine opens past versions from history (its ON-06), and after an operator migrates a
+project (`MigrationService.migrate`: `reBaseline`, then `setMetamodel` to the target) the versions before the cut are
+stored under the older metamodel. The server kept one metamodel per project and the migration overwrote it, and no
+version, history row or checkout said which metamodel a past version was written under, so a client could not open
+one as it was. Bindery is to open such versions upgraded (with Cambium), which needs exactly that fact.
+
+**The change.** Each version records the metamodel id it was stored under. A commit records the project's metamodel
+when it lands — inside the engine's write lock, after the append; it is the id a declaring client was checked
+against, and the one an undeclared commit was accepted under. A share records the one it is shared under; a
+re-baseline records the migration's target, or the project's metamodel when the strategy names none. Just before
+re-baselining, inside the same lock, the migration records the metamodel it migrates *from* on every version with
+none recorded: the versions a server older than this wrote, and the last moment anything knows which metamodel they
+were under. `VersionSummary` and `HistoryEntry` gain a last component, `metamodel`, filled by
+`VersionSummaries.from(history, tags, metamodels)` from `RepositoryService.versionMetamodels`, sent as `"metamodel"`
+in the JSON history rows and read by `RepositoryHttpClient`, `HttpHistoryGateway` and `InMemoryHistoryGateway`; the
+Hessian route answers from the same helper. **Null means unknown**, never "the project's current metamodel", and the
+javadoc says a client falling back to the current one is guessing. For the content of an older metamodel, the node's
+catalog (`/metamodels?nsUri=`, `catalogMetamodel`) already serves Ecore by id when it was published there; a
+migration does not put the outgoing file into the catalog, so whether it is there is the operator's doing.
+
+**Storage, and why not the blob.** `versions.metamodel`, schema migration V17, additive and nullable, so an older node
+in a mixed fleet ignores it and its rows read as unknown; a per-project map in the in-memory store.
+`PersistenceProvider` gains `setVersionMetamodel`, `versionMetamodels` and `recordUnrecordedVersionMetamodels`
+(no-op defaults, as the other project metadata), forwarded by the caching and fault-injecting decorators
+(`CachingProviderDelegationTest` checks the first). The version blob was the other place, and it would have carried
+the fact through every path that copies versions for free; it was not chosen because a body field is a
+`BinaryVersionCodec` format bump, which `version-format-migration.md` and FORMAT_5's history require to reach every
+reader before any writer — two releases, not one. The cost of the column is that the paths that copy versions
+through the codec carry the record separately: `StoreBackup` and `ProjectHistoryBundle` write it in a trailer after
+their last record, only when there is one, so an archive or bundle without it is byte for byte what it was, and an
+older build reading one with it stops before the trailer and restores the versions as unknown instead of refusing.
+Both now refuse unexpected trailing data, which nothing wrote before.
+
+**Checked.** `EachVersionKeepsTheMetamodelItWasStoredUnderTest` (repository-server, six tests, each on the in-memory,
+H2, fault-injecting and caching-over-H2 providers): share and two commits under A (one declared, one not), migrate to
+B, commit under B reads A, A, A, B, B; versions with no record are recorded under A by the migration and recorded ones
+are left alone; a migration naming no target records the kept metamodel; a project with none reads null on every
+row; export/import and backup/restore keep every row's metamodel, and `verify` reads the trailer.
+`HttpHistoryGatewayConformanceTest` and `HessianHistoryGatewayConformanceTest` each gain the A, A, B, B case over the
+wire with the migration server-side (9 tests each). `PostgresVersionsStoreTest` gains the column's dialect check on
+a real PostgreSQL 16 (5 tests, passing with `-Ppostgres-it`). Falsified, from the committed tree and restored with
+`git checkout HEAD --`: the re-baseline recorded under the metamodel it migrates from failed four of the six parity
+tests and both wire tests (*expected [A, A, B, B] but was [A, A, A, B]*); the fill before the re-baseline removed
+failed the unrecorded-versions test (*was [null, null, A, B]*); the JDBC `UPDATE` writing NULL failed five parity
+tests on `JdbcPersistenceProvider`; the JSON route sending `"metamodel": null` failed the HTTP test and left the
+Hessian one passing, which is that test being about its own wire. The first is now a manifest row,
+`rebaseline-records-its-target`, bought with a 95th minute of replay budget (`FalsificationManifestTest`'s `BUDGET`
+says why it is a silent failure and the other three are not); the other three stay here. Two existing rows whose
+anchors this moved, `hessian-history-is-summarised` and `fleet-version-exists-before-the-head-names-it`, moved with
+them and replayed red. `published-api.txt` re-baselined: five additions
+(`VersionSummary`'s and `HistoryEntry`'s constructor with the metamodel and `metamodel()`, and the three-argument
+`VersionSummaries.from`), no removals.
+
+**What it cannot say.** That the record is right for a project migrated before this existed and migrated again after:
+its versions from before the first migration are recorded under the metamodel between the two, because nothing kept
+the first, and the javadoc of `reBaseline` says so. That the cut is per branch while the metamodel is per project, as
+`model-evolution.md` §4 already says: a commit on a branch the migration did not touch lands after the project
+records B, so it is recorded under B whatever shape its base has; this records what the server accepted it under,
+not what its state is. And the write is an `UPDATE` after the `INSERT`, so a node dying between them leaves that
+version unknown — never wrong. The browser client (`vellum-client-web`) ignores the new JSON field, as it does
+`time`.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 29 ledger entries ago.
