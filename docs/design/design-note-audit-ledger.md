@@ -49278,3 +49278,23 @@ and it replays red with the same `post /metamodels -> 500`.
 authorization backend knows about but the store does not hold. The operator console does not show it yet.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 31 ledger entries ago.
+
+## 2026-12-22 — Vellum 1.3.0 prepared: who committed, which metamodel, and a project listing
+
+`mvn -Pbump -Dnewversion=1.3.0 validate` moved 99 files from 1.2.0 to 1.3.0, the publishable npm packages and their
+lockfile links included, and `java tools/ReleaseGate.java --tag v1.3.0` agrees on every stated version.
+
+**Why a minor.** Main since `v1.2.0` adds public API and removes none: `VersionSummary.metamodel()` and
+`committedBy()`, the same on `HistoryEntry`, their wider constructors, and the admin port's `ProjectListing` and
+`ProjectListingPage`. Every 1.2.0 constructor is still in `published-api.txt`; a plain diff of that file shows two
+of them as removed only because the new constructors sort between them.
+
+**Upgrading a server.** Schema V17 (`versions.metamodel`) and V18 (`versions.committed_by`) are additive and
+nullable, applied at start, and nothing is backfilled, so rows from before read as unknown. The way back is closed:
+a store a 1.3.0 node has migrated records version 18, and a 1.2.0 node refuses a store newer than its build. The
+release notes have to say so.
+
+**What it cannot say.** The full sweep was not run for a commit that only moves version numbers; the pull request's
+CI is the check, as it was for 1.1.2 and 1.2.0.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 32 ledger entries ago.

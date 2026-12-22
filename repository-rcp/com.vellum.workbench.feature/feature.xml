@@ -2,7 +2,7 @@
 <feature
       id="com.vellum.workbench.feature"
       label="Vellum Workbench"
-      version="1.2.0"
+      version="1.3.0"
       provider-name="Human Factor">
 
    <description url="https://example.invalid/vellum">
