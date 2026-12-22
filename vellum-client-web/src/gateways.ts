@@ -189,6 +189,7 @@ interface HistoryRow {
   id: string;
   branch: string;
   author?: string;
+  committedBy?: string | null;
   message?: string;
   operations: number;
   hasSnapshot?: boolean;
@@ -206,6 +207,7 @@ function toVersionSummary(row: HistoryRow): VersionSummary {
     tags: row.tags ?? [],
   };
   if (row.author != null) summary.author = row.author;
+  if (row.committedBy != null) summary.committedBy = row.committedBy;
   if (row.message != null) summary.message = row.message;
   if (row.previous != null) summary.previous = row.previous;
   if (row.mergedFrom != null) summary.mergedFrom = row.mergedFrom;

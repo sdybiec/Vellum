@@ -149,7 +149,10 @@ public final class VellumSchema {
                 "ALTER TABLE versions ADD COLUMN IF NOT EXISTS state_digest VARCHAR",
                 // V17: the metamodel id the version was stored under. Unlike the columns above it is not a copy
                 // of anything in the blob, so NULL cannot mean "ask the blob": it means unknown.
-                "ALTER TABLE versions ADD COLUMN IF NOT EXISTS metamodel VARCHAR"));
+                "ALTER TABLE versions ADD COLUMN IF NOT EXISTS metamodel VARCHAR",
+                // V18: the authenticated principal that committed the version. Not in the blob either (the blob's
+                // log message carries the author the CLIENT wrote), so NULL means unknown.
+                "ALTER TABLE versions ADD COLUMN IF NOT EXISTS committed_by VARCHAR"));
         ddl.put("branches", List.of(
                 "CREATE TABLE IF NOT EXISTS branches (project VARCHAR, name VARCHAR, head VARCHAR, "
                         + "PRIMARY KEY (project, name))"));
@@ -405,7 +408,13 @@ public final class VellumSchema {
             // here, because the server cannot tell from a row which metamodel it was written under. The one
             // backfill there is happens at a migration, which knows the metamodel it is migrating from.
             Migration.sql(17, "add versions.metamodel, the metamodel id each version was stored under",
-                    "ALTER TABLE versions ADD COLUMN IF NOT EXISTS metamodel VARCHAR"));
+                    "ALTER TABLE versions ADD COLUMN IF NOT EXISTS metamodel VARCHAR"),
+            // V18: versions.committed_by, the username of the authenticated session that committed the version,
+            // so a history can say who committed whatever author the client wrote into the log message. Additive
+            // and nullable: an older node ignores the column and its rows read as unknown, and nothing is
+            // backfilled, because nothing the server kept says which session wrote an old row.
+            Migration.sql(18, "add versions.committed_by, the authenticated principal that committed each version",
+                    "ALTER TABLE versions ADD COLUMN IF NOT EXISTS committed_by VARCHAR"));
 
     private static Migration baselineV1() {
         List<String> stmts = new ArrayList<>();

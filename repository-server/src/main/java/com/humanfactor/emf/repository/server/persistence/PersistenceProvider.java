@@ -192,6 +192,29 @@ public interface PersistenceProvider {
     }
 
     /**
+     * Records the <b>authenticated principal</b> that committed a version — the username of the session the
+     * server resolved, never the {@code author} the client wrote into the version's log message. <b>First
+     * record wins</b>: a version that already has one keeps it, so an idempotent retry (which returns the version
+     * already committed) or a replay cannot re-attribute it. A {@code null} username records nothing. Default: a
+     * no-op, for providers that do not persist project metadata, whose versions then read as unknown — which is
+     * what {@code VersionSummary#committedBy} says a missing one means.
+     *
+     * <p>Beside the version and not in its blob, for the reason {@link #setVersionMetamodel} gives: a body field is a
+     * codec format bump every reader of a fleet must have first, a nullable column is additive.
+     */
+    default void recordVersionCommitter(String projectId, VersionId id, String username) {
+    }
+
+    /**
+     * Every recorded committer of the project, {@code version id → username}. A version with none recorded — one
+     * written before the record existed, by an older node of a mixed fleet, or with no authenticated session at
+     * all (an in-process embedding) — is absent from the map rather than mapped to null. Default: empty.
+     */
+    default java.util.Map<String, String> versionCommitters(String projectId) {
+        return java.util.Map.of();
+    }
+
+    /**
      * Records the project's metamodel-neutral <b>content-type</b> (ADR 0014) — the schema identity in
      * {@code scheme:identifier;params} form (EMF: {@code emf:<nsURI>}), the generalization of the metamodel id. Set at
      * share time so a checkout can decide, before materializing the snapshot, whether it can already interpret the

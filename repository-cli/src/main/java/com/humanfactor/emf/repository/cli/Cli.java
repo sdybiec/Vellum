@@ -196,12 +196,20 @@ public final class Cli {
         requireSession();
         requireWorkspace(currentProject);
         StringBuilder out = new StringBuilder();
+        // Who committed, as the server recorded it from the session; the log's author is only what the client
+        // wrote, so it is shown as the committer only when the server recorded none (a version from before it did).
+        java.util.Map<String, String> committers = server.versionCommitters(session, currentProject);
         for (Version v : server.getHistory(session, currentProject, BRANCH)) {
             LogMessage lm = v.changePackage().logMessage();
             int ops = OperationStats.summarize(v.changePackage().operations()).primitives();
+            String committedBy = committers.get(v.id().value());
             out.append(v.id()).append(" [").append(v.branch()).append("] ")
-                    .append(lm.author()).append(": ").append(lm.message())
-                    .append(" (").append(ops).append(" ops)").append('\n');
+                    .append(committedBy != null ? committedBy : lm.author()).append(": ").append(lm.message())
+                    .append(" (").append(ops).append(" ops)");
+            if (committedBy != null && !committedBy.equals(lm.author())) {
+                out.append(" [log author: ").append(lm.author()).append(']');
+            }
+            out.append('\n');
         }
         return out.toString().stripTrailing();
     }

@@ -98,6 +98,23 @@ components:
             properties:
               project: { type: string }
               detail: { type: string }
+        notes:
+          type: array
+          description: Statements that are not problems, e.g. whether the archive carries project ACL grants.
+          items: { type: string }
+    RestoreReport:
+      type: object
+      properties:
+        ok: { type: boolean }
+        action: { type: string }
+        shreddedTenants: { type: array, items: { type: string } }
+        aclCarried:
+          type: boolean
+          description: >
+            Whether the archive carried project ACL grants. False for an archive written before archives carried
+            them: this node's ACLs were then left as they were, and `notes` says so.
+        aclGrantsRestored: { type: integer }
+        notes: { type: array, items: { type: string } }
     QuotaUsage:
       type: object
       properties:
@@ -697,7 +714,10 @@ paths:
   /admin/backup/verify:
     post:
       summary: Verify an archive without mutating any store
-      description: Decodes every version and checks each project's chain; returns the problems found (empty ⇒ sound).
+      description: >
+        Decodes every version and checks each project's chain, and — when the archive carries project ACL grants —
+        that each names a project in the archive, a user, and a known role; returns the problems found (empty ⇒
+        sound) and notes, which say whether the archive carries ACL grants at all.
       requestBody:
         required: true
         content:
@@ -715,7 +735,10 @@ paths:
       summary: Restore an archive into a fresh store (break-glass DR, irreversible)
       description: >
         Rebuilds this node's store from the archive. Refused (409) unless the store is empty, so it recovers a
-        fresh node and never clobbers a live one; the confirmation must equal "restore".
+        fresh node and never clobbers a live one; the confirmation must equal "restore". Project ACL grants the
+        archive carries are restored (replacing this node's grant for the same project and user, leaving others);
+        an archive without them leaves this node's ACLs as they are. User accounts and password verifiers are
+        never in the archive.
       parameters:
         - name: confirm
           in: query
@@ -728,7 +751,7 @@ paths:
           application/octet-stream:
             schema: { type: string, format: binary }
       responses:
-        "200": { description: Restored., content: { application/json: { schema: { $ref: '#/components/schemas/Ok' } } } }
+        "200": { description: Restored., content: { application/json: { schema: { $ref: '#/components/schemas/RestoreReport' } } } }
         "403": { $ref: '#/components/responses/Forbidden' }
         "409": { $ref: '#/components/responses/Conflict' }
         "400": { $ref: '#/components/responses/BadRequest' }

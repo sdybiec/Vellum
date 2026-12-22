@@ -1535,7 +1535,8 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
                 engine.provider().metamodel(projectId).orElse(null),
                 engine.provider().versions(projectId),
                 engine.branches(projectId),
-                engine.versionMetamodels(projectId));
+                engine.versionMetamodels(projectId),
+                engine.versionCommitters(projectId));
     }
 
     /**
@@ -1545,7 +1546,7 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
     public void importHistory(String projectId, byte[] bundle) {
         ProjectHistoryBundle.Decoded decoded = new ProjectHistoryBundle().decode(projectId, bundle);
         engine.importHistory(projectId, decoded.versions(), decoded.branches(), decoded.metamodelId(),
-                decoded.versionMetamodels());
+                decoded.versionMetamodels(), decoded.versionCommitters());
     }
 
     public Branch createBranch(String projectId, VersionId from, String name) {
@@ -1583,6 +1584,24 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
      */
     public Map<String, String> versionMetamodels(String projectId) {
         return engine.versionMetamodels(projectId);
+    }
+
+    /**
+     * Records the authenticated principal that committed {@code version}, first record wins. Called by
+     * {@link SecuredRepositoryService} with the username of the session it resolved — this unsecured service never
+     * calls it itself, because the only identity it is given ({@code owner}, the log's {@code author}) is whatever
+     * its caller asserts.
+     */
+    public void recordCommitter(String projectId, VersionId version, String username) {
+        engine.recordCommitter(projectId, version, username);
+    }
+
+    /**
+     * Who committed each version, {@code version id → authenticated username}; a version with none recorded is
+     * absent. What a history row's {@code committedBy} is read from.
+     */
+    public Map<String, String> versionCommitters(String projectId) {
+        return engine.versionCommitters(projectId);
     }
 
     private boolean versionExists(String projectId, VersionId version) {

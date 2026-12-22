@@ -12,6 +12,11 @@ import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.operation.AttributeOperation;
 import com.humanfactor.emf.repository.version.Branch;
 import com.humanfactor.emf.repository.version.Version;
+import com.humanfactor.emf.repository.api.backup.IntegrityProblem;
+import com.humanfactor.emf.repository.api.backup.IntegrityReport;
+import com.humanfactor.emf.repository.api.backup.RestoreReport;
+import com.humanfactor.emf.repository.security.InMemoryAclStore;
+import com.humanfactor.emf.repository.security.Role;
 
 import org.junit.jupiter.api.Test;
 
@@ -26,6 +31,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -195,6 +201,162 @@ class StoreBackupTest {
         backup.backup(source, archive);
 
         assertTrue(backup.verify(new ByteArrayInputStream(archive.toByteArray())).ok());
+    }
+
+    // ---- project ACLs in the archive ----------------------------------------------------------------------
+
+    private InMemoryPersistenceProvider twoProjects() {
+        InMemoryPersistenceProvider source = new InMemoryPersistenceProvider();
+        RepositoryService svc = new RepositoryService(source);
+        Version v0 = svc.share("lib", bookProject(), log);
+        svc.commit("lib", Branch.DEFAULT, v0.id(), retitle("EMF"), log);
+        svc.share("notes", bookProject(), log);
+        return source;
+    }
+
+    private static InMemoryAclStore grants() {
+        InMemoryAclStore acl = new InMemoryAclStore();
+        acl.put("lib", "alice", Role.ADMIN);
+        acl.put("lib", "bob", Role.WRITER);
+        acl.put("notes", "carol", Role.READER);
+        acl.put("ghost", "dave", Role.READER); // a project with no history: not archived (see the class javadoc)
+        return acl;
+    }
+
+    @Test
+    void aBackupWithAclsRestoresThemIntoAnEmptyServer() {
+        ByteArrayOutputStream archive = new ByteArrayOutputStream();
+        new StoreBackup(new BinaryVersionCodec()).withAclStore(grants()).backup(twoProjects(), archive);
+
+        InMemoryAclStore target = new InMemoryAclStore();
+        InMemoryPersistenceProvider restored = new InMemoryPersistenceProvider();
+        RestoreReport report = new StoreBackup(new BinaryVersionCodec()).withAclStore(target)
+                .recover(new ByteArrayInputStream(archive.toByteArray()), restored);
+
+        assertTrue(report.archiveCarriedAcl());
+        assertEquals(3, report.aclGrantsRestored());
+        assertEquals(List.of(), report.notes());
+        assertEquals(Map.of("alice", Role.ADMIN, "bob", Role.WRITER), target.grantsFor("lib"));
+        assertEquals(Map.of("carol", Role.READER), target.grantsFor("notes"));
+        assertEquals(Map.of(), target.grantsFor("ghost"));
+        assertEquals(2, new RepositoryService(restored).getHistory("lib", Branch.DEFAULT).size(),
+                "and the history came back with them");
+    }
+
+    @Test
+    void verifyChecksTheAclSectionAndSaysWhatItCarries() {
+        ByteArrayOutputStream archive = new ByteArrayOutputStream();
+        new StoreBackup(new BinaryVersionCodec()).withAclStore(grants()).backup(twoProjects(), archive);
+        StoreBackup verifier = new StoreBackup(new BinaryVersionCodec());
+
+        IntegrityReport sound = verifier.verify(new ByteArrayInputStream(archive.toByteArray()));
+        assertTrue(sound.ok(), sound.toString());
+        assertEquals(List.of("the archive carries 3 ACL grant(s) across 2 project(s)"), sound.notes());
+
+        // A role this build does not know: the bytes of "WRITER" become "WRITEX", same length, so the stream
+        // still parses and only the ACL check can see it.
+        byte[] tampered = replaceOnce(archive.toByteArray(), "WRITER", "WRITEX");
+        IntegrityReport bad = verifier.verify(new ByteArrayInputStream(tampered));
+        assertEquals(List.of(new IntegrityProblem("lib", "ACL grant for bob has an unknown role: WRITEX")),
+                bad.problems());
+
+        // ...and a restore refuses it before writing any grant.
+        InMemoryAclStore target = new InMemoryAclStore();
+        assertThrows(PersistenceException.class, () -> new StoreBackup(new BinaryVersionCodec()).withAclStore(target)
+                .recover(new ByteArrayInputStream(tampered), new InMemoryPersistenceProvider()));
+        assertEquals(Map.of(), target.grantsFor("lib"));
+
+        // A grant for a project the archive does not hold.
+        // The first "notes" is the project record itself; the ACL section is last, so rename only its copy.
+        byte[] orphan = replaceLast(archive.toByteArray(), "notes", "nopes");
+        IntegrityReport orphaned = verifier.verify(new ByteArrayInputStream(orphan));
+        assertEquals(List.of(new IntegrityProblem("nopes", "ACL grants for a project the archive does not hold (1)")),
+                orphaned.problems());
+    }
+
+    @Test
+    void anArchiveWithoutAclsStillVerifiesAndRestoresAndLeavesTheTargetsAclsAsTheyWere() {
+        // Every archive written before backups carried ACLs: format 1 (hand-built) and format 2 with no ACL
+        // section (what a tool with no ACL store writes, byte for byte what 1.2.0 wrote).
+        ByteArrayOutputStream formatTwo = new ByteArrayOutputStream();
+        new StoreBackup(new BinaryVersionCodec()).backup(twoProjects(), formatTwo);
+        for (byte[] old : List.of(formatOneArchive(twoProjects(), new BinaryVersionCodec()), formatTwo.toByteArray())) {
+            IntegrityReport verified = new StoreBackup(new BinaryVersionCodec())
+                    .verify(new ByteArrayInputStream(old));
+            assertTrue(verified.ok(), verified.toString());
+            assertTrue(verified.notes().get(0).startsWith("the archive carries no ACL grants"), verified.toString());
+
+            InMemoryAclStore target = new InMemoryAclStore();
+            target.put("lib", "erin", Role.READER); // the target's own grant, e.g. seeded at bootstrap
+            InMemoryPersistenceProvider restored = new InMemoryPersistenceProvider();
+            RestoreReport report = new StoreBackup(new BinaryVersionCodec()).withAclStore(target)
+                    .recover(new ByteArrayInputStream(old), restored);
+
+            assertTrue(restored.hasProject("lib") && restored.hasProject("notes"));
+            assertTrue(!report.archiveCarriedAcl());
+            assertEquals(0, report.aclGrantsRestored());
+            assertTrue(report.notes().get(0).contains("the target's ACLs were left as they were"), report.toString());
+            assertEquals(Map.of("erin", Role.READER), target.grantsFor("lib"));
+        }
+    }
+
+    @Test
+    void aGrantInTheArchiveReplacesTheTargetsGrantForThatUserAndLeavesTheOthers() {
+        ByteArrayOutputStream archive = new ByteArrayOutputStream();
+        new StoreBackup(new BinaryVersionCodec()).withAclStore(grants()).backup(twoProjects(), archive);
+        InMemoryAclStore target = new InMemoryAclStore();
+        target.put("lib", "bob", Role.READER);
+        target.put("lib", "erin", Role.READER);
+        new StoreBackup(new BinaryVersionCodec()).withAclStore(target)
+                .recover(new ByteArrayInputStream(archive.toByteArray()), new InMemoryPersistenceProvider());
+        assertEquals(Map.of("alice", Role.ADMIN, "bob", Role.WRITER, "erin", Role.READER), target.grantsFor("lib"));
+    }
+
+    @Test
+    void anArchiveWithAclsRestoredByAToolWithNoAclStoreSaysTheGrantsWereNotApplied() {
+        ByteArrayOutputStream archive = new ByteArrayOutputStream();
+        new StoreBackup(new BinaryVersionCodec()).withAclStore(grants()).backup(twoProjects(), archive);
+        RestoreReport report = new StoreBackup(new BinaryVersionCodec())
+                .recover(new ByteArrayInputStream(archive.toByteArray()), new InMemoryPersistenceProvider());
+        assertTrue(report.archiveCarriedAcl());
+        assertEquals(0, report.aclGrantsRestored());
+        assertTrue(report.notes().get(0).contains("no ACL store to put them in"), report.toString());
+    }
+
+    private static byte[] replaceOnce(byte[] bytes, String from, String to) {
+        return splice(bytes, indexOf(bytes, from, false), to);
+    }
+
+    private static byte[] replaceLast(byte[] bytes, String from, String to) {
+        return splice(bytes, indexOf(bytes, from, true), to);
+    }
+
+    private static byte[] splice(byte[] bytes, int at, String to) {
+        byte[] out = bytes.clone();
+        byte[] replacement = to.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        System.arraycopy(replacement, 0, out, at, replacement.length);
+        return out;
+    }
+
+    private static int indexOf(byte[] bytes, String needle, boolean last) {
+        byte[] n = needle.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        int found = -1;
+        outer:
+        for (int i = 0; i + n.length <= bytes.length; i++) {
+            for (int j = 0; j < n.length; j++) {
+                if (bytes[i + j] != n[j]) {
+                    continue outer;
+                }
+            }
+            found = i;
+            if (!last) {
+                break;
+            }
+        }
+        if (found < 0) {
+            throw new AssertionError("no " + needle + " in the archive");
+        }
+        return found;
     }
 
     @Test

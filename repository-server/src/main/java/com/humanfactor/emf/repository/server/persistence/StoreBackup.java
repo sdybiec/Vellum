@@ -10,6 +10,9 @@ import com.humanfactor.emf.repository.version.Version;
 import com.humanfactor.emf.repository.version.VersionId;
 import com.humanfactor.emf.repository.api.backup.IntegrityReport;
 import com.humanfactor.emf.repository.api.backup.IntegrityProblem;
+import com.humanfactor.emf.repository.api.backup.RestoreReport;
+import com.humanfactor.emf.repository.security.AclStore;
+import com.humanfactor.emf.repository.security.Role;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -21,9 +24,11 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Point-in-time backup and restore of a {@link PersistenceProvider} (production-readiness PROD-05). Writes
@@ -49,10 +54,19 @@ import java.util.Map;
  * counters): those are operational state a restored node rebuilds or starts fresh on. A restore therefore
  * resets idempotency-token dedup and cumulative quota usage — an accepted RPO caveat documented in the runbook.
  *
- * <p><b>Nor does it capture ACLs</b>, which is a sharper caveat than it looks and is stated here because it
- * bears on PROD-05's RTO rather than its RPO: a restored store holds every project's history and no grants, so
- * until an operator re-establishes them the recovered data is readable by nobody. The runbook has to include
- * that step, and a drill that skips it is measuring the wrong duration.
+ * <p><b>Project ACLs travel with the history when {@link #withAclStore} is set</b> — which the shipped server does. Until
+ * they did, a restored store held every project's history and no grants, so the recovered data was readable by
+ * nobody until an operator re-granted by hand, and an embedder (Regatta Workbench) kept a separate {@code .access}
+ * file beside every archive to do it. That bore on PROD-05's RTO, not its RPO. Grants are archived per archived
+ * project, from {@link AclStore#grantsFor}; a grant on a project id the store has no history for is not in the
+ * archive, because the ACL store has no "every project" query and an archive restores projects, not ids.
+ *
+ * <p><b>Users and password verifiers are not archived, by decision.</b> A grant names a username; it does not
+ * carry an account. Local accounts (ADR 0003) live in the credential store and are a separate secret with their own
+ * recovery path (the identity provider, or the {@code credentials} table's own database backup); putting password
+ * verifiers into an archive operators copy off the box would widen ADR 0003's "new sensitive-data surface at rest"
+ * to every backup tape. A grant restored for a user the target cannot authenticate is inert until that user exists,
+ * which is the same as a grant made before the account.
  *
  * <p><b>Crypto-shredded projects are omitted, and the omission is reported.</b> Reading a project means
  * decrypting it, so before this a single shredded tenant made {@code backup} throw and ended backups for the
@@ -68,6 +82,13 @@ import java.util.Map;
  * trailer restores the archive and stops reading before it, so its versions read as unknown — the direction a
  * history row's {@code metamodel} is allowed to degrade in — rather than refusing an archive it could otherwise
  * restore whole.
+ *
+ * <p><b>The trailer has up to three sections, in this order, each optional:</b> {@code 'M'} (the metamodel each
+ * version was stored under), {@code 'C'} (who committed each version, the authenticated principal), and {@code
+ * 'A'} (the project ACL grants). A 1.2.x build stops reading after the last project and so restores any of these
+ * archives with the trailer's facts absent — versions read as unknown, ACLs as the target has them — which is the
+ * behaviour that build already had for every archive. {@code 'A'} is written whenever an ACL store is wired, even
+ * with no grants, so a restore can tell "carried none" from "did not carry them".
  */
 public final class StoreBackup {
 
@@ -84,6 +105,7 @@ public final class StoreBackup {
 
     private final VersionCodec codec;
     private TenantKeySalts salts;
+    private AclStore acl;
 
     /** Builds a backup tool that serializes versions through {@code codec} — pass the store's own codec. */
     public StoreBackup(VersionCodec codec) {
@@ -118,6 +140,16 @@ public final class StoreBackup {
      */
     public StoreBackup withKeySalts(TenantKeySalts salts) {
         this.salts = salts;
+        return this;
+    }
+
+    /**
+     * Carries the project ACL grants in the archive, read from and restored into {@code acl} — pass the same
+     * {@link AclStore} the authorization strategy enforces. Without it the archive carries no ACL section and a
+     * restore leaves the target's grants untouched, exactly as before backups carried them.
+     */
+    public StoreBackup withAclStore(AclStore acl) {
+        this.acl = acl;
         return this;
     }
 
@@ -167,6 +199,10 @@ public final class StoreBackup {
                 writeNullableUtf(d, store.metamodel(projectId).orElse(null));
             }
             writeVersionMetamodels(d, store, ids);
+            writeVersionCommitters(d, store, ids);
+            if (acl != null) {
+                writeAcl(d, ids);
+            }
             d.flush();
         } catch (IOException e) {
             throw new UncheckedIOException("backup failed", e);
@@ -205,8 +241,21 @@ public final class StoreBackup {
      * sequence order) and restores every branch head.
      */
     public List<String> restore(InputStream in, PersistenceProvider into) {
+        return recover(in, into).shreddedTenants();
+    }
+
+    /**
+     * {@link #restore}, reporting what it did: the shredded tenants it kept deleted, and whether the archive
+     * carried ACL grants and how many it wrote into the {@link #withAclStore ACL store}. A grant replaces the target's
+     * grant for the same {@code (project, user)} and leaves the target's other grants alone. An archive with no ACL
+     * section — written before archives carried them, or by a node without an ACL store — leaves the target's
+     * grants exactly as they were, and the report's notes say so; so does an archive that carries grants restored by
+     * a tool with no ACL store to put them in.
+     */
+    public RestoreReport recover(InputStream in, PersistenceProvider into) {
         DataInputStream d = new DataInputStream(new BufferedInputStream(in));
         List<String> shreddedTenants;
+        Trailer trailer;
         try {
             byte format = readHeader(d);
             // The salts go in FIRST, before any version is decoded — the decode is what needs the keys.
@@ -241,27 +290,60 @@ public final class StoreBackup {
                     }
                 }
             }
-            for (Map.Entry<String, Map<String, String>> project : readVersionMetamodels(d).entrySet()) {
+            trailer = readTrailer(d);
+            for (Map.Entry<String, Map<String, String>> project : trailer.metamodels.entrySet()) {
                 for (Map.Entry<String, String> version : project.getValue().entrySet()) {
                     into.setVersionMetamodel(project.getKey(), VersionId.of(version.getKey()), version.getValue());
+                }
+            }
+            for (Map.Entry<String, Map<String, String>> project : trailer.committers.entrySet()) {
+                for (Map.Entry<String, String> version : project.getValue().entrySet()) {
+                    into.recordVersionCommitter(project.getKey(), VersionId.of(version.getKey()), version.getValue());
                 }
             }
         } catch (IOException e) {
             throw new UncheckedIOException("restore failed", e);
         }
-        return shreddedTenants;
+        List<String> notes = new ArrayList<>();
+        int restored = 0;
+        if (trailer.acl == null) {
+            notes.add("the archive carries no ACL grants (written before archives carried them, or by a node with "
+                    + "no ACL store); the target's ACLs were left as they were — re-grant access by hand");
+        } else if (acl == null) {
+            notes.add("the archive carries " + countGrants(trailer.acl) + " ACL grant(s) and this restore has no ACL "
+                    + "store to put them in; the target's ACLs were left as they were");
+        } else {
+            // Every role parsed before any is written, so an archive this build cannot read the ACL of changes no
+            // grant rather than some of them. verify() reports the same thing as a problem, without throwing.
+            List<IntegrityProblem> bad = checkAcl(trailer.acl, trailer.acl.keySet());
+            if (!bad.isEmpty()) {
+                throw new PersistenceException("the archive's ACL section cannot be restored: " + bad.get(0).detail()
+                        + " (project " + bad.get(0).projectId() + "); the history was restored, no grant was written");
+            }
+            for (Map.Entry<String, Map<String, String>> project : trailer.acl.entrySet()) {
+                for (Map.Entry<String, String> grant : project.getValue().entrySet()) {
+                    acl.put(project.getKey(), grant.getKey(), Role.valueOf(grant.getValue()));
+                    restored++;
+                }
+            }
+        }
+        return new RestoreReport(shreddedTenants, trailer.acl != null, restored, notes);
     }
 
     /**
      * Verifies an archive is intact and restorable <i>without</i> mutating any store: decodes every version
      * (proving the bytes are well-formed and, for an encrypting codec, that the tenant keys are present) and
      * checks each project's chain — exactly one root, and every {@code previous()}/{@code mergedFrom()} link
-     * resolves within the project. Returns the problems found (empty ⇒ the archive is sound). A decode
+     * resolves within the project — and, when the archive carries ACL grants, that every grant names a project
+     * the archive holds, a non-blank user and a role this build knows. The report's notes say whether the
+     * archive carries ACL grants at all. Returns the problems found (empty ⇒ the archive is sound). A decode
      * failure (e.g. a missing key) surfaces as a problem, not an exception, so one bad project doesn't hide
      * the rest.
      */
     public IntegrityReport verify(InputStream in) {
         List<IntegrityProblem> problems = new ArrayList<>();
+        Set<String> archived = new HashSet<>();
+        Trailer trailer;
         DataInputStream d = new DataInputStream(new BufferedInputStream(in));
         try {
             byte format = readHeader(d);
@@ -296,12 +378,22 @@ public final class StoreBackup {
                     readNullableUtf(d);
                 }
                 problems.addAll(IntegrityVerifier.checkChain(projectId, decoded));
+                archived.add(projectId);
             }
-            readVersionMetamodels(d); // structural only, as the metamodel id above; a malformed trailer throws
+            trailer = readTrailer(d); // the metamodel and committer sections are structural; a malformed one throws
         } catch (IOException e) {
             throw new UncheckedIOException("archive verification failed", e);
         }
-        return new IntegrityReport(List.copyOf(problems));
+        List<String> notes = new ArrayList<>();
+        if (trailer.acl == null) {
+            notes.add("the archive carries no ACL grants (written before archives carried them, or by a node with "
+                    + "no ACL store); a restore leaves the target's ACLs as they are");
+        } else {
+            problems.addAll(checkAcl(trailer.acl, archived));
+            notes.add("the archive carries " + countGrants(trailer.acl) + " ACL grant(s) across "
+                    + trailer.acl.size() + " project(s)");
+        }
+        return new IntegrityReport(List.copyOf(problems), notes);
     }
 
     // ---- the tenant key salts (format 3, PROD-05) --------------------------------------------------------
@@ -370,11 +462,20 @@ public final class StoreBackup {
         return records;
     }
 
-    // ---- the metamodel each version was stored under (the trailer) ---------------------------------------
+    // ---- the trailer: version metamodels, version committers, project ACLs ------------------------------
 
     private static final int VERSION_METAMODELS = 'M';
+    private static final int VERSION_COMMITTERS = 'C';
+    private static final int PROJECT_ACL = 'A';
 
-    /** Writes the trailer, or nothing when no archived project has a version metamodel recorded. */
+    /** What the trailer held. {@code acl} is null when the archive has no ACL section (not merely an empty one). */
+    private static final class Trailer {
+        Map<String, Map<String, String>> metamodels = Map.of();
+        Map<String, Map<String, String>> committers = Map.of();
+        Map<String, Map<String, String>> acl;
+    }
+
+    /** Writes the metamodel section, or nothing when no archived project has a version metamodel recorded. */
     private static void writeVersionMetamodels(DataOutputStream d, PersistenceProvider store, List<String> ids)
             throws IOException {
         Map<String, Map<String, String>> recorded = new LinkedHashMap<>();
@@ -384,43 +485,126 @@ public final class StoreBackup {
                 recorded.put(projectId, metamodels);
             }
         }
-        if (recorded.isEmpty()) {
-            return;
+        if (!recorded.isEmpty()) {
+            writeSection(d, VERSION_METAMODELS, recorded);
         }
-        d.writeByte(VERSION_METAMODELS);
-        d.writeInt(recorded.size());
-        for (Map.Entry<String, Map<String, String>> project : recorded.entrySet()) {
+    }
+
+    /** Writes the committer section, or nothing when no archived project has a committer recorded. */
+    private static void writeVersionCommitters(DataOutputStream d, PersistenceProvider store, List<String> ids)
+            throws IOException {
+        Map<String, Map<String, String>> recorded = new LinkedHashMap<>();
+        for (String projectId : ids) {
+            Map<String, String> committers = store.versionCommitters(projectId);
+            if (!committers.isEmpty()) {
+                recorded.put(projectId, committers);
+            }
+        }
+        if (!recorded.isEmpty()) {
+            writeSection(d, VERSION_COMMITTERS, recorded);
+        }
+    }
+
+    /**
+     * Writes the ACL section: per archived project with any grant, {@code username → role name}. Always written when
+     * an ACL store is wired, even empty, so a restore can say "the archive carried no grants" rather than "the archive
+     * predates grants".
+     */
+    private void writeAcl(DataOutputStream d, List<String> ids) throws IOException {
+        Map<String, Map<String, String>> grants = new LinkedHashMap<>();
+        for (String projectId : ids) {
+            Map<String, String> byUser = new LinkedHashMap<>();
+            acl.grantsFor(projectId).forEach((user, role) -> byUser.put(user, role.name()));
+            if (!byUser.isEmpty()) {
+                grants.put(projectId, byUser);
+            }
+        }
+        writeSection(d, PROJECT_ACL, grants);
+    }
+
+    /** One section: its marker, a project count, then per project its id and its {@code key → value} pairs. */
+    private static void writeSection(DataOutputStream d, int marker, Map<String, Map<String, String>> byProject)
+            throws IOException {
+        d.writeByte(marker);
+        d.writeInt(byProject.size());
+        for (Map.Entry<String, Map<String, String>> project : byProject.entrySet()) {
             d.writeUTF(project.getKey());
             d.writeInt(project.getValue().size());
-            for (Map.Entry<String, String> version : project.getValue().entrySet()) {
-                d.writeUTF(version.getKey());
-                d.writeUTF(version.getValue());
+            for (Map.Entry<String, String> pair : project.getValue().entrySet()) {
+                d.writeUTF(pair.getKey());
+                d.writeUTF(pair.getValue());
             }
         }
     }
 
-    /** Reads the trailer, or answers empty at the end of an archive that has none. */
-    private static Map<String, Map<String, String>> readVersionMetamodels(DataInputStream d) throws IOException {
-        int marker = d.read();
-        if (marker == -1) {
-            return Map.of();
-        }
-        if (marker != VERSION_METAMODELS) {
-            throw new PersistenceException("unexpected data after the last project of the archive (0x"
-                    + Integer.toHexString(marker) + ")");
-        }
-        Map<String, Map<String, String>> recorded = new LinkedHashMap<>();
+    private static Map<String, Map<String, String>> readSection(DataInputStream d) throws IOException {
+        Map<String, Map<String, String>> byProject = new LinkedHashMap<>();
         int projects = d.readInt();
         for (int p = 0; p < projects; p++) {
             String projectId = d.readUTF();
             int count = d.readInt();
-            Map<String, String> metamodels = new LinkedHashMap<>();
+            Map<String, String> pairs = new LinkedHashMap<>();
             for (int v = 0; v < count; v++) {
-                metamodels.put(d.readUTF(), d.readUTF());
+                pairs.put(d.readUTF(), d.readUTF());
             }
-            recorded.put(projectId, metamodels);
+            byProject.put(projectId, pairs);
         }
-        return recorded;
+        return byProject;
+    }
+
+    /**
+     * Reads the trailer's sections, in the order they are written, each optional. Anything else after the last
+     * project — an unknown marker, or a known one out of order — is refused rather than skipped, because a section
+     * this build cannot read is a fact about the store it would silently drop.
+     */
+    private static Trailer readTrailer(DataInputStream d) throws IOException {
+        Trailer trailer = new Trailer();
+        int marker = d.read();
+        if (marker == VERSION_METAMODELS) {
+            trailer.metamodels = readSection(d);
+            marker = d.read();
+        }
+        if (marker == VERSION_COMMITTERS) {
+            trailer.committers = readSection(d);
+            marker = d.read();
+        }
+        if (marker == PROJECT_ACL) {
+            trailer.acl = readSection(d);
+            marker = d.read();
+        }
+        if (marker != -1) {
+            throw new PersistenceException("unexpected data after the last project of the archive (0x"
+                    + Integer.toHexString(marker) + ")");
+        }
+        return trailer;
+    }
+
+    /** The ACL section's problems: grants for projects the archive does not hold, blank users, unknown roles. */
+    private static List<IntegrityProblem> checkAcl(Map<String, Map<String, String>> grants, Set<String> archived) {
+        List<IntegrityProblem> problems = new ArrayList<>();
+        for (Map.Entry<String, Map<String, String>> project : grants.entrySet()) {
+            String projectId = project.getKey();
+            if (!archived.contains(projectId)) {
+                problems.add(new IntegrityProblem(projectId,
+                        "ACL grants for a project the archive does not hold (" + project.getValue().size() + ")"));
+            }
+            for (Map.Entry<String, String> grant : project.getValue().entrySet()) {
+                if (grant.getKey().isBlank()) {
+                    problems.add(new IntegrityProblem(projectId, "ACL grant with a blank username"));
+                }
+                try {
+                    Role.valueOf(grant.getValue());
+                } catch (IllegalArgumentException unknown) {
+                    problems.add(new IntegrityProblem(projectId,
+                            "ACL grant for " + grant.getKey() + " has an unknown role: " + grant.getValue()));
+                }
+            }
+        }
+        return problems;
+    }
+
+    private static int countGrants(Map<String, Map<String, String>> grants) {
+        return grants.values().stream().mapToInt(Map::size).sum();
     }
 
     /** Reads and validates the archive header, returning the format version (1..3) so later reads can guard on it. */

@@ -254,6 +254,58 @@ public final class JdbcPersistenceProvider
         }
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>In {@code versions.committed_by} (V18), beside the blob. One conditional UPDATE ({@code committed_by IS
+     * NULL}), so "first record wins" holds across nodes without a read-then-write: a retry on another node that
+     * reaches the same version changes nothing.
+     */
+    @Override
+    public void recordVersionCommitter(String projectId, VersionId id, String username) {
+        if (username == null) {
+            return;
+        }
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement exists = c.prepareStatement(
+                     "SELECT 1 FROM versions WHERE project = ? AND id = ?");
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE versions SET committed_by = ? WHERE project = ? AND id = ? AND committed_by IS NULL")) {
+            ps.setString(1, username);
+            ps.setString(2, projectId);
+            ps.setString(3, id.value());
+            if (ps.executeUpdate() == 0) {
+                exists.setString(1, projectId);
+                exists.setString(2, id.value());
+                try (ResultSet rs = exists.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new IllegalArgumentException("no such version: " + id + " in " + projectId);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            throw fail("recordVersionCommitter", e);
+        }
+    }
+
+    @Override
+    public java.util.Map<String, String> versionCommitters(String projectId) {
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT id, committed_by FROM versions WHERE project = ? AND committed_by IS NOT NULL")) {
+            ps.setString(1, projectId);
+            java.util.Map<String, String> recorded = new java.util.LinkedHashMap<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    recorded.put(rs.getString(1), rs.getString(2));
+                }
+            }
+            return recorded;
+        } catch (SQLException e) {
+            throw fail("versionCommitters", e);
+        }
+    }
+
     /** {@inheritDoc} <p>One statement, so a version committed meanwhile is either recorded by it or not seen. */
     @Override
     public int recordUnrecordedVersionMetamodels(String projectId, String metamodelId) {

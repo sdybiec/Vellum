@@ -497,7 +497,17 @@ classDiagram
 
 A `ChangePackage` also records **accounting information** (author, timestamp, log
 message) — this is the fine-grained, attribute-level change log surfaced by the
-history browser and used by repository mining.
+history browser and used by repository mining. The log message is the *client's*: its
+`author` is whatever the committing client wrote, and a client library may write its
+own name there. **Who committed** is the server's statement instead: each version
+records the username of the session the server authenticated for it
+(`versions.committed_by`, schema V18), beside the version and not in its blob, and a
+history row reports it as `VersionSummary.committedBy` (`"committedBy"` in the JSON
+route's rows). A share records the sharer, a commit the committer, a migration's
+re-baseline the operator who ran it; an import keeps the exporting server's record and
+does not name the importer. The first record wins, so an idempotent retry cannot
+re-attribute a version. Null means unknown — a version from before the record, or
+written through an unauthenticated in-process embedding — never the log's author.
 
 ---
 

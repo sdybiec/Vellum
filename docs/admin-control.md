@@ -47,7 +47,7 @@ AdminControlApi admin = new AdminControlApi(sessions, Set.of("alice-ops"), audit
         .withTenants(tenantLifecycle)
         .withSnapshotPolicy(snapshotPolicy) // the SAME policy the VersioningEngine consults
         .withQuotas(securedService.quotas()) // the SAME quota instances the commit path reserves against
-        .withBackup(new StoreBackup(storeCodec), persistenceProvider); // DR: backup/verify/restore
+        .withBackup(new StoreBackup(storeCodec).withAclStore(aclStore), persistenceProvider); // DR: backup/verify/restore
 ```
 
 **ACL administration (§10, §13.2).** An operator grants, revokes, and reads the per-project role a user holds
@@ -85,6 +85,10 @@ so it is protected at rest exactly like the live store — restoring one needs t
 full data export, so it is operator-gated and **audited**; verify is a read-only integrity check that mutates
 nothing. **Restore is break-glass**: it is refused unless the target store is empty *and* the caller supplies
 the confirmation `"restore"`, so it can only rebuild a fresh recovery node and never clobber a live store.
+Given the ACL store (`StoreBackup.withAclStore`, as the launcher does), the archive also carries each project's ACL grants:
+verify checks them and restore puts them back, and both say in their result whether the archive carried any —
+an older archive restores with the target's ACLs left as they were. User accounts are never in the archive
+([backup-restore-dr.md](backup-restore-dr.md#access-control-in-the-archive)).
 
 ## The CLI
 
@@ -111,6 +115,7 @@ deleted (crypto-shred) acme
 backup written to /var/backups/vellum-2026-08-05.vellum
 > verify /var/backups/vellum-2026-08-05.vellum
 archive OK (/var/backups/vellum-2026-08-05.vellum)
+  note: the archive carries 12 ACL grant(s) across 5 project(s)
 > quotas
 identity tenant
 > quota-usage identity alice

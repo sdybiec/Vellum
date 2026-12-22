@@ -839,6 +839,17 @@ public final class VersioningEngine {
      */
     public void importHistory(String projectId, List<Version> versions, List<Branch> branches, String metamodelId,
                               Map<String, String> versionMetamodels) {
+        importHistory(projectId, versions, branches, metamodelId, versionMetamodels, Map.of());
+    }
+
+    /**
+     * As {@link #importHistory(String, List, List, String, Map)}, also restoring who committed each version
+     * ({@code version id → authenticated username}, as the exporting server recorded them). The importer is
+     * <em>not</em> recorded as the committer of the imported versions: it committed none of them, and a version the
+     * map does not name stays unknown, as it was where it came from.
+     */
+    public void importHistory(String projectId, List<Version> versions, List<Branch> branches, String metamodelId,
+                              Map<String, String> versionMetamodels, Map<String, String> versionCommitters) {
         write(projectId, () -> {
             if (provider.hasProject(projectId)) {
                 throw AlreadyExistsException.project(projectId);
@@ -869,6 +880,9 @@ public final class VersioningEngine {
             }
             for (Map.Entry<String, String> stored : versionMetamodels.entrySet()) {
                 recordStoredUnder(projectId, VersionId.of(stored.getKey()), stored.getValue());
+            }
+            for (Map.Entry<String, String> committer : versionCommitters.entrySet()) {
+                provider.recordVersionCommitter(projectId, VersionId.of(committer.getKey()), committer.getValue());
             }
             return null;
         });
@@ -1261,6 +1275,26 @@ public final class VersioningEngine {
      */
     public java.util.Map<String, String> versionMetamodels(String projectId) {
         return read(projectId, () -> provider.versionMetamodels(projectId));
+    }
+
+    /**
+     * Records the authenticated principal that committed {@code id} — first record wins; see
+     * {@link PersistenceProvider#recordVersionCommitter}. Taken under the project's write lock so it cannot
+     * interleave with an import or delete of the same project.
+     */
+    public void recordCommitter(String projectId, VersionId id, String username) {
+        if (username == null) {
+            return;
+        }
+        write(projectId, () -> {
+            provider.recordVersionCommitter(projectId, id, username);
+            return null;
+        });
+    }
+
+    /** Who committed each version, {@code version id → username}, for the versions that have one recorded. */
+    public java.util.Map<String, String> versionCommitters(String projectId) {
+        return read(projectId, () -> provider.versionCommitters(projectId));
     }
 
     public Branch requireBranch(String projectId, String branchName) {

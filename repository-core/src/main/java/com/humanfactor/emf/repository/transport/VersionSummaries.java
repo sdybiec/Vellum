@@ -42,6 +42,16 @@ public final class VersionSummaries {
      */
     public static List<VersionSummary> from(List<Version> history, Map<String, VersionId> tags,
                                             Map<String, String> metamodels) {
+        return from(history, tags, metamodels, Map.of());
+    }
+
+    /**
+     * As {@link #from(List, Map, Map)}, also attaching who committed each version from {@code committers}
+     * ({@code version id → authenticated username}, as the server recorded them). A version the map does not name
+     * gets a null {@code committedBy}, which {@link VersionSummary} defines as unknown — never the log's author.
+     */
+    public static List<VersionSummary> from(List<Version> history, Map<String, VersionId> tags,
+                                            Map<String, String> metamodels, Map<String, String> committers) {
         Map<String, List<String>> tagsByVersion = new LinkedHashMap<>();
         for (Map.Entry<String, VersionId> tag : tags.entrySet()) {
             tagsByVersion.computeIfAbsent(tag.getValue().value(), v -> new ArrayList<>()).add(tag.getKey());
@@ -59,7 +69,8 @@ public final class VersionSummaries {
                     v.previous(), v.mergedFrom(),
                     tagsByVersion.getOrDefault(v.id().value(), List.of()),
                     log == null ? null : log.timestamp(),
-                    metamodels.get(v.id().value())));
+                    metamodels.get(v.id().value()),
+                    committers.get(v.id().value())));
         }
         return rows;
     }

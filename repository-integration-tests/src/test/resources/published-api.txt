@@ -489,12 +489,24 @@ public final class com.humanfactor.emf.repository.api.backup.IntegrityProblem ex
   public java.lang.String detail();
 }
 public final class com.humanfactor.emf.repository.api.backup.IntegrityReport extends java.lang.Record {
+  public com.humanfactor.emf.repository.api.backup.IntegrityReport(java.util.List<com.humanfactor.emf.repository.api.backup.IntegrityProblem>, java.util.List<java.lang.String>);
   public com.humanfactor.emf.repository.api.backup.IntegrityReport(java.util.List<com.humanfactor.emf.repository.api.backup.IntegrityProblem>);
   public boolean ok();
   public final java.lang.String toString();
   public final int hashCode();
   public final boolean equals(java.lang.Object);
   public java.util.List<com.humanfactor.emf.repository.api.backup.IntegrityProblem> problems();
+  public java.util.List<java.lang.String> notes();
+}
+public final class com.humanfactor.emf.repository.api.backup.RestoreReport extends java.lang.Record {
+  public com.humanfactor.emf.repository.api.backup.RestoreReport(java.util.List<java.lang.String>, boolean, int, java.util.List<java.lang.String>);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.util.List<java.lang.String> shreddedTenants();
+  public boolean archiveCarriedAcl();
+  public int aclGrantsRestored();
+  public java.util.List<java.lang.String> notes();
 }
 public final class com.humanfactor.emf.repository.api.quota.BranchQuotaExceededException extends java.lang.RuntimeException {
   public com.humanfactor.emf.repository.api.quota.BranchQuotaExceededException(java.lang.String);
@@ -2524,11 +2536,13 @@ public final class com.humanfactor.emf.repository.transport.TransportHeaders {
 public final class com.humanfactor.emf.repository.transport.VersionSummaries {
   public static java.util.List<com.humanfactor.emf.repository.transport.VersionSummary> from(java.util.List<com.humanfactor.emf.repository.version.Version>, java.util.Map<java.lang.String, com.humanfactor.emf.repository.version.VersionId>);
   public static java.util.List<com.humanfactor.emf.repository.transport.VersionSummary> from(java.util.List<com.humanfactor.emf.repository.version.Version>, java.util.Map<java.lang.String, com.humanfactor.emf.repository.version.VersionId>, java.util.Map<java.lang.String, java.lang.String>);
+  public static java.util.List<com.humanfactor.emf.repository.transport.VersionSummary> from(java.util.List<com.humanfactor.emf.repository.version.Version>, java.util.Map<java.lang.String, com.humanfactor.emf.repository.version.VersionId>, java.util.Map<java.lang.String, java.lang.String>, java.util.Map<java.lang.String, java.lang.String>);
 }
 public final class com.humanfactor.emf.repository.transport.VersionSummary extends java.lang.Record {
-  public com.humanfactor.emf.repository.transport.VersionSummary(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>, java.time.Instant, java.lang.String);
+  public com.humanfactor.emf.repository.transport.VersionSummary(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>, java.time.Instant, java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.transport.VersionSummary(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>);
   public com.humanfactor.emf.repository.transport.VersionSummary(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>, java.time.Instant);
+  public com.humanfactor.emf.repository.transport.VersionSummary(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>, java.time.Instant, java.lang.String);
   public boolean isRoot();
   public boolean isMerge();
   public boolean hasStateDigest();
@@ -2548,6 +2562,7 @@ public final class com.humanfactor.emf.repository.transport.VersionSummary exten
   public java.util.List<java.lang.String> tags();
   public java.time.Instant time();
   public java.lang.String metamodel();
+  public java.lang.String committedBy();
 }
 public final class com.humanfactor.emf.repository.transport.WireCodec {
   public static java.util.Map<java.lang.String, java.lang.Object> encodeProject(com.humanfactor.emf.repository.model.Project);
@@ -3883,6 +3898,7 @@ public final class com.humanfactor.emf.repository.transport.http.client.AdminHtt
   public byte[] backupStore();
   public com.humanfactor.emf.repository.api.backup.IntegrityReport verifyBackup(byte[]);
   public void restoreStore(byte[]);
+  public com.humanfactor.emf.repository.api.backup.RestoreReport restoreBackup(byte[]);
 }
 public final class com.humanfactor.emf.repository.transport.http.client.EditViewHttpClient {
   public com.humanfactor.emf.repository.transport.http.client.EditViewHttpClient(java.net.URI, java.net.http.HttpClient);
@@ -4335,9 +4351,11 @@ public final class com.humanfactor.emf.repository.clientkit.files.ProjectSpaceFi
   public java.util.Set<java.lang.String> referencedHashes();
 }
 public final class com.humanfactor.emf.repository.clientkit.history.HistoryEntry extends java.lang.Record {
-  public com.humanfactor.emf.repository.clientkit.history.HistoryEntry(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>, java.time.Instant, java.lang.String);
+  public com.humanfactor.emf.repository.clientkit.history.HistoryEntry(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>, java.time.Instant, java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.clientkit.history.HistoryEntry(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>);
   public com.humanfactor.emf.repository.clientkit.history.HistoryEntry(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>, java.time.Instant);
+  public com.humanfactor.emf.repository.clientkit.history.HistoryEntry(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>, java.time.Instant, java.lang.String);
+  public java.lang.String committer();
   public boolean isRoot();
   public boolean isMerge();
   public boolean isTagged();
@@ -4355,6 +4373,7 @@ public final class com.humanfactor.emf.repository.clientkit.history.HistoryEntry
   public java.util.List<java.lang.String> tags();
   public java.time.Instant time();
   public java.lang.String metamodel();
+  public java.lang.String committedBy();
 }
 public interface com.humanfactor.emf.repository.clientkit.history.HistoryGateway {
   public abstract java.util.List<com.humanfactor.emf.repository.clientkit.history.HistoryEntry> history(java.lang.String, java.lang.String);

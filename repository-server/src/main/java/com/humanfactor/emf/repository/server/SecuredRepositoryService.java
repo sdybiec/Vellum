@@ -55,6 +55,8 @@ import java.util.Objects;
  */
 public final class SecuredRepositoryService {
 
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(SecuredRepositoryService.class);
+
     private final RepositoryService delegate;
     private final SessionManager sessions;
     private final AuthorizationStrategy authorization;
@@ -478,6 +480,8 @@ public final class SecuredRepositoryService {
         Session session = sessions.resolve(sid); // must be authenticated
         refuseWhileDraining();
         Version root = delegate.share(projectId, initial, log, metamodelId, contentType, containmentFeatures);
+        // Who shared it, from the session -- not log.author(), which is whatever the client wrote.
+        delegate.recordCommitter(projectId, root.id(), session.username());
         authorization.grantOwner(projectId, session.username());
         return root;
     }
@@ -808,6 +812,29 @@ public final class SecuredRepositoryService {
         return delegate.tags(projectId);
     }
 
+    /**
+     * Who committed each version ({@code version id → authenticated username}); requires READ. Versions committed
+     * before the record existed, or through no authenticated session, are absent and read as unknown.
+     */
+    public java.util.Map<String, String> versionCommitters(SessionId sid, String projectId) {
+        guard(sid, projectId, Action.READ);
+        return delegate.versionCommitters(projectId);
+    }
+
+    /**
+     * Records the committer of a version that has landed. Best effort by design: the commit is durable already, so
+     * a store failure here leaves the version unattributed (unknown) rather than reporting a committed version as
+     * failed, which would invite a retry of work that is already in.
+     */
+    private void recordCommitter(String projectId, Version v, String username) {
+        try {
+            delegate.recordCommitter(projectId, v.id(), username);
+        } catch (RuntimeException unrecorded) {
+            LOG.warn("committer not recorded project={} version={} user={}: {}",
+                    projectId, v.id().value(), username, unrecorded.toString());
+        }
+    }
+
     /** The metamodel each version was stored under ({@code version id → metamodel id}); requires READ. */
     public java.util.Map<String, String> versionMetamodels(SessionId sid, String projectId) {
         guard(sid, projectId, Action.READ);
@@ -899,6 +926,11 @@ public final class SecuredRepositoryService {
             Version v = delegate.commit(projectId, branch, expectedBase, cp, log, user, token, mergedFrom,
                     declaredMetamodelId);
             reservations.forEach(CommitQuota.Reservation::confirm);
+            // The authenticated principal, recorded beside the version. log.author() is the client's to write
+            // and stays as it was sent; this is the server's statement of who it let commit. First record wins,
+            // so an idempotent retry that returned the already-committed version re-attributes nothing. A
+            // failure here does not undo a commit that has landed: the version simply reads as unknown.
+            recordCommitter(projectId, v, user);
             return v;
         } catch (RuntimeException e) {
             reservations.forEach(CommitQuota.Reservation::cancel);

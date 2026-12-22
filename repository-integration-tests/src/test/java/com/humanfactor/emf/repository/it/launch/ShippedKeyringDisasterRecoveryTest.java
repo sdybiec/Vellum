@@ -1,5 +1,6 @@
 package com.humanfactor.emf.repository.it.launch;
 
+import com.humanfactor.emf.repository.api.backup.RestoreReport;
 import com.humanfactor.emf.repository.api.admin.TenantStatus;
 import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.change.LogMessage;
@@ -130,15 +131,15 @@ class ShippedKeyringDisasterRecoveryTest {
     }
 
     /**
-     * Re-grants the project ACL on a recovery node — <b>a real step of the runbook, not test scaffolding.</b>
-     * The archive carries history and not grants, so a restored store is readable by nobody until an operator
-     * re-establishes them. That belongs to PROD-05's RTO rather than its RPO, and a drill that quietly skipped
-     * it would be measuring a recovery the operator cannot actually perform. Written straight to the shared ACL
-     * table for the same reason {@code FleetSeamsTest} does: the grant is setup, not the thing under test.
+     * The project's grants came back with its history: the launched node's backup carries its ACL, so the drill no
+     * longer re-grants by hand. Until it did, this was a real step of the runbook — a restored store was readable
+     * by nobody until an operator re-established the grants — and the drill performed it rather than skip it.
      */
-    private static void regrantAfterRestore(JdbcDataSource ds) {
-        new com.humanfactor.emf.repository.security.server.JdbcAclStore(ds)
-                .put("acmeDocs", "admin", com.humanfactor.emf.repository.security.Role.ADMIN);
+    private static void assertTheAclCameBack(RestoreReport report, JdbcDataSource ds) {
+        assertTrue(report.archiveCarriedAcl(), "the launched node's archive carries no ACL: " + report);
+        assertEquals(com.humanfactor.emf.repository.security.Role.ADMIN,
+                new com.humanfactor.emf.repository.security.server.JdbcAclStore(ds).roleOf("acmeDocs", "admin"),
+                "the sharer's grant did not come back with the history: " + report);
     }
 
     // ---- the drill -----------------------------------------------------------------------------------------
@@ -166,14 +167,15 @@ class ShippedKeyringDisasterRecoveryTest {
             // The restore decodes every version, so without the salts it throws here rather than reaching the
             // assertion below. Caught so the failure says which half of DR is missing instead of surfacing a
             // bare CipherException from four frames down.
+            RestoreReport report;
             try {
-                node.admin().restoreStore(operator(node), new ByteArrayInputStream(archive), "restore");
+                report = node.admin().restoreStore(operator(node), new ByteArrayInputStream(archive), "restore");
             } catch (RuntimeException e) {
                 throw new AssertionError("the restored node cannot read its own history: the archive does not "
                         + "carry the tenant key salts, so the master secret alone cannot re-derive the keys it "
                         + "was sealed with (" + e + ")", e);
             }
-            regrantAfterRestore(recovered);
+            assertTheAclCameBack(report, recovered);
 
             assertEquals(SECRET_VALUE,
                     client(node).checkout("acmeDocs", Branch.DEFAULT)
@@ -306,8 +308,9 @@ class ShippedKeyringDisasterRecoveryTest {
         String recovery = freshUrl("shred-after-recovery");
         JdbcDataSource recovered = ds(recovery);
         try (ServerLauncher.Node node = ServerLauncher.launch(config(recovery, Map.of()), recovered)) {
-            node.admin().restoreStore(operator(node), new ByteArrayInputStream(archive), "restore");
-            regrantAfterRestore(recovered);
+            assertTheAclCameBack(
+                    node.admin().restoreStore(operator(node), new ByteArrayInputStream(archive), "restore"),
+                    recovered);
             assertEquals(SECRET_VALUE,
                     client(node).checkout("acmeDocs", Branch.DEFAULT)
                             .project().element(BOOK).getAttribute("title"),

@@ -35,6 +35,15 @@ public final class MigrationService {
     }
 
     public Version migrate(String projectId, String branchName, MigrationStrategy strategy, LogMessage log) {
+        return migrate(projectId, branchName, strategy, log, null);
+    }
+
+    /**
+     * As {@link #migrate(String, String, MigrationStrategy, LogMessage)}, recording {@code committedBy} — the
+     * authenticated operator who ran it — as the re-baseline's committer. {@code null} records none.
+     */
+    public Version migrate(String projectId, String branchName, MigrationStrategy strategy, LogMessage log,
+                           String committedBy) {
         if (!maintenance.isInMaintenance(projectId)) {
             throw new IllegalStateException("migration requires the project to be in maintenance mode");
         }
@@ -48,6 +57,7 @@ public final class MigrationService {
             engine.provider().setMetamodel(projectId, id);
             engine.provider().setMetamodelContent(projectId, strategy.targetMetamodelContent().orElse(null));
         });
+        engine.recordCommitter(projectId, version.id(), committedBy);
         return version;
     }
 }

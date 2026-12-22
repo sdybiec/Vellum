@@ -415,8 +415,12 @@ public final class AdminHttpServer {
                         return renderReport(api.verifyBackup(sid, ex.requestBody()));
                     }
                     if (method.equals("POST") && p.length == 3 && p[2].equals("restore")) {
-                        api.restoreStore(sid, ex.requestBody(), queryParam(ex, "confirm"));
-                        return Json.obj("ok", true, "action", "store-restore");
+                        var restored = api.restoreStore(sid, ex.requestBody(), queryParam(ex, "confirm"));
+                        return Json.obj("ok", true, "action", "store-restore",
+                                "shreddedTenants", restored.shreddedTenants(),
+                                "aclCarried", restored.archiveCarriedAcl(),
+                                "aclGrantsRestored", (long) restored.aclGrantsRestored(),
+                                "notes", restored.notes());
                     }
                     break;
                 default:
@@ -556,7 +560,7 @@ public final class AdminHttpServer {
     private static Object renderReport(com.humanfactor.emf.repository.api.backup.IntegrityReport report) {
         List<Object> problems = new ArrayList<>();
         report.problems().forEach(pr -> problems.add(Json.obj("project", pr.projectId(), "detail", pr.detail())));
-        return Json.obj("ok", report.ok(), "problems", problems);
+        return Json.obj("ok", report.ok(), "problems", problems, "notes", report.notes());
     }
 
     /** Reads a query-string parameter (the archive is the request body, so restore's confirm rides the URL). */

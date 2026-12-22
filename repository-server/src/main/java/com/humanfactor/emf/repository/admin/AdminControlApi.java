@@ -26,6 +26,7 @@ import com.humanfactor.emf.repository.server.persistence.PersistenceProvider;
 import com.humanfactor.emf.repository.api.quota.QuotaUsage;
 import com.humanfactor.emf.repository.server.persistence.StoreBackup;
 import com.humanfactor.emf.repository.api.backup.IntegrityReport;
+import com.humanfactor.emf.repository.api.backup.RestoreReport;
 import com.humanfactor.emf.repository.integrity.IntegrityViolation;
 import com.humanfactor.emf.repository.api.admin.AdminNotConfiguredException;
 import com.humanfactor.emf.repository.api.admin.NodeReadiness;
@@ -337,8 +338,12 @@ public final class AdminControlApi {
      * Restores an archive into the durable store — the break-glass recovery path. Refused unless {@code
      * confirmation} equals {@code "restore"} <b>and</b> the store is empty, so a restore can only rebuild a
      * fresh recovery node and never clobber a live store. Destructive and audited.
+     *
+     * <p>Project ACL grants the archive carries are written into the {@link StoreBackup#withAclStore ACL store the
+     * backup tool was given}; an archive that carries none (one written before archives carried them) leaves this
+     * node's grants as they are, and the returned report's notes say so.
      */
-    public void restoreStore(SessionId sid, InputStream archive, String confirmation) {
+    public RestoreReport restoreStore(SessionId sid, InputStream archive, String confirmation) {
         Session s = requireOperator(sid);
         StoreBackup tool = require(backup, "backup");
         if (!RESTORE_CONFIRMATION.equals(confirmation)) {
@@ -351,14 +356,20 @@ public final class AdminControlApi {
         // A recovery node boots BEFORE this runs, so it has already provisioned every configured tenant ACTIVE.
         // Any tenant the archive carries a shred tombstone for must be put back to DELETED, or the restore
         // leaves a live-looking tenant over history whose key can no longer be derived.
-        List<String> shredded = tool.restore(archive, store);
+        RestoreReport report = tool.recover(archive, store);
+        List<String> shredded = report.shreddedTenants();
         if (tenants != null) {
             shredded.forEach(tenants::adoptShredded);
         }
-        record(s, "store-restore", "<store>", shredded.isEmpty()
+        String acl = report.archiveCarriedAcl()
+                ? "; " + report.aclGrantsRestored() + " ACL grant(s) restored"
+                : "; archive carries no ACL grants, ACLs left as they were";
+        record(s, "store-restore", "<store>", (shredded.isEmpty()
                 ? "disaster recovery"
-                : "disaster recovery; " + shredded.size() + " crypto-shredded tenant(s) kept deleted: " + shredded);
+                : "disaster recovery; " + shredded.size() + " crypto-shredded tenant(s) kept deleted: " + shredded)
+                + acl);
         emit("backup", "restore", "<store>");
+        return report;
     }
 
     /** A project's snapshot interval — effective value, override (or null), and the default. */
@@ -545,7 +556,8 @@ public final class AdminControlApi {
         try {
             var version = service.migrate(projectId, branch, strategy,
                     new com.humanfactor.emf.repository.change.LogMessage(s.username(),
-                            java.time.Instant.ofEpochMilli(clock.getAsLong()), "migrate " + name));
+                            java.time.Instant.ofEpochMilli(clock.getAsLong()), "migrate " + name),
+                    s.username()); // the operator's session is who committed the re-baseline
             record(s, "migrate", projectId, "branch=" + branch + " migration=" + name + " version=" + version.id());
             emit("migration", "migrate", projectId);
             return version;

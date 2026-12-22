@@ -171,19 +171,28 @@ public final class AdminCli {
         try (InputStream in = Files.newInputStream(Path.of(file))) {
             report = api.verifyBackup(require(), in);
         }
-        if (report.ok()) {
-            return "archive OK (" + file + ")";
-        }
-        StringBuilder b = new StringBuilder("archive has ").append(report.problems().size()).append(" problem(s):");
+        StringBuilder b = report.ok()
+                ? new StringBuilder("archive OK (" + file + ")")
+                : new StringBuilder("archive has ").append(report.problems().size()).append(" problem(s):");
         report.problems().forEach(p -> b.append("\n  ").append(p.projectId()).append(": ").append(p.detail()));
+        report.notes().forEach(n -> b.append("\n  note: ").append(n));
         return b.toString();
     }
 
     private String restore(String file) throws IOException {
+        com.humanfactor.emf.repository.api.backup.RestoreReport report;
         try (InputStream in = Files.newInputStream(Path.of(file))) {
-            api.restoreStore(require(), in, "restore");
+            report = api.restoreStore(require(), in, "restore");
         }
-        return "restored from " + file;
+        StringBuilder b = new StringBuilder("restored from ").append(file);
+        if (report.archiveCarriedAcl()) {
+            b.append("; ").append(report.aclGrantsRestored()).append(" ACL grant(s) restored");
+        }
+        if (!report.shreddedTenants().isEmpty()) {
+            b.append("; crypto-shredded tenant(s) kept deleted: ").append(report.shreddedTenants());
+        }
+        report.notes().forEach(n -> b.append("\n  note: ").append(n));
+        return b.toString();
     }
 
     private String login(String[] t) {

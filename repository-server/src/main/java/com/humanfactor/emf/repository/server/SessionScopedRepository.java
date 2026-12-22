@@ -217,7 +217,7 @@ public final class SessionScopedRepository
         // never reach the wire for what is a listing.
         return VersionSummaries.from(
                 secured.getHistory(session, projectId, branch), secured.tags(session, projectId),
-                secured.versionMetamodels(session, projectId));
+                secured.versionMetamodels(session, projectId), secured.versionCommitters(session, projectId));
     }
 
     @Override

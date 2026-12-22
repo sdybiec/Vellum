@@ -304,7 +304,8 @@ public final class AdminHttpClient {
             problems.add(new com.humanfactor.emf.repository.api.backup.IntegrityProblem(
                     (String) pr.get("project"), (String) pr.get("detail")));
         }
-        return new com.humanfactor.emf.repository.api.backup.IntegrityReport(List.copyOf(problems));
+        // "notes" is absent from a server older than it, which reads as none.
+        return new com.humanfactor.emf.repository.api.backup.IntegrityReport(List.copyOf(problems), strings(r.get("notes")));
     }
 
     /**
@@ -312,9 +313,33 @@ public final class AdminHttpClient {
      * store is empty; the required {@code "restore"} confirmation is sent for you.
      */
     public void restoreStore(byte[] archive) {
-        send(HttpRequest.newBuilder(base.resolve("/admin/backup/restore?confirm=restore"))
+        restoreBackup(archive);
+    }
+
+    /**
+     * {@link #restoreStore}, returning what the restore did: the crypto-shredded tenants kept deleted, whether the
+     * archive carried project ACL grants and how many were restored, and notes — among them, for an archive that
+     * carries no grants, that this node's ACLs were left as they were. A server older than the report answers
+     * only {@code ok}, which reads as an archive that carried no ACL and restored none, with no notes.
+     */
+    public com.humanfactor.emf.repository.api.backup.RestoreReport restoreBackup(byte[] archive) {
+        Map<String, Object> r = send(HttpRequest.newBuilder(base.resolve("/admin/backup/restore?confirm=restore"))
                 .header("Content-Type", "application/octet-stream")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(archive)));
+        Object grants = r.get("aclGrantsRestored");
+        return new com.humanfactor.emf.repository.api.backup.RestoreReport(strings(r.get("shreddedTenants")),
+                Boolean.TRUE.equals(r.get("aclCarried")),
+                grants instanceof Number n ? n.intValue() : 0,
+                strings(r.get("notes")));
+    }
+
+    /** A JSON array of strings, or empty when the field is absent (a server older than it). */
+    private static List<String> strings(Object array) {
+        List<String> out = new ArrayList<>();
+        for (Object o : asList(array)) {
+            out.add(String.valueOf(o));
+        }
+        return List.copyOf(out);
     }
 
     // ---- decoding --------------------------------------------------------------

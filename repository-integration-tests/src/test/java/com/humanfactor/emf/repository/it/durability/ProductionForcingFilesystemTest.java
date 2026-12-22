@@ -178,7 +178,10 @@ class ProductionForcingFilesystemTest {
         // and tripping this test's own adequacy guard. The guard is right and is left alone at 10: raising it
         // would be tuning the instrument until it agreed. The window is what was calibrated against an
         // incidental write count, so the window is what moved.
-        for (int cutAfter = 4; cutAfter <= 96; cutAfter++) {
+        // Up to 112 and not 96, for the same reason: schema V18 (versions.committed_by) is one more ALTER at
+        // open, and the writes it adds before the first commit took `positions with a commit at stake` from 11
+        // to 6 at 96; at 112 it is 22. The guard is again left alone.
+        for (int cutAfter = 4; cutAfter <= 112; cutAfter++) {
             PowerCutFileSystem.reset();
             PowerCutFileSystem.armCutAfterWrites(cutAfter);
             String plain = plainUrl("prod-f-" + DB.incrementAndGet());

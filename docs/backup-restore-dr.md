@@ -9,7 +9,9 @@ and the drilled key-DR path — with the RPO/RTO targets.
 
 | Layer | Tool | Captured? |
 |---|---|---|
-| Durable history — versions + branch heads + per-project metamodel id | [`server/persistence/StoreBackup`](../repository-server/src/main/java/com/humanfactor/emf/repository/server/persistence/StoreBackup.java) | **yes** — the data |
+| Durable history — versions + branch heads + per-project metamodel id + per-version metamodel and committer | [`server/persistence/StoreBackup`](../repository-server/src/main/java/com/humanfactor/emf/repository/server/persistence/StoreBackup.java) | **yes** — the data |
+| Project ACL grants — `(project, user) → role` | the same archive, when the backup tool is given the ACL store (`StoreBackup.withAclStore`; the shipped server does) | **yes** — see [Access control](#access-control-in-the-archive) |
+| User accounts and password verifiers (local auth, ADR 0003) | — | **no, by decision** — see [Access control](#access-control-in-the-archive) |
 | Tenant keys — shipped keyring | `vellum.keyring.master` (out of band) + salts, carried in the archive | **yes** — see [Key DR for the shipped keyring](#key-dr-for-the-shipped-keyring) |
 | Tenant keys — escrow-armed keyring | key **escrow** ([`crypto/EscrowVault`](../repository-core/src/main/java/com/humanfactor/emf/repository/crypto/EscrowVault.java)) | **yes** — see [Key DR](#key-disaster-recovery) |
 | Coordination tables — locks, commit tokens, cumulative quota counters | — | **no** (rebuilt / reset on restore) |
@@ -80,8 +82,12 @@ of external systems. For a fleet, restore is single-writer per store, then bring
 3. `StoreBackup.restore` the latest archive into the fresh store.
 4. `StoreBackup.verify` the archive (or `IntegrityVerifier.verify` the restored store) — see
    [Verify](#integrity-verification).
-5. **Re-establish ACLs.** The archive carries history, not grants: until you do this the restored data is
-   readable by nobody. This step is part of the RTO.
+5. **Check the ACLs came back.** An archive from a node whose backup carried its ACL restores every archived
+   project's grants with the history, and the restore result says how many. An archive from before archives
+   carried grants — or from a node with no ACL store — restores with the target's ACLs left exactly as they
+   were, and the restore result says that instead: then re-establish the grants by hand, and until you do the
+   restored data is readable by nobody. Either way the user accounts are not in the archive; see
+   [Access control](#access-control-in-the-archive).
 6. Point a drained node at the store, run readiness probes, then admit traffic.
 
 ## Key disaster recovery
@@ -105,7 +111,7 @@ Two inputs, and you must protect them differently:
 | Per-tenant salt | `tenant_key_salts`, in the shared database | Carried inside the `StoreBackup` archive (format 3). Nothing extra to do. |
 
 A `StoreBackup` archive holds ciphertext **plus the salts**, so recovery is: stand up a node on an empty
-database with the same `vellum.keyring.master`, restore the archive, re-establish ACLs. Drilled end to end by
+database with the same `vellum.keyring.master`, restore the archive; the grants come back with it. Drilled end to end by
 [`ShippedKeyringDisasterRecoveryTest`](../repository-integration-tests/src/test/java/com/humanfactor/emf/repository/it/launch/ShippedKeyringDisasterRecoveryTest.java).
 
 > **The archive is inert without the master secret** — a salt derives nothing on its own — so carrying the salts
@@ -120,9 +126,33 @@ database with the same `vellum.keyring.master`, restore the archive, re-establis
 > `store-backup` audit record. Their bytes are under a key nobody can derive. Before this, one deleted tenant
 > made `backupStore` throw and ended backups for the whole store, permanently.
 
-> **ACLs are not in the archive.** A restored store holds every project's history and no grants, so until you
-> re-establish them the recovered data is readable by nobody. Budget that step into your RTO — it is a real part
-> of the runbook, not a footnote.
+> **ACLs are in the archive; user accounts are not.** See [Access control](#access-control-in-the-archive).
+
+## Access control in the archive
+
+A shipped node's backup carries each archived project's ACL grants — `username → role` — in a trailer section
+after the history, and `verify` checks them: every grant names a project the archive holds, a non-blank user,
+and a role this build knows. `restore` writes them into the recovery node's ACL store; a grant replaces the
+target's grant for the same project and user and leaves the target's other grants alone. The restore result
+(`RestoreReport`, the JSON `aclCarried` / `aclGrantsRestored` / `notes`, the `restore` console command's output)
+says how many came back.
+
+**Older archives still verify and restore.** An archive written before archives carried grants — every 1.2.x
+archive, and any archive from a node whose backup tool has no ACL store — has no ACL section. It verifies, with
+a note saying it carries none, and restores with the target's ACLs left exactly as they were, which the restore
+result states. Re-grant by hand in that case; until you do, the recovered data is readable by nobody.
+
+**Going the other way**, a 1.2.x node restores a newer archive and stops reading at the end of the last project,
+so it restores the history and drops the grants (and the per-version metamodel and committer records), which is
+what it did for every archive. A grant on a project id the store holds no history for is not archived: the ACL
+store has no "every project" query, and an archive restores projects.
+
+**User accounts and password verifiers are not archived, by decision.** A grant names a username, not an
+account. Local accounts (ADR 0003) live in the credential store, a separate secret with its own recovery path —
+your identity provider, or that table's database-level backup, which ADR 0003 already counts as carrying
+verifiers. Putting them into an archive that operators routinely copy off the box would spread that sensitive
+surface to every backup tape. A restored grant for a user the recovery node cannot authenticate is inert until
+the account exists, exactly like a grant made before the account.
 
 ### Key DR with an escrow-armed keyring
 

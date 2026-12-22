@@ -1952,7 +1952,7 @@ public final class RepositoryHttpServer {
         List<Object> rows = new ArrayList<>();
         for (VersionSummary v : VersionSummaries.from(
                 server.getHistory(sid, projectId, branch), server.tags(sid, projectId),
-                server.versionMetamodels(sid, projectId))) {
+                server.versionMetamodels(sid, projectId), server.versionCommitters(sid, projectId))) {
             rows.add(Json.obj(
                     "id", v.id().value(),
                     "branch", v.branch(),
@@ -1965,7 +1965,10 @@ public final class RepositoryHttpServer {
                     "mergedFrom", v.mergedFrom() == null ? null : v.mergedFrom().value(),
                     "tags", v.tags(),
                     "time", v.time() == null ? null : v.time().toString(),
-                    "metamodel", v.metamodel()));
+                    "metamodel", v.metamodel(),
+                    // Who the server authenticated for the commit; null = unknown. "author" above stays the
+                    // client's own log-message author, unchanged, so a client reading only it sees no change.
+                    "committedBy", v.committedBy()));
         }
         return Json.obj("versions", rows);
     }
