@@ -38,6 +38,7 @@ class AdminOpenApiSpecTest {
             "/admin/config",
             "/admin/config/{key}",
             "/admin/config/{key}/reset",
+            "/admin/projects",
             "/admin/audit",
             "/admin/backup",
             "/admin/backup/verify",

@@ -455,6 +455,32 @@ public final class com.humanfactor.emf.repository.api.admin.ProbeResult extends 
   public boolean healthy();
   public java.lang.String detail();
 }
+public final class com.humanfactor.emf.repository.api.admin.ProjectListing extends java.lang.Record {
+  public com.humanfactor.emf.repository.api.admin.ProjectListing(java.lang.String, java.lang.String, java.lang.String, int, int, java.lang.String, java.lang.String, java.time.Instant, java.lang.String, java.lang.String, java.util.List<com.humanfactor.emf.repository.api.admin.AclGrant>);
+  public java.util.List<java.lang.String> owners();
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.lang.String projectId();
+  public java.lang.String metamodelId();
+  public java.lang.String contentType();
+  public int versionCount();
+  public int branchCount();
+  public java.lang.String latestVersion();
+  public java.lang.String latestBranch();
+  public java.time.Instant latestTime();
+  public java.lang.String latestCommittedBy();
+  public java.lang.String latestAuthor();
+  public java.util.List<com.humanfactor.emf.repository.api.admin.AclGrant> grants();
+}
+public final class com.humanfactor.emf.repository.api.admin.ProjectListingPage extends java.lang.Record {
+  public com.humanfactor.emf.repository.api.admin.ProjectListingPage(java.util.List<com.humanfactor.emf.repository.api.admin.ProjectListing>, java.lang.String);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.util.List<com.humanfactor.emf.repository.api.admin.ProjectListing> projects();
+  public java.lang.String next();
+}
 public final class com.humanfactor.emf.repository.api.admin.SnapshotInterval extends java.lang.Record {
   public com.humanfactor.emf.repository.api.admin.SnapshotInterval(java.lang.String, int, java.lang.Integer, int);
   public final java.lang.String toString();
@@ -3891,6 +3917,8 @@ public final class com.humanfactor.emf.repository.transport.http.client.AdminHtt
   public com.humanfactor.emf.repository.security.Role aclRoleOf(java.lang.String, java.lang.String);
   public void grantRole(java.lang.String, java.lang.String, com.humanfactor.emf.repository.security.Role);
   public void revokeRole(java.lang.String, java.lang.String);
+  public com.humanfactor.emf.repository.api.admin.ProjectListingPage listProjects(java.lang.String, int);
+  public java.util.List<com.humanfactor.emf.repository.api.admin.ProjectListing> listAllProjects();
   public java.util.List<com.humanfactor.emf.repository.api.admin.AuditEvent> recentAudit(int);
   public java.util.List<com.humanfactor.emf.repository.config.MutableConfig$Entry> configEntries();
   public void setConfig(java.lang.String, java.lang.String);

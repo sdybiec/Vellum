@@ -215,6 +215,16 @@ public interface PersistenceProvider {
     }
 
     /**
+     * The recorded committer of one version, or {@code null} when none is recorded — the one-row form of
+     * {@link #versionCommitters}, for a caller that wants the committer of a head and not of a whole history (the
+     * operator's project listing). Default: a lookup in {@link #versionCommitters}, correct for every provider and
+     * dear only for one that reads the whole map from a database, which overrides it.
+     */
+    default String versionCommitter(String projectId, VersionId id) {
+        return versionCommitters(projectId).get(id.value());
+    }
+
+    /**
      * Records the project's metamodel-neutral <b>content-type</b> (ADR 0014) — the schema identity in
      * {@code scheme:identifier;params} form (EMF: {@code emf:<nsURI>}), the generalization of the metamodel id. Set at
      * share time so a checkout can decide, before materializing the snapshot, whether it can already interpret the

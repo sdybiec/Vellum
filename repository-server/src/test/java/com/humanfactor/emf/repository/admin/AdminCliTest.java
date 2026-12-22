@@ -24,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -311,5 +312,48 @@ class AdminCliTest {
         assertEquals("rename", migrating.execute("migrations"));
         assertTrue(migrating.execute("migrate lib trunk rename").startsWith("migrated lib trunk with rename: now at v"));
         assertTrue(migrating.execute("migrate lib trunk nope").startsWith("error: no migration named 'nope'"));
+    }
+
+    /**
+     * {@code projects} pages through the node's projects: one line each with the version count, the latest version
+     * and who the server recorded committing it ("unknown" when it holds no record), and the owners; a "more:" line
+     * names the command for the next page.
+     */
+    @Test
+    void projectsListsEachProjectsLatestCommitterAndOwnersAPageAtATime() {
+        InMemoryAuthenticationStrategy users = new InMemoryAuthenticationStrategy()
+                .addUser("op", "pw").addUser("alice", "pw");
+        SessionManager sessions = new SessionManager(users);
+        InMemoryPersistenceProvider store = new InMemoryPersistenceProvider();
+        RepositoryService service = new RepositoryService(store);
+        com.humanfactor.emf.repository.security.InMemoryAclStore acl =
+                new com.humanfactor.emf.repository.security.InMemoryAclStore();
+        com.humanfactor.emf.repository.server.SecuredRepositoryService secured =
+                new com.humanfactor.emf.repository.server.SecuredRepositoryService(service, sessions,
+                        new com.humanfactor.emf.repository.security.AclAuthorizationStrategy(acl));
+        var alice = sessions.login(new com.humanfactor.emf.repository.security.Credentials("alice", "pw")).id();
+        LogMessage log = new LogMessage("vellum-emf", Instant.ofEpochSecond(60), "share");
+        for (String id : List.of("a", "b")) {
+            InMemoryProject p = new InMemoryProject();
+            p.addElement(ModelElement.create(BOOK, "Book"));
+            secured.share(alice, id, p, log, "urn:" + id);
+        }
+        InMemoryProject old = new InMemoryProject();
+        old.addElement(ModelElement.create(BOOK, "Book"));
+        var legacy = service.share("c", old, log);
+        AdminCli projects = new AdminCli(new AdminControlApi(sessions, Set.of("op"), new InMemoryAuditLog())
+                .withStore(store).withAcl(acl), sessions);
+
+        assertTrue(projects.execute("projects").startsWith("denied"), "must require an operator login");
+        projects.execute("login op pw");
+        String first = projects.execute("projects - 2");
+        String[] lines = first.split("\n");
+        assertEquals(3, lines.length, first);
+        assertTrue(lines[0].startsWith("a: 1 version(s), latest "), first);
+        assertTrue(lines[0].contains(" by alice, metamodel urn:a, owners alice"), first);
+        assertEquals("more: projects b 2", lines[2], first);
+        assertEquals("c: 1 version(s), latest " + legacy.id().value() + " on trunk at 1970-01-01T00:01:00Z by unknown,"
+                + " owners (none)", projects.execute("projects b 2"));
+        assertEquals("(no projects after c)", projects.execute("projects c"));
     }
 }

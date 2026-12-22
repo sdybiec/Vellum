@@ -31,6 +31,8 @@ import com.humanfactor.emf.repository.integrity.IntegrityViolation;
 import com.humanfactor.emf.repository.api.admin.AdminNotConfiguredException;
 import com.humanfactor.emf.repository.api.admin.NodeReadiness;
 import com.humanfactor.emf.repository.api.admin.AclGrant;
+import com.humanfactor.emf.repository.api.admin.ProjectListing;
+import com.humanfactor.emf.repository.api.admin.ProjectListingPage;
 import com.humanfactor.emf.repository.api.admin.SnapshotInterval;
 
 import java.io.InputStream;
@@ -228,6 +230,16 @@ public final class AdminControlApi {
      */
     public AdminControlApi withBackup(StoreBackup backup, PersistenceProvider store) {
         this.backup = backup;
+        this.store = store;
+        return this;
+    }
+
+    /**
+     * Wires the durable store the {@linkplain #listProjects project listing} reads, for a node that lists projects
+     * without offering backups. {@link #withBackup} wires the same store, so a node that has one needs nothing more.
+     * Optional — absent both, the listing is refused.
+     */
+    public AdminControlApi withStore(PersistenceProvider store) {
         this.store = store;
         return this;
     }
@@ -459,6 +471,107 @@ public final class AdminControlApi {
         List<AclGrant> grants = new ArrayList<>();
         require(acl, "acl").grantsFor(projectId).forEach((user, role) -> grants.add(new AclGrant(user, role)));
         return grants;
+    }
+
+    /** The most projects one page of {@link #listProjects} returns, whatever {@code limit} asks for. */
+    public static final int MAX_PROJECT_PAGE = 1000;
+
+    /**
+     * Every project on the node, one page at a time in project-id order (operator only): what it is, how many
+     * versions it holds, which version it last moved to and who the server authenticated for that commit, and who
+     * holds which role on it. See {@link ProjectListing} for what each field means and when it is null.
+     *
+     * <p>Read from the {@linkplain #withStore durable store} the node's history lives in, through
+     * {@link PersistenceProvider} calls every provider answers — the in-memory, JDBC (H2 or PostgreSQL) and caching
+     * stores alike — and not through a session's view, so an operator sees every project whatever their own grants.
+     * Per project it reads the version count, the branch heads, each head's metadata (never a snapshot) and the
+     * head's committer; nothing that grows with the project's history but the count. It takes no lock, so a commit
+     * landing meanwhile is either in a project's row or not, and a project deleted between listing ids and reading
+     * it is left out of the page. Not audited, like the other read-only admin queries.
+     *
+     * @param after the last project id of the previous page ({@link ProjectListingPage#next()}), or null for the
+     *              first page
+     * @param limit how many projects the page may hold, clamped to 1..{@value #MAX_PROJECT_PAGE}
+     */
+    public ProjectListingPage listProjects(SessionId sid, String after, int limit) {
+        requireOperator(sid);
+        PersistenceProvider projects = require(store, "store");
+        int pageSize = Math.max(1, Math.min(MAX_PROJECT_PAGE, limit));
+        List<String> ids = new ArrayList<>(projects.projectIds());
+        ids.sort(null);
+        List<ProjectListing> page = new ArrayList<>();
+        String last = null;
+        boolean more = false;
+        for (String id : ids) {
+            if (after != null && id.compareTo(after) <= 0) {
+                continue;
+            }
+            if (page.size() == pageSize) {
+                more = true;
+                break;
+            }
+            last = id;
+            ProjectListing row = listing(projects, id);
+            if (row != null) {
+                page.add(row);
+            }
+        }
+        return new ProjectListingPage(page, more ? last : null);
+    }
+
+    /** One project's row, or null when the project vanished while it was being read. */
+    private ProjectListing listing(PersistenceProvider projects, String id) {
+        try {
+            if (!projects.hasProject(id)) {
+                return null;
+            }
+            var branches = projects.branches(id);
+            com.humanfactor.emf.repository.version.Version latest = null;
+            java.time.Instant latestTime = null;
+            String latestBranch = null;
+            for (var branch : branches) {
+                if (branch.head() == null) {
+                    continue;
+                }
+                var head = projects.versionMetadata(id, branch.head());
+                var log = head.changePackage() == null ? null : head.changePackage().logMessage();
+                java.time.Instant time = log == null ? null : log.timestamp();
+                if (latest == null || newer(time, branch.name(), latestTime, latestBranch)) {
+                    latest = head;
+                    latestTime = time;
+                    latestBranch = branch.name();
+                }
+            }
+            String author = null;
+            String committedBy = null;
+            if (latest != null) {
+                var log = latest.changePackage() == null ? null : latest.changePackage().logMessage();
+                author = log == null ? null : log.author();
+                committedBy = projects.versionCommitter(id, latest.id());
+            }
+            List<AclGrant> grants = new ArrayList<>();
+            if (acl != null) {
+                new TreeMap<>(acl.grantsFor(id)).forEach((user, role) -> grants.add(new AclGrant(user, role)));
+            }
+            return new ProjectListing(id, projects.metamodel(id).orElse(null), projects.contentType(id).orElse(null),
+                    projects.versionCount(id), branches.size(),
+                    latest == null ? null : latest.id().value(), latestBranch, latestTime, committedBy, author,
+                    grants);
+        } catch (RuntimeException deletedMeanwhile) {
+            if (projects.hasProject(id)) {
+                throw deletedMeanwhile;
+            }
+            return null;
+        }
+    }
+
+    /** Whether a head at {@code time} on {@code branch} is later than the one held: by time, then branch name. */
+    private static boolean newer(java.time.Instant time, String branch, java.time.Instant heldTime, String heldBranch) {
+        if (time == null || heldTime == null) {
+            return heldTime == null && (time != null || branch.compareTo(heldBranch) < 0);
+        }
+        int byTime = time.compareTo(heldTime);
+        return byTime > 0 || (byTime == 0 && branch.compareTo(heldBranch) < 0);
     }
 
     /** The role a user holds on a project, or {@code null} if none (operator only). */

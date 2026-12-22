@@ -1508,6 +1508,9 @@ public final class ServerLauncher {
                 // Model inspection for the `digest`, `canonical` and `diff` commands: the operator's route to
                 // "the digests disagree, where?" without a running client that can still reach the server.
                 .withRepository(repositoryService)
+                // The operator's project listing reads this store; withBackup below wires the same one, and this
+                // says so on its own, so the listing does not hang on a backup wiring it has no other reason to need.
+                .withStore(provider)
                 .withQuotas(secured.quotas())
                 // The STORE's codec, and the store's salts (PROD-05). Both halves were wrong here and each was
                 // severe on its own. A hardcoded BinaryVersionCodec meant `backup` re-encoded versions the

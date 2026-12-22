@@ -254,6 +254,48 @@ public final class AdminHttpClient {
         post("/admin/acl/" + seg(project) + "/" + seg(username) + "/revoke", Map.of());
     }
 
+    /**
+     * One page of the node's projects in project-id order: {@code after} is the previous page's
+     * {@link com.humanfactor.emf.repository.api.admin.ProjectListingPage#next() next} (null for the first page) and
+     * {@code limit} the page size, which the server clamps to 1..1000. See
+     * {@link com.humanfactor.emf.repository.api.admin.ProjectListing} for each field.
+     */
+    public com.humanfactor.emf.repository.api.admin.ProjectListingPage listProjects(String after, int limit) {
+        String query = "/admin/projects?limit=" + limit
+                + (after == null ? "" : "&after=" + java.net.URLEncoder.encode(after, java.nio.charset.StandardCharsets.UTF_8));
+        Map<?, ?> page = get(query);
+        List<com.humanfactor.emf.repository.api.admin.ProjectListing> rows = new ArrayList<>();
+        for (Object o : asList(page.get("projects"))) {
+            Map<?, ?> p = (Map<?, ?>) o;
+            List<com.humanfactor.emf.repository.api.admin.AclGrant> grants = new ArrayList<>();
+            for (Object g : asList(p.get("grants"))) {
+                Map<?, ?> grant = (Map<?, ?>) g;
+                grants.add(new com.humanfactor.emf.repository.api.admin.AclGrant((String) grant.get("username"),
+                        com.humanfactor.emf.repository.security.Role.valueOf((String) grant.get("role"))));
+            }
+            Object time = p.get("latestTime");
+            rows.add(new com.humanfactor.emf.repository.api.admin.ProjectListing(
+                    (String) p.get("project"), (String) p.get("metamodel"), (String) p.get("contentType"),
+                    (int) longOf(p.get("versions")), (int) longOf(p.get("branches")),
+                    (String) p.get("latestVersion"), (String) p.get("latestBranch"),
+                    time == null ? null : java.time.Instant.parse((String) time),
+                    (String) p.get("latestCommittedBy"), (String) p.get("latestAuthor"), grants));
+        }
+        return new com.humanfactor.emf.repository.api.admin.ProjectListingPage(rows, (String) page.get("next"));
+    }
+
+    /** Every project on the node, following {@link #listProjects(String, int)} page by page. */
+    public List<com.humanfactor.emf.repository.api.admin.ProjectListing> listAllProjects() {
+        List<com.humanfactor.emf.repository.api.admin.ProjectListing> all = new ArrayList<>();
+        String after = null;
+        do {
+            var page = listProjects(after, 1000);
+            all.addAll(page.projects());
+            after = page.next();
+        } while (after != null);
+        return all;
+    }
+
     /** The most recent {@code limit} audit events, newest first — over a durable log, the whole fleet's trail. */
     public List<com.humanfactor.emf.repository.api.admin.AuditEvent> recentAudit(int limit) {
         List<com.humanfactor.emf.repository.api.admin.AuditEvent> events = new ArrayList<>();

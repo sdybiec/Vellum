@@ -306,6 +306,21 @@ public final class JdbcPersistenceProvider
         }
     }
 
+    @Override
+    public String versionCommitter(String projectId, VersionId id) {
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT committed_by FROM versions WHERE project = ? AND id = ?")) {
+            ps.setString(1, projectId);
+            ps.setString(2, id.value());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        } catch (SQLException e) {
+            throw fail("versionCommitter", e);
+        }
+    }
+
     /** {@inheritDoc} <p>One statement, so a version committed meanwhile is either recorded by it or not seen. */
     @Override
     public int recordUnrecordedVersionMetamodels(String projectId, String metamodelId) {

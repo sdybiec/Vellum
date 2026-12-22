@@ -377,6 +377,11 @@ public final class CachingPersistenceProvider
     }
 
     @Override
+    public String versionCommitter(String projectId, VersionId id) {
+        return delegate.versionCommitter(projectId, id);
+    }
+
+    @Override
     public void setContentType(String projectId, String contentType) {
         delegate.setContentType(projectId, contentType);
     }
