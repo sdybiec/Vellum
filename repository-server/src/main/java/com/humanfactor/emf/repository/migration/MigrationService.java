@@ -17,6 +17,10 @@ import com.humanfactor.emf.repository.version.VersionId;
  * The stored metamodel file is replaced by the strategy's, or cleared when it supplies none: the old file
  * describes a metamodel the project is no longer under.
  *
+ * <p>Each side of the cut keeps the metamodel it was stored under: the re-baseline is recorded under the target, and
+ * every version before it that had none recorded is recorded under the metamodel being migrated from, so a history
+ * row can tell a client which metamodel an older version needs ({@code VersionSummary#metamodel}).
+ *
  * <p>Maintenance mode does not stop commits. A commit that lands between reading the head and re-baselining
  * makes the migration fail with nothing written, rather than being dropped; run it again.
  */
@@ -38,7 +42,8 @@ public final class MigrationService {
         VersionId from = engine.requireBranch(projectId, branchName).head();
         Project head = engine.resolve(projectId, from);
         Project migrated = strategy.migrate(head);
-        Version version = engine.reBaseline(projectId, branchName, from, migrated, log);
+        Version version = engine.reBaseline(projectId, branchName, from, migrated, log,
+                strategy.targetMetamodelId().orElse(null));
         strategy.targetMetamodelId().ifPresent(id -> {
             engine.provider().setMetamodel(projectId, id);
             engine.provider().setMetamodelContent(projectId, strategy.targetMetamodelContent().orElse(null));

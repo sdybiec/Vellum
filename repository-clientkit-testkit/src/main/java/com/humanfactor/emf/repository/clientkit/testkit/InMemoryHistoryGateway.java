@@ -42,7 +42,7 @@ public final class InMemoryHistoryGateway implements HistoryGateway {
         List<String> tags = new ArrayList<>(e.tags());
         tags.add(name);
         byId.put(id, new HistoryEntry(e.id(), e.branch(), e.author(), e.message(), e.operations(),
-                e.hasSnapshot(), e.previous(), e.mergedFrom(), tags, e.time()));
+                e.hasSnapshot(), e.previous(), e.mergedFrom(), tags, e.time(), e.metamodel()));
         return this;
     }
 
@@ -75,7 +75,7 @@ public final class InMemoryHistoryGateway implements HistoryGateway {
                 remaining.remove(name);
                 byId.put(e.getKey(), new HistoryEntry(entry.id(), entry.branch(), entry.author(), entry.message(),
                         entry.operations(), entry.hasSnapshot(), entry.previous(), entry.mergedFrom(), remaining,
-                        entry.time()));
+                        entry.time(), entry.metamodel()));
                 return true;
             }
         }

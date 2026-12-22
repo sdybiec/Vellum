@@ -159,6 +159,39 @@ public interface PersistenceProvider {
     }
 
     /**
+     * Records the metamodel id (ADR 0008) a version's state was stored under — the project's recorded metamodel
+     * when the version was written, or for a migration's re-baseline the metamodel it migrated to — so a history
+     * can say which metamodel each version needs after a migration has moved the project to another one.
+     * {@code null} clears it. Default: a no-op, for providers that do not persist project metadata, whose
+     * versions then read as unknown — which is what {@code VersionSummary} says a missing one means.
+     *
+     * <p>Kept beside the version and not inside its blob: a new body field is a codec format bump, which must
+     * reach every reader of a fleet before any writer (see {@code docs/design/version-format-migration.md}),
+     * while a nullable column is the additive change {@code docs/schema-migrations.md} allows in one release.
+     */
+    default void setVersionMetamodel(String projectId, VersionId id, String metamodelId) {
+    }
+
+    /**
+     * Every recorded version metamodel of the project, {@code version id → metamodel id}. A version with none
+     * recorded is absent from the map rather than mapped to null. Default: empty.
+     */
+    default java.util.Map<String, String> versionMetamodels(String projectId) {
+        return java.util.Map.of();
+    }
+
+    /**
+     * Records {@code metamodelId} for every version of the project that has none recorded, leaving every
+     * recorded one as it is, and returns how many it recorded. A migration calls it with the metamodel it is
+     * migrating <em>from</em>, just before it re-baselines, so versions written before per-version metamodels
+     * existed are not left unknown by the one event that makes them differ from the head. Default: records
+     * nothing.
+     */
+    default int recordUnrecordedVersionMetamodels(String projectId, String metamodelId) {
+        return 0;
+    }
+
+    /**
      * Records the project's metamodel-neutral <b>content-type</b> (ADR 0014) — the schema identity in
      * {@code scheme:identifier;params} form (EMF: {@code emf:<nsURI>}), the generalization of the metamodel id. Set at
      * share time so a checkout can decide, before materializing the snapshot, whether it can already interpret the

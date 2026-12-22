@@ -352,6 +352,21 @@ public final class CachingPersistenceProvider
     }
 
     @Override
+    public void setVersionMetamodel(String projectId, VersionId id, String metamodelId) {
+        delegate.setVersionMetamodel(projectId, id, metamodelId);
+    }
+
+    @Override
+    public java.util.Map<String, String> versionMetamodels(String projectId) {
+        return delegate.versionMetamodels(projectId);
+    }
+
+    @Override
+    public int recordUnrecordedVersionMetamodels(String projectId, String metamodelId) {
+        return delegate.recordUnrecordedVersionMetamodels(projectId, metamodelId);
+    }
+
+    @Override
     public void setContentType(String projectId, String contentType) {
         delegate.setContentType(projectId, contentType);
     }

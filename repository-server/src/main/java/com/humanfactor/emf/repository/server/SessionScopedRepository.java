@@ -216,7 +216,8 @@ public final class SessionScopedRepository
         // Both reads are guarded; the summary is assembled here so a Version's change package and snapshot
         // never reach the wire for what is a listing.
         return VersionSummaries.from(
-                secured.getHistory(session, projectId, branch), secured.tags(session, projectId));
+                secured.getHistory(session, projectId, branch), secured.tags(session, projectId),
+                secured.versionMetamodels(session, projectId));
     }
 
     @Override

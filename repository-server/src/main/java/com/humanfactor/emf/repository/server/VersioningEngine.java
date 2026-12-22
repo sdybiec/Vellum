@@ -815,6 +815,7 @@ public final class VersioningEngine {
         Version version = new Version(id, branch.name(), seq, base.id(), mergedFrom,
                 changePackage, snapshot, historyChain);
         provider.append(projectId, version);
+        recordStoredUnder(projectId, id, provider.metamodel(projectId).orElse(null));
         provider.setBranchHead(projectId, branch.name(), id);
         advanceIdIndex(projectId, base.id(), id, changePackage);
         return version;
@@ -828,6 +829,16 @@ public final class VersioningEngine {
      * (the store rebuilds the {@code next} links); the branch heads and metamodel id are then restored.
      */
     public void importHistory(String projectId, List<Version> versions, List<Branch> branches, String metamodelId) {
+        importHistory(projectId, versions, branches, metamodelId, Map.of());
+    }
+
+    /**
+     * As {@link #importHistory(String, List, List, String)}, also restoring the metamodel each version was stored
+     * under ({@code version id → metamodel id}). Versions the map does not name stay unrecorded, as they were in
+     * the history the bundle came from.
+     */
+    public void importHistory(String projectId, List<Version> versions, List<Branch> branches, String metamodelId,
+                              Map<String, String> versionMetamodels) {
         write(projectId, () -> {
             if (provider.hasProject(projectId)) {
                 throw AlreadyExistsException.project(projectId);
@@ -855,6 +866,9 @@ public final class VersioningEngine {
             }
             if (metamodelId != null) {
                 provider.setMetamodel(projectId, metamodelId);
+            }
+            for (Map.Entry<String, String> stored : versionMetamodels.entrySet()) {
+                recordStoredUnder(projectId, VersionId.of(stored.getKey()), stored.getValue());
             }
             return null;
         });
@@ -1187,6 +1201,27 @@ public final class VersioningEngine {
      */
     public Version reBaseline(String projectId, String branchName, VersionId migratedFrom, Project migratedState,
                               LogMessage log) {
+        return reBaseline(projectId, branchName, migratedFrom, migratedState, log, null);
+    }
+
+    /**
+     * As {@link #reBaseline(String, String, VersionId, Project, LogMessage)}, recording which metamodel each side
+     * of the cut was stored under, so a client opening a version from before the migration can know it needs the
+     * older metamodel.
+     *
+     * <p>Inside the write lock, before the append, every version of the project with no recorded metamodel is
+     * recorded under the project's current one — the metamodel being migrated <em>from</em>. Those are versions
+     * written before per-version metamodels existed, and this is the last moment the server can say which
+     * metamodel they were written under; after it the project records the target. Recorded ones are left alone.
+     * The re-baseline itself is then recorded under {@code targetMetamodelId}, or under the current metamodel
+     * when that is null (a migration that names no target does not change the project's metamodel).
+     *
+     * <p>The one claim this can get wrong: a project migrated <em>before</em> this existed and migrated again
+     * after. Its versions from before the first migration were written under an older metamodel than the one it
+     * records now, and nothing kept which, so they are recorded under the one it records now.
+     */
+    public Version reBaseline(String projectId, String branchName, VersionId migratedFrom, Project migratedState,
+                              LogMessage log, String targetMetamodelId) {
         // As `share`: the state is the caller's, so the digest needs neither a resolve nor the write lock.
         Project stable = migratedState.copy();
         String digest = ProjectDigest.of(stable);
@@ -1204,10 +1239,28 @@ public final class VersioningEngine {
             Version version = new Version(id, branch.name(), seq, base.id(), null,
                     new ChangePackage(List.of(), log), Snapshot.of(stable, digest),
                     HistoryChain.fold(base.historyChain(), List.of()));
+            String migratingFrom = provider.metamodel(projectId).orElse(null);
+            provider.recordUnrecordedVersionMetamodels(projectId, migratingFrom);
             provider.append(projectId, version);
+            recordStoredUnder(projectId, id, targetMetamodelId != null ? targetMetamodelId : migratingFrom);
             provider.setBranchHead(projectId, branch.name(), id);
             return version;
         });
+    }
+
+    /** Records the metamodel a version was stored under, when there is one to record. */
+    private void recordStoredUnder(String projectId, VersionId id, String metamodelId) {
+        if (metamodelId != null) {
+            provider.setVersionMetamodel(projectId, id, metamodelId);
+        }
+    }
+
+    /**
+     * The metamodel each version of the project was stored under, {@code version id → metamodel id}, for the
+     * versions that have one recorded; see {@link PersistenceProvider#setVersionMetamodel}.
+     */
+    public java.util.Map<String, String> versionMetamodels(String projectId) {
+        return read(projectId, () -> provider.versionMetamodels(projectId));
     }
 
     public Branch requireBranch(String projectId, String branchName) {

@@ -23,6 +23,9 @@ public final class InMemoryPersistenceProvider implements PersistenceProvider {
     private static final class Store {
         final Map<VersionId, Version> versions = new LinkedHashMap<>();
         final Map<String, Branch> branches = new LinkedHashMap<>();
+        // version id → the metamodel id it was stored under. Synchronized, unlike its two neighbours, because a
+        // history listing reads it outside the engine's lock while a commit may be recording into it.
+        final Map<String, String> versionMetamodels = Collections.synchronizedMap(new LinkedHashMap<>());
     }
 
     // Synchronized (but still insertion-ordered) so the project registry is safe when VersioningEngine's per-project
@@ -126,6 +129,44 @@ public final class InMemoryPersistenceProvider implements PersistenceProvider {
     @Override
     public java.util.Optional<String> metamodel(String projectId) {
         return java.util.Optional.ofNullable(metamodels.get(projectId));
+    }
+
+    @Override
+    public void setVersionMetamodel(String projectId, VersionId id, String metamodelId) {
+        Store s = store(projectId);
+        if (!s.versions.containsKey(id)) {
+            throw new IllegalArgumentException("no such version: " + id + " in " + projectId);
+        }
+        if (metamodelId == null) {
+            s.versionMetamodels.remove(id.value());
+        } else {
+            s.versionMetamodels.put(id.value(), metamodelId);
+        }
+    }
+
+    @Override
+    public Map<String, String> versionMetamodels(String projectId) {
+        Map<String, String> recorded = store(projectId).versionMetamodels;
+        synchronized (recorded) { // a synchronizedMap's copy iterates, so it must hold the map's own monitor
+            return Map.copyOf(recorded);
+        }
+    }
+
+    @Override
+    public int recordUnrecordedVersionMetamodels(String projectId, String metamodelId) {
+        if (metamodelId == null) {
+            return 0; // nothing to record, and a null would read back as a recorded "unknown"
+        }
+        Store s = store(projectId);
+        int recorded = 0;
+        synchronized (s.versionMetamodels) {
+            for (VersionId id : s.versions.keySet()) {
+                if (s.versionMetamodels.putIfAbsent(id.value(), metamodelId) == null) {
+                    recorded++;
+                }
+            }
+        }
+        return recorded;
     }
 
     @Override
@@ -282,6 +323,7 @@ public final class InMemoryPersistenceProvider implements PersistenceProvider {
     public void remove(String projectId, VersionId id) {
         Store s = store(projectId);
         Version removed = s.versions.remove(id);
+        s.versionMetamodels.remove(id.value());
         if (removed != null && removed.previous() != null) {
             Version parent = s.versions.get(removed.previous());
             if (parent != null) {

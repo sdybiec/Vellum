@@ -21,7 +21,9 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Point-in-time backup and restore of a {@link PersistenceProvider} (production-readiness PROD-05). Writes
@@ -59,7 +61,13 @@ import java.util.List;
  *
  * <p><b>Format compatibility.</b> Archive format 2 appends a nullable metamodel id after each project's branch
  * records; format-1 archives (which predate the id) still restore, with the id left unset — the workbench then
- * falls back to prompting, exactly as it did before the id was persisted.
+ * falls back to prompting, exactly as it did before the id was persisted. *
+ * <p><b>The metamodel each version was stored under</b> travels in a trailer after the last project, not in a new
+ * format: a {@code 'M'} byte, then per project with any recorded, its id and its {@code version → metamodel} pairs.
+ * An archive with none recorded has no trailer and is byte for byte what it was before. A build older than the
+ * trailer restores the archive and stops reading before it, so its versions read as unknown — the direction a
+ * history row's {@code metamodel} is allowed to degrade in — rather than refusing an archive it could otherwise
+ * restore whole.
  */
 public final class StoreBackup {
 
@@ -158,6 +166,7 @@ public final class StoreBackup {
                 // Format 2: the project's metamodel id (ADR 0008), nullable — a present flag then the id.
                 writeNullableUtf(d, store.metamodel(projectId).orElse(null));
             }
+            writeVersionMetamodels(d, store, ids);
             d.flush();
         } catch (IOException e) {
             throw new UncheckedIOException("backup failed", e);
@@ -232,6 +241,11 @@ public final class StoreBackup {
                     }
                 }
             }
+            for (Map.Entry<String, Map<String, String>> project : readVersionMetamodels(d).entrySet()) {
+                for (Map.Entry<String, String> version : project.getValue().entrySet()) {
+                    into.setVersionMetamodel(project.getKey(), VersionId.of(version.getKey()), version.getValue());
+                }
+            }
         } catch (IOException e) {
             throw new UncheckedIOException("restore failed", e);
         }
@@ -283,6 +297,7 @@ public final class StoreBackup {
                 }
                 problems.addAll(IntegrityVerifier.checkChain(projectId, decoded));
             }
+            readVersionMetamodels(d); // structural only, as the metamodel id above; a malformed trailer throws
         } catch (IOException e) {
             throw new UncheckedIOException("archive verification failed", e);
         }
@@ -353,6 +368,59 @@ public final class StoreBackup {
                     shredded ? shreddedAt : null));
         }
         return records;
+    }
+
+    // ---- the metamodel each version was stored under (the trailer) ---------------------------------------
+
+    private static final int VERSION_METAMODELS = 'M';
+
+    /** Writes the trailer, or nothing when no archived project has a version metamodel recorded. */
+    private static void writeVersionMetamodels(DataOutputStream d, PersistenceProvider store, List<String> ids)
+            throws IOException {
+        Map<String, Map<String, String>> recorded = new LinkedHashMap<>();
+        for (String projectId : ids) {
+            Map<String, String> metamodels = store.versionMetamodels(projectId);
+            if (!metamodels.isEmpty()) {
+                recorded.put(projectId, metamodels);
+            }
+        }
+        if (recorded.isEmpty()) {
+            return;
+        }
+        d.writeByte(VERSION_METAMODELS);
+        d.writeInt(recorded.size());
+        for (Map.Entry<String, Map<String, String>> project : recorded.entrySet()) {
+            d.writeUTF(project.getKey());
+            d.writeInt(project.getValue().size());
+            for (Map.Entry<String, String> version : project.getValue().entrySet()) {
+                d.writeUTF(version.getKey());
+                d.writeUTF(version.getValue());
+            }
+        }
+    }
+
+    /** Reads the trailer, or answers empty at the end of an archive that has none. */
+    private static Map<String, Map<String, String>> readVersionMetamodels(DataInputStream d) throws IOException {
+        int marker = d.read();
+        if (marker == -1) {
+            return Map.of();
+        }
+        if (marker != VERSION_METAMODELS) {
+            throw new PersistenceException("unexpected data after the last project of the archive (0x"
+                    + Integer.toHexString(marker) + ")");
+        }
+        Map<String, Map<String, String>> recorded = new LinkedHashMap<>();
+        int projects = d.readInt();
+        for (int p = 0; p < projects; p++) {
+            String projectId = d.readUTF();
+            int count = d.readInt();
+            Map<String, String> metamodels = new LinkedHashMap<>();
+            for (int v = 0; v < count; v++) {
+                metamodels.put(d.readUTF(), d.readUTF());
+            }
+            recorded.put(projectId, metamodels);
+        }
+        return recorded;
     }
 
     /** Reads and validates the archive header, returning the format version (1..3) so later reads can guard on it. */

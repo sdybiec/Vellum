@@ -10,7 +10,9 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The wire/file format for a full project-history export (spec §13.4; history export/import). A bundle carries a
@@ -30,9 +32,30 @@ public final class ProjectHistoryBundle {
 
     private final BinaryVersionCodec versionCodec = new BinaryVersionCodec();
 
-    /** The decoded contents of a bundle. */
-    public record Decoded(String metamodelId, List<Version> versions, List<Branch> branches) {
+    /**
+     * The decoded contents of a bundle. {@code versionMetamodels} is {@code version id → metamodel id} for the
+     * versions the exporting server had recorded one for; empty for a bundle written before it carried them.
+     */
+    public record Decoded(String metamodelId, List<Version> versions, List<Branch> branches,
+                          Map<String, String> versionMetamodels) {
+
+        public Decoded {
+            versionMetamodels = versionMetamodels == null ? Map.of() : Map.copyOf(versionMetamodels);
+        }
+
+        /** Contents without version metamodels, as a bundle written before they were carried decodes. */
+        public Decoded(String metamodelId, List<Version> versions, List<Branch> branches) {
+            this(metamodelId, versions, branches, Map.of());
+        }
     }
+
+    /**
+     * The metamodel each version was stored under travels in a trailer after the versions rather than in a new
+     * format: a {@code 'M'} byte, a count, then {@code version id, metamodel id} pairs. A bundle with none
+     * recorded has no trailer, so it is what it was before; a build older than the trailer stops reading before
+     * it and imports the versions as unknown rather than refusing a bundle it could otherwise import whole.
+     */
+    private static final int VERSION_METAMODELS = 'M';
 
     /**
      * Encodes a project's full history into a bundle. {@code metamodelId} may be {@code null} (legacy project);
@@ -40,6 +63,15 @@ public final class ProjectHistoryBundle {
      * the branch heads.
      */
     public byte[] encode(String projectId, String metamodelId, List<Version> versions, List<Branch> branches) {
+        return encode(projectId, metamodelId, versions, branches, Map.of());
+    }
+
+    /**
+     * As {@link #encode(String, String, List, List)}, also carrying the metamodel each version was stored under
+     * ({@code version id → metamodel id}; empty writes no trailer).
+     */
+    public byte[] encode(String projectId, String metamodelId, List<Version> versions, List<Branch> branches,
+                         Map<String, String> versionMetamodels) {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(buffer)) {
             out.writeByte(MAGIC_0);
@@ -58,6 +90,14 @@ public final class ProjectHistoryBundle {
                 byte[] encoded = versionCodec.encode(projectId, version);
                 out.writeInt(encoded.length);
                 out.write(encoded);
+            }
+            if (!versionMetamodels.isEmpty()) {
+                out.writeByte(VERSION_METAMODELS);
+                out.writeInt(versionMetamodels.size());
+                for (Map.Entry<String, String> entry : versionMetamodels.entrySet()) {
+                    out.writeUTF(entry.getKey());
+                    out.writeUTF(entry.getValue());
+                }
             }
         } catch (IOException impossible) {
             throw new UncheckedIOException("encoding a project-history bundle to memory should not fail", impossible);
@@ -92,7 +132,17 @@ public final class ProjectHistoryBundle {
                 in.readFully(encoded);
                 versions.add(versionCodec.decode(projectId, encoded));
             }
-            return new Decoded(metamodelId, versions, branches);
+            Map<String, String> versionMetamodels = new LinkedHashMap<>();
+            int marker = in.read();
+            if (marker == VERSION_METAMODELS) {
+                int count = in.readInt();
+                for (int i = 0; i < count; i++) {
+                    versionMetamodels.put(in.readUTF(), in.readUTF());
+                }
+            } else if (marker != -1) {
+                throw new IllegalArgumentException("unexpected data after the versions of a project-history bundle");
+            }
+            return new Decoded(metamodelId, versions, branches, versionMetamodels);
         } catch (IOException malformed) {
             throw new IllegalArgumentException("malformed project-history bundle", malformed);
         }

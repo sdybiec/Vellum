@@ -1951,7 +1951,8 @@ public final class RepositoryHttpServer {
         // project's history" from one definition rather than two renderings that can drift apart.
         List<Object> rows = new ArrayList<>();
         for (VersionSummary v : VersionSummaries.from(
-                server.getHistory(sid, projectId, branch), server.tags(sid, projectId))) {
+                server.getHistory(sid, projectId, branch), server.tags(sid, projectId),
+                server.versionMetamodels(sid, projectId))) {
             rows.add(Json.obj(
                     "id", v.id().value(),
                     "branch", v.branch(),
@@ -1963,7 +1964,8 @@ public final class RepositoryHttpServer {
                     "previous", v.previous() == null ? null : v.previous().value(),
                     "mergedFrom", v.mergedFrom() == null ? null : v.mergedFrom().value(),
                     "tags", v.tags(),
-                    "time", v.time() == null ? null : v.time().toString()));
+                    "time", v.time() == null ? null : v.time().toString(),
+                    "metamodel", v.metamodel()));
         }
         return Json.obj("versions", rows);
     }

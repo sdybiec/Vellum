@@ -160,6 +160,36 @@ class PostgresVersionsStoreTest {
         }
     }
 
+    /**
+     * {@code versions.metamodel} (V17) on PostgreSQL: a version's metamodel reads back, a migration's fill records
+     * only the rows that had none, and the column is per row, so another project's rows are untouched. The same
+     * script runs on H2 in {@code EachVersionKeepsTheMetamodelItWasStoredUnderTest}; this is the dialect check.
+     */
+    @Test
+    void eachVersionsMetamodelIsKeptInItsRowAndOnlyUnrecordedRowsAreFilled() {
+        String project = project();
+        String other = project();
+        JdbcPersistenceProvider provider = new JdbcPersistenceProvider(pool);
+        List<VersionId> ids = new ArrayList<>(aHistoryWithSnapshotsEveryOtherVersion(provider, project).keySet());
+        aHistoryWithSnapshotsEveryOtherVersion(provider, other);
+        assertEquals(Map.of(), provider.versionMetamodels(project), "the engine records none without a metamodel");
+
+        provider.setVersionMetamodel(project, ids.get(1), "urn:b");
+        assertEquals(ids.size() - 1, provider.recordUnrecordedVersionMetamodels(project, "urn:a"));
+
+        Map<String, String> expected = new LinkedHashMap<>();
+        for (VersionId id : ids) {
+            expected.put(id.value(), id.equals(ids.get(1)) ? "urn:b" : "urn:a");
+        }
+        assertEquals(expected, provider.versionMetamodels(project));
+        assertEquals(Map.of(), provider.versionMetamodels(other), "another project's rows are not touched");
+
+        provider.setVersionMetamodel(project, ids.get(1), null);
+        assertNull(provider.versionMetamodels(project).get(ids.get(1).value()), "null clears it");
+        assertThrows(IllegalArgumentException.class,
+                () -> provider.setVersionMetamodel(project, VersionId.of("v999"), "urn:a"), "no such version");
+    }
+
     // ---- fixtures ------------------------------------------------------------------------------------------
 
     private static String project() {
