@@ -17,8 +17,9 @@ import java.util.List;
  * it means this row cannot answer, and a client that wants an answer for such a version asks the server to
  * compute one rather than reading the blank as agreement.
  *
- * <p>{@code time} is when the version was committed, from its log message, or null for a server that sent none
- * (one older than the field). It is the last component so the constructor without it keeps compiling.
+ * <p>{@code time} is when the version was committed, from its log message: the client's own time, or the server's
+ * where the client sent none. It is null for a version a client sent without a time before the server recorded its
+ * own, and for a server older than the field. It is the last component so the constructor without it keeps compiling.
  *
  * <p>{@code metamodel} is the id of the metamodel (ADR 0008) this version's state was stored under: the project's
  * recorded metamodel when the version was written, and for a migration's re-baseline the metamodel it migrated

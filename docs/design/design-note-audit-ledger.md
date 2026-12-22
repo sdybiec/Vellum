@@ -49298,3 +49298,26 @@ release notes have to say so.
 CI is the check, as it was for 1.1.2 and 1.2.0.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 32 ledger entries ago.
+
+## 2026-12-22 — A version sent without a time gets the server's
+
+**What was missing.** ADR 0015 says a browser commit carries a null timestamp because "the server stamps the
+authoritative version time", and a client test repeats it. No code did: the change package was stored as sent, so every
+version a browser shared or committed reported a null `time`, on every route. A browser history panel built on 1.3.0
+found it: its rows had a user and a comment and no time.
+
+**The fix.** `VersioningEngine` fills in its own clock's time where a log message has none: at share, at append (which
+every commit and merge reaches) and at a re-baseline. A time the client sent is kept as sent, as `author` is, so desktop
+and CLI versions are unchanged. It is the change package's own log message that is replaced, because that is the one
+stored and read back. The time is cut to milliseconds, so it reads the same from every store. A null log message stays
+null. Stamping in the server rather than the browser client was chosen because it is what the ADR promised, and
+because it also covers browser clients already deployed.
+
+**The TypeScript client dropped it as well.** The JSON history rows already carried `time`, but `toVersionSummary` did
+not copy it. `VersionSummary.time` is now there, ISO-8601, absent when null; the test kit's in-memory server reports a
+time when the commit it was given had one.
+
+**What it cannot say.** Versions stored before this keep their null time: nothing recorded when they arrived, and
+nothing is backfilled.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 33 ledger entries ago.

@@ -152,6 +152,20 @@ describe("HistoryGateway", () => {
     expect(rows[1]).not.toHaveProperty("committedBy");
   });
 
+  it("gives each version's time, and drops it when the server has none", async () => {
+    const mf = mockFetch({
+      json: {
+        versions: [
+          { id: "v2", branch: "trunk", operations: 1, time: "2026-12-22T09:30:00Z" },
+          { id: "v1", branch: "trunk", operations: 0, time: null },
+        ],
+      },
+    });
+    const rows = await new HistoryGateway(transport(mf)).history("p");
+    expect(rows[0]?.time).toBe("2026-12-22T09:30:00Z");
+    expect(rows[1]).not.toHaveProperty("time");
+  });
+
   it("returns an empty list when the server sends no versions field", async () => {
     const rows = await new HistoryGateway(transport(mockFetch({ json: {} }))).history("p", "wip");
     expect(rows).toEqual([]);

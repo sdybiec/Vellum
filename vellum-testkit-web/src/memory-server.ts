@@ -521,6 +521,8 @@ export class MemoryVellumServer implements SyncEndpoint {
       const author = (entry.log as { author?: unknown } | null)?.author;
       if (typeof author === "string") row.author = author;
       if (typeof message === "string") row.message = message;
+      const time = (entry.log as { timestamp?: unknown } | null)?.timestamp;
+      if (typeof time === "string") row.time = time;
       if (entry.previous !== null) row.previous = entry.previous;
       if (entry.mergedFrom !== null) row.mergedFrom = entry.mergedFrom;
       rows.unshift(row);
