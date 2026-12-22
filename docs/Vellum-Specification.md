@@ -500,8 +500,8 @@ message) — this is the fine-grained, attribute-level change log surfaced by th
 history browser and used by repository mining. The log message is the *client's*: its
 `author` is whatever the committing client wrote, and a client library may write its
 own name there. Its `timestamp` is the client's too when it sends one; for a client that
-sends none, as the browser client does, the server records its own time, so every version
-has one. **Who committed** is the server's statement instead: each version
+sends none, as the browser client does, the server records its own time. It is null only for
+a version stored without one before the server did so. **Who committed** is the server's statement instead: each version
 records the username of the session the server authenticated for it
 (`versions.committed_by`, schema V18), beside the version and not in its blob, and a
 history row reports it as `VersionSummary.committedBy` (`"committedBy"` in the JSON
