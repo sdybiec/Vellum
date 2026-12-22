@@ -49118,3 +49118,97 @@ version unknown — never wrong. The browser client (`vellum-client-web`) ignore
 `time`.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 29 ledger entries ago.
+
+## 2026-12-22 — History says who committed; backups carry project ACLs
+
+**What was missing.** Two gaps found building a desktop client's collaboration on 1.2.0. A version's history row
+named only the `author` the client wrote into its log message, and Bindery's EMF engine always writes its own client
+name there, so no history could say which user committed. And `StoreBackup` archived history but no grants, so a
+restored node was readable by nobody until an operator re-granted by hand — the runbook's step 5 and the
+`production-readiness-checklist` PROD-05 "not yet true" — and a client that wanted its access control to survive had
+to keep a separate file beside the server's archive.
+
+**Who committed.** Each version records the username of the session the server authenticated for it:
+`SecuredRepositoryService` records it after a confirmed commit and at share, and an admin migration's re-baseline
+records the operator (`MigrationService.migrate(..., committedBy)`). It is a separate fact from the log's `author`,
+which stays the client's claim, and the two are reported side by side: `VersionSummary` and `HistoryEntry` gain a last
+component `committedBy` (old constructors kept; `HistoryEntry.committer()` falls back to the author for a reader that
+wants one name), `"committedBy"` in the JSON history rows, and the Hessian route, both Java clients, the clientkit
+gateways, `InMemoryHistoryGateway`, the TS client's `VersionSummary`, `vellum history` (`committerOf`, marking an
+unrecorded row's author "unverified") and the in-process CLI's `history` (naming a different log author) show it.
+Making `author` the authenticated user instead was the other shape; it was not chosen because it changes the meaning
+of a field every existing reader already displays, silently, and loses the client's claim, which is still the only
+name an unauthenticated embedding has. **Null means unknown** — a version from before this, or one written through
+the bare `RepositoryService` (an in-process embedding with no session, the CLI's `InProcessServerConnection`) — never
+"the author". **First record wins** (`putIfAbsent`; `UPDATE … AND committed_by IS NULL`), so an idempotent retry by a
+second session that holds the same token, an import, or a stray second record cannot re-attribute a version. The
+record after a commit is best effort: a failure is logged and leaves the version unknown, not the commit refused,
+because the version is already durable and acknowledged by then. There is no WebSocket commit path to cover: the
+socket carries presence only.
+
+**Storage, the same way and for the same reason as the metamodel record above.** `versions.committed_by`, schema V18,
+additive and nullable, nothing backfilled because nothing the server kept says which session wrote an old row; a
+per-project map in the in-memory store; `PersistenceProvider.recordVersionCommitter`/`versionCommitters` with no-op
+defaults, forwarded by the caching and fault-injecting decorators. Not the blob, for the codec-bump reason that entry
+gives. `StoreBackup` and `ProjectHistoryBundle` write it as a `'C'` trailer section after the `'M'` one, so an import
+or restore keeps the exporting server's record, and a 1.2.x reader stops before the trailer.
+
+**Project ACLs in the archive.** `StoreBackup.withAclStore(acl)`, wired by the launcher, writes an `'A'` section after
+`'C'`: for each archived project, `username → role`. `'A'` is written whenever an ACL store is wired, even with no
+grants, so "the archive says there are none" and "this archive predates grants" stay distinguishable. `verify` checks
+each grant names a project the archive holds, a non-blank user and a role this build knows, and says in
+`IntegrityReport.notes` (new component, old constructor kept) how many grants the archive carries or that it carries
+none. `restore` became `recover`, returning `RestoreReport(shreddedTenants, archiveCarriedAcl, aclGrantsRestored,
+notes)`; `restore` keeps its old return. It validates every grant before writing any, then puts each into the target —
+replacing that user's grant on that project and leaving the target's others alone. An archive with no `'A'` section
+restores with the target's ACLs untouched and a note saying so; so does an archive restored by a tool with no ACL
+store. Over the admin port the restore answers `aclCarried`, `aclGrantsRestored` and `notes`, `AdminHttpClient` gains
+`restoreBackup` returning the report, `AdminCli` and the console print it, and the DR drill
+(`ShippedKeyringDisasterRecoveryTest`) now asserts the grants came back where it used to re-grant by hand.
+
+**Users and password verifiers stay out, by decision.** No record ruled on it: ADR 0003's "backups and replicas carry
+them" is about database-level backups of the credential table, not this archive. A grant names a username, not an
+account; accounts have their own recovery (the identity provider, or that table's own backup), and copying verifiers
+into an archive operators routinely move off the box spreads that surface to every copy. A restored grant for a user
+the node cannot authenticate is inert until the account exists. `docs/backup-restore-dr.md` says so in a new section.
+
+**Checked.** `EachVersionRecordsWhoCommittedItTest` (repository-server, six tests, each on the in-memory, H2,
+fault-injecting and caching-over-H2 providers): the authenticated user is recorded whatever author the client wrote;
+first record wins against a retry by another session and a direct second record; a version stored with no record
+reads null; the migration operator is recorded; backup/restore and export/import keep the record; a bundle without it
+reads null. `HistoryNamesTheAuthenticatedCommitterTest` (three, over HTTP with the clientkit gateway) and
+`HessianHistoryGatewayConformanceTest#eachVersionNamesTheAuthenticatedCommitterNotTheClientsAuthor`.
+`StoreBackupTest` gains five: grants restored into an empty server; verify's notes and its three problems on a spliced
+archive; format-1 and format-2 archives with no section verifying and restoring with the target's grants untouched;
+a grant replacing only its own user's; a tool with no ACL store saying the grants were not applied.
+`AdminHttpClientTest` gains the same round trip over the admin port into an empty node, and an archive from a node
+without an ACL store saying so. `PostgresVersionsStoreTest` gains the V18 dialect check (6 tests, passing with
+`-Ppostgres-it` on a local PostgreSQL 16). `vellum-client-web`'s `gateways.test.ts` maps `committedBy` and drops a
+null one. `ProductionForcingFilesystemTest` sweeps to 112 writes: V18 is one more ALTER at open and took its positions
+with a commit at stake from 11 to 6 at 96 (measured with only `VellumSchema` reverted); 22 at 112, guard untouched,
+as D-207 did. `published-api.txt` re-baselined: additions only.
+
+**Falsified**, from the committed tree and restored with `git checkout HEAD --`: the commit's record removed failed
+four of the six parity tests (*expected [alice, alice, bob] but was [alice, null, null]*) and all three HTTP tests;
+`put` for `putIfAbsent` in the in-memory store, and the JDBC `UPDATE` without `committed_by IS NULL`, each failed the
+first-record-wins test (*but was [alice, mallory]*); the JSON route sending the log author as `committedBy` failed
+the three HTTP tests (*but was [vellum-emf, …]*); `writeAcl` removed failed four `StoreBackupTest` tests; the restore's
+`acl.put` removed failed two; verify's `checkAcl` removed failed the verify test (*expected the WRITEX problem but was
+[]*); a missing section made an error failed five; and the launcher built without `withAclStore` failed both restore
+drills of `ShippedKeyringDisasterRecoveryTest` (*the launched node's archive carries no ACL*). Three are manifest rows,
+filling the 95-minute ceiling to its last row rather than raising it: `commit-records-the-authenticated-committer`
+and `committer-first-record-wins`, because a history that has stopped naming committers, or names the wrong one,
+looks like an old history and fails nothing; and `dr-archive-carries-acl`, because an archive that silently stops
+carrying grants restores fine and is found at the worst time. The two rows anchored on the launcher's backup line,
+`dr-backup-is-ciphertext` and `dr-archive-carries-salts`, moved with it and replayed red; all five replayed with
+`replay-falsifications.py`. An `--incremental` replay, stopped after 17 rows because it was replaying 180 rows that
+main had aged rather than this change, found one already stale on main: `residency-guard` still expected
+`governance.ResidencyViolationException`, which now lives in `security`; its `expect` is updated and it replays red.
+
+**What it cannot say.** Who committed a version written before V18, or through an embedding with no session. That a
+username is the same person across a rename or between two servers: it records the name the authenticating server
+used. And, like the metamodel record, the write is an `UPDATE` after the `INSERT`, so a node dying between them leaves
+that version unknown — never wrong. A grant on a project id the store holds no history for is not archived: the ACL
+store has no "every project" query, and an archive restores projects.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 30 ledger entries ago.
