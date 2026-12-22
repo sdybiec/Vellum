@@ -656,7 +656,21 @@ class FalsificationManifestTest {
                             + "the client's unapplied span, the EMF edge and the share offer. Each is either "
                             + "loud when it breaks or asserted directly by a test over a subject nothing else "
                             + "moves. ONE ROW OF SLACK: 94 minutes admits 375 at 15.01 s, and the manifest is "
-                            + "374."));
+                            + "374."),
+            new Budget(95, "2026-12-22",
+                    "reached at 376 rows, one over, by the record of which metamodel each version was stored "
+                            + "under (the ledger's 2026-12-22 entry). WHAT THE MINUTE BUYS is "
+                            + "rebaseline-records-its-target. A migration's re-baseline recorded under the metamodel "
+                            + "it migrated FROM is a confident wrong answer on every row after the cut: a client "
+                            + "opening the head is told it needs the old metamodel and upgrades state that is "
+                            + "already upgraded, and nothing else in the server reads the record, so no other "
+                            + "check moves. That is the silent-failure criterion, not a loud one. "
+                            + "WHAT WAS NOT BOUGHT. history-json-carries-metamodel, the JSON route dropping the "
+                            + "field, was replayed red and left in the ledger: what it breaks reads as unknown, "
+                            + "which the field defines as the answer to treat with care, and its test asserts the "
+                            + "row directly. So were the fill of unrecorded versions and the JDBC write, each "
+                            + "asserted directly by the parity test on every provider. THREE ROWS OF SLACK: 95 "
+                            + "minutes admits 379 at 15.01 s, and the manifest is 376."));
 
     /**
      * A full replay stays inside the budget.

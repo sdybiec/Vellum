@@ -54,7 +54,7 @@ an item ships. `Status`: `todo` · `in-progress` · `blocked` · `done`.
 > proven by a test that boots a node and observes the control's *effect*, each paired with a control that rules
 > out its boring explanation, and each falsified by deleting its wire and watching the test go red for the
 > stated reason. The injections are data:
-> [`falsification-manifest.tsv`](falsification-manifest.tsv) holds **375 rows, all reproducing**.
+> [`falsification-manifest.tsv`](falsification-manifest.tsv) holds **376 rows, all reproducing**.
 >
 > **One finding arrived after the account was settled, from outside the audit entirely** — a question about
 > which functions the optional Hessian port serves. It served all of them to anyone: the launcher opened it on

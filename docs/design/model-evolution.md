@@ -76,6 +76,13 @@ The consequences follow directly, and they are the honest price of the default:
 
 - Pre-migration versions are **retained and still resolve**, under the old schema. A version from before the cut
   still has `title`; the head has `name`. Both are true at once, which is correct and surprising.
+  The history says which schema each one needs: every version records the metamodel id it was stored under, and
+  `VersionSummary.metamodel` reports it, so a client opening a version from before the cut can load it under the
+  old metamodel and upgrade it rather than read `title` against a metamodel that has `name`. Before that record
+  existed the server kept one metamodel per project, which the migration overwrote, and nothing could tell the
+  two eras apart. A migration records the metamodel it migrates *from* on every version that has none, which is
+  right for any project migrated once since the record existed; a project migrated before it and again after has
+  its oldest era recorded under the middle metamodel, because nothing kept the first.
 - Nothing replays *across* the cut. Blame, diff and fine-grained history stop at the hinge. The log is two eras
   joined at a version with no operations in it.
 - The cut is per **branch head**, because that is what the signature takes — `migrate(projectId, branchName, …)`.

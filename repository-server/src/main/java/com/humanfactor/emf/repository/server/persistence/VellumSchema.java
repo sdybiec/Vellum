@@ -146,7 +146,10 @@ public final class VellumSchema {
                 "ALTER TABLE versions ADD COLUMN IF NOT EXISTS has_snapshot BOOLEAN",
                 // V16, Sonoteca D-1027: the snapshot's digest, which the blob writes after the whole project.
                 // NULL is "ask the blob", as above; has_snapshot = false is what says a version has none.
-                "ALTER TABLE versions ADD COLUMN IF NOT EXISTS state_digest VARCHAR"));
+                "ALTER TABLE versions ADD COLUMN IF NOT EXISTS state_digest VARCHAR",
+                // V17: the metamodel id the version was stored under. Unlike the columns above it is not a copy
+                // of anything in the blob, so NULL cannot mean "ask the blob": it means unknown.
+                "ALTER TABLE versions ADD COLUMN IF NOT EXISTS metamodel VARCHAR"));
         ddl.put("branches", List.of(
                 "CREATE TABLE IF NOT EXISTS branches (project VARCHAR, name VARCHAR, head VARCHAR, "
                         + "PRIMARY KEY (project, name))"));
@@ -395,7 +398,14 @@ public final class VellumSchema {
             // ignores the column, and a newer one writes it on every insert. An old row's column is filled by
             // the first question that falls back to its blob (Sonoteca D-1034); before that, nothing filled it.
             Migration.sql(16, "add versions.state_digest so the digest is read without decoding the snapshot",
-                    "ALTER TABLE versions ADD COLUMN IF NOT EXISTS state_digest VARCHAR"));
+                    "ALTER TABLE versions ADD COLUMN IF NOT EXISTS state_digest VARCHAR"),
+            // V17: versions.metamodel, the metamodel id each version was stored under, so a history row can say
+            // which metamodel a version from before a migration needs. Additive and nullable: an older node
+            // ignores the column and writes rows without it, which read as unknown, and nothing is backfilled
+            // here, because the server cannot tell from a row which metamodel it was written under. The one
+            // backfill there is happens at a migration, which knows the metamodel it is migrating from.
+            Migration.sql(17, "add versions.metamodel, the metamodel id each version was stored under",
+                    "ALTER TABLE versions ADD COLUMN IF NOT EXISTS metamodel VARCHAR"));
 
     private static Migration baselineV1() {
         List<String> stmts = new ArrayList<>();

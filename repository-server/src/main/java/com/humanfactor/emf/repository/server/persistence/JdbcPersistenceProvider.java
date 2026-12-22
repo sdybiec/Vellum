@@ -212,6 +212,65 @@ public final class JdbcPersistenceProvider
         }
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>In {@code versions.metamodel} (V17), beside the row's blob and not in it. An UPDATE after the INSERT,
+     * not part of it: the engine records the id inside the same write lock as the append, but a node that dies
+     * between the two leaves the column null, which reads as unknown — the same thing an older node's row reads
+     * as, and never a wrong metamodel.
+     */
+    @Override
+    public void setVersionMetamodel(String projectId, VersionId id, String metamodelId) {
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE versions SET metamodel = ? WHERE project = ? AND id = ?")) {
+            ps.setString(1, metamodelId);
+            ps.setString(2, projectId);
+            ps.setString(3, id.value());
+            if (ps.executeUpdate() == 0) {
+                throw new IllegalArgumentException("no such version: " + id + " in " + projectId);
+            }
+        } catch (SQLException e) {
+            throw fail("setVersionMetamodel", e);
+        }
+    }
+
+    @Override
+    public java.util.Map<String, String> versionMetamodels(String projectId) {
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT id, metamodel FROM versions WHERE project = ? AND metamodel IS NOT NULL")) {
+            ps.setString(1, projectId);
+            java.util.Map<String, String> recorded = new java.util.LinkedHashMap<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    recorded.put(rs.getString(1), rs.getString(2));
+                }
+            }
+            return recorded;
+        } catch (SQLException e) {
+            throw fail("versionMetamodels", e);
+        }
+    }
+
+    /** {@inheritDoc} <p>One statement, so a version committed meanwhile is either recorded by it or not seen. */
+    @Override
+    public int recordUnrecordedVersionMetamodels(String projectId, String metamodelId) {
+        if (metamodelId == null) {
+            return 0;
+        }
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE versions SET metamodel = ? WHERE project = ? AND metamodel IS NULL")) {
+            ps.setString(1, metamodelId);
+            ps.setString(2, projectId);
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            throw fail("recordUnrecordedVersionMetamodels", e);
+        }
+    }
+
     @Override
     public void setContentType(String projectId, String contentType) {
         try (Connection c = dataSource.getConnection();

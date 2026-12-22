@@ -1334,7 +1334,14 @@ graph TD
   still on the old one are refused as metamodel skew; the stored metamodel file is
   replaced by the strategy's, or cleared. Maintenance mode does not stop commits, so the
   re-baseline is refused, with nothing written, if the branch moved while the strategy
-  ran. Operators run it with `AdminControlApi.migrate` (console: `migrations`,
+  ran. Each version keeps the metamodel it was stored under (`versions.metamodel`,
+  schema V17): a commit records the project's metamodel id at the time it lands, the
+  re-baseline records the target, and the migration first records the metamodel it
+  migrates *from* on every version that has none recorded — versions a server older
+  than the record wrote. A history row reports it as `VersionSummary.metamodel`
+  (`"metamodel"` in the JSON route's rows), so a client can open a pre-migration
+  version under its own metamodel and upgrade it. A null there means unknown, not the
+  project's current metamodel. Operators run it with `AdminControlApi.migrate` (console: `migrations`,
   `migrate <project> <branch> <migration>`). Every launched node wires the service
   (`withMigrations`); the migrations it can run are the ones its embedder registers on
   the node's `admin()` with `withMigration(name, strategy)`, because a strategy is code

@@ -8,6 +8,7 @@ import com.humanfactor.emf.repository.security.SessionManager;
 import com.humanfactor.emf.repository.server.RepositoryService;
 import com.humanfactor.emf.repository.server.SecuredRepositoryService;
 import com.humanfactor.emf.repository.server.SessionScopedRepository;
+import com.humanfactor.emf.repository.server.VersioningEngine;
 import com.humanfactor.emf.repository.server.persistence.InMemoryPersistenceProvider;
 import com.humanfactor.emf.repository.transport.EmbeddedServerPolicy;
 import com.humanfactor.emf.repository.transport.hessian.client.VellumHessianClient;
@@ -31,14 +32,16 @@ final class HessianConformanceHarness implements AutoCloseable {
 
     private final JettyHessianServer server;
     private final SecuredRepositoryService secured;
+    private final VersioningEngine engine;
     private final SessionId session;
     private final VellumHessianClient client;
 
     HessianConformanceHarness() {
         InMemoryAuthenticationStrategy users = new InMemoryAuthenticationStrategy().addUser(USER, PASSWORD);
         SessionManager sessions = new SessionManager(users);
+        this.engine = new VersioningEngine(new InMemoryPersistenceProvider());
         this.secured = new SecuredRepositoryService(
-                new RepositoryService(new InMemoryPersistenceProvider()), sessions, new AclAuthorizationStrategy());
+                new RepositoryService(engine), sessions, new AclAuthorizationStrategy());
         this.server = new JettyHessianServer(
                 SessionScopedRepository.resolver(secured), EmbeddedServerPolicy.none(), 0).start();
         this.session = sessions.login(new Credentials(USER, PASSWORD)).id();
@@ -59,6 +62,11 @@ final class HessianConformanceHarness implements AutoCloseable {
     /** The guarded service, for seeding fixtures without going through the wire under test. */
     SecuredRepositoryService secured() {
         return secured;
+    }
+
+    /** The engine behind the service, for server-side operations no client can start, such as a migration. */
+    VersioningEngine engine() {
+        return engine;
     }
 
     @Override

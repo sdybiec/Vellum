@@ -339,6 +339,7 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
         Version root = engine.share(projectId, initial, log);
         if (metamodelId != null) {
             engine.provider().setMetamodel(projectId, metamodelId);
+            engine.provider().setVersionMetamodel(projectId, root.id(), metamodelId); // the root's, as every commit's
         }
         if (contentType != null) {
             engine.provider().setContentType(projectId, contentType);
@@ -1533,7 +1534,8 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
         return new ProjectHistoryBundle().encode(projectId,
                 engine.provider().metamodel(projectId).orElse(null),
                 engine.provider().versions(projectId),
-                engine.branches(projectId));
+                engine.branches(projectId),
+                engine.versionMetamodels(projectId));
     }
 
     /**
@@ -1542,7 +1544,8 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
      */
     public void importHistory(String projectId, byte[] bundle) {
         ProjectHistoryBundle.Decoded decoded = new ProjectHistoryBundle().decode(projectId, bundle);
-        engine.importHistory(projectId, decoded.versions(), decoded.branches(), decoded.metamodelId());
+        engine.importHistory(projectId, decoded.versions(), decoded.branches(), decoded.metamodelId(),
+                decoded.versionMetamodels());
     }
 
     public Branch createBranch(String projectId, VersionId from, String name) {
@@ -1572,6 +1575,14 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
     /** The project's tags as a {@code name → version} map. */
     public Map<String, VersionId> tags(String projectId) {
         return tags.tags(projectId);
+    }
+
+    /**
+     * The metamodel each version of the project was stored under, {@code version id → metamodel id}; a version
+     * with none recorded is absent. What a history row's {@code metamodel} is read from.
+     */
+    public Map<String, String> versionMetamodels(String projectId) {
+        return engine.versionMetamodels(projectId);
     }
 
     private boolean versionExists(String projectId, VersionId version) {

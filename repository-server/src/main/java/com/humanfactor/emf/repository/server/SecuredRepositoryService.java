@@ -808,6 +808,12 @@ public final class SecuredRepositoryService {
         return delegate.tags(projectId);
     }
 
+    /** The metamodel each version was stored under ({@code version id → metamodel id}); requires READ. */
+    public java.util.Map<String, String> versionMetamodels(SessionId sid, String projectId) {
+        guard(sid, projectId, Action.READ);
+        return delegate.versionMetamodels(projectId);
+    }
+
     public Version commit(SessionId sid, String projectId, String branch, VersionId expectedBase,
                           ChangePackage cp, LogMessage log) {
         return commit(sid, projectId, branch, expectedBase, cp, log, null);

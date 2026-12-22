@@ -20,11 +20,13 @@ import java.util.List;
  * @param mergedFrom the other parent when this version is a cross-branch merge, else {@code null} (topology extension)
  * @param tags       named tags on this version (topology extension)
  * @param time       when the version was committed, or {@code null} if the server sent none
+ * @param metamodel  the id of the metamodel this version was stored under, or {@code null} when unknown — see
+ *                   {@code VersionSummary} for what a null means and why it is not the project's current one
  */
 public record HistoryEntry(VersionId id, String branch, String author, String message,
                            int operations, boolean hasSnapshot,
                            VersionId previous, VersionId mergedFrom, List<String> tags,
-                           Instant time) {
+                           Instant time, String metamodel) {
 
     public HistoryEntry {
         tags = tags == null ? List.of() : List.copyOf(tags);
@@ -33,7 +35,14 @@ public record HistoryEntry(VersionId id, String branch, String author, String me
     /** An entry without a commit time, as before the field. */
     public HistoryEntry(VersionId id, String branch, String author, String message, int operations,
                         boolean hasSnapshot, VersionId previous, VersionId mergedFrom, List<String> tags) {
-        this(id, branch, author, message, operations, hasSnapshot, previous, mergedFrom, tags, null);
+        this(id, branch, author, message, operations, hasSnapshot, previous, mergedFrom, tags, null, null);
+    }
+
+    /** An entry without a metamodel, as before the field. */
+    public HistoryEntry(VersionId id, String branch, String author, String message, int operations,
+                        boolean hasSnapshot, VersionId previous, VersionId mergedFrom, List<String> tags,
+                        Instant time) {
+        this(id, branch, author, message, operations, hasSnapshot, previous, mergedFrom, tags, time, null);
     }
 
     /** The root version has no parent. */

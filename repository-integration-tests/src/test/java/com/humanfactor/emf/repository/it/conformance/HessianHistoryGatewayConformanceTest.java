@@ -2,20 +2,28 @@ package com.humanfactor.emf.repository.it.conformance;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.humanfactor.emf.repository.admin.health.MaintenanceMode;
 import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.change.LogMessage;
 import com.humanfactor.emf.repository.clientkit.history.HistoryEntry;
 import com.humanfactor.emf.repository.clientkit.history.HistoryGateway;
 import com.humanfactor.emf.repository.clientkit.testkit.HistoryGatewayContract;
+import com.humanfactor.emf.repository.migration.AttributeRenameMigration;
+import com.humanfactor.emf.repository.migration.MigrationService;
+import com.humanfactor.emf.repository.migration.MigrationStrategy;
 import com.humanfactor.emf.repository.model.InMemoryProject;
+import com.humanfactor.emf.repository.model.Project;
 import com.humanfactor.emf.repository.model.ModelElement;
 import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.operation.AbstractOperation;
 import com.humanfactor.emf.repository.operation.AttributeOperation;
 import com.humanfactor.emf.repository.version.Branch;
+import com.humanfactor.emf.repository.version.Version;
 import com.humanfactor.emf.repository.version.VersionId;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,5 +94,48 @@ class HessianHistoryGatewayConformanceTest extends HistoryGatewayContract {
         for (HistoryEntry entry : history) {
             assertEquals(LOG.timestamp(), entry.time(), entry.id().value());
         }
+    }
+
+    /**
+     * Each row carries the metamodel its version was stored under, over Hessian as over JSON: shared and committed
+     * under A, migrated to B on the server, committed under B reads back as A, A, B, B, and a project that records
+     * no metamodel reads back as unknown.
+     */
+    @Test
+    void eachVersionCarriesTheMetamodelItWasStoredUnderAcrossAMigration() {
+        String a = "http://example.org/library/1.0.0";
+        String b = "http://example.org/library/2.0.0";
+        InMemoryProject project = new InMemoryProject();
+        project.addElement(ModelElement.create(X, "Thing"));
+        VersionId root = harness.client().projects().share("M", project, LOG, a, null, null).id();
+        harness.client().sync().commitDeclaring("M", Branch.DEFAULT, root,
+                new ChangePackage(List.of(new AttributeOperation(X, "title", null, "t1")), LOG), LOG, null, null, a);
+        MaintenanceMode maintenance = new MaintenanceMode();
+        maintenance.enter("M");
+        Version rebaseline = new MigrationService(harness.engine(), maintenance)
+                .migrate("M", Branch.DEFAULT, renameTo(b), LOG);
+        harness.client().sync().commitDeclaring("M", Branch.DEFAULT, rebaseline.id(),
+                new ChangePackage(List.of(new AttributeOperation(X, "name", "t1", "t2")), LOG), LOG, null, null, b);
+
+        assertEquals(List.of(a, a, b, b),
+                gateway.history("M", Branch.DEFAULT).stream().map(HistoryEntry::metamodel).toList());
+        assertEquals(Arrays.asList(null, null),
+                gateway.history("P", Branch.DEFAULT).stream().map(HistoryEntry::metamodel).toList());
+    }
+
+    /** {@code title} renamed to {@code name}, migrating to {@code target}. */
+    private static MigrationStrategy renameTo(String target) {
+        AttributeRenameMigration rename = new AttributeRenameMigration("title", "name");
+        return new MigrationStrategy() {
+            @Override
+            public Project migrate(Project state) {
+                return rename.migrate(state);
+            }
+
+            @Override
+            public Optional<String> targetMetamodelId() {
+                return Optional.of(target);
+            }
+        };
     }
 }

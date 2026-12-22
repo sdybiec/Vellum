@@ -2523,10 +2523,12 @@ public final class com.humanfactor.emf.repository.transport.TransportHeaders {
 }
 public final class com.humanfactor.emf.repository.transport.VersionSummaries {
   public static java.util.List<com.humanfactor.emf.repository.transport.VersionSummary> from(java.util.List<com.humanfactor.emf.repository.version.Version>, java.util.Map<java.lang.String, com.humanfactor.emf.repository.version.VersionId>);
+  public static java.util.List<com.humanfactor.emf.repository.transport.VersionSummary> from(java.util.List<com.humanfactor.emf.repository.version.Version>, java.util.Map<java.lang.String, com.humanfactor.emf.repository.version.VersionId>, java.util.Map<java.lang.String, java.lang.String>);
 }
 public final class com.humanfactor.emf.repository.transport.VersionSummary extends java.lang.Record {
-  public com.humanfactor.emf.repository.transport.VersionSummary(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>, java.time.Instant);
+  public com.humanfactor.emf.repository.transport.VersionSummary(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>, java.time.Instant, java.lang.String);
   public com.humanfactor.emf.repository.transport.VersionSummary(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>);
+  public com.humanfactor.emf.repository.transport.VersionSummary(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>, java.time.Instant);
   public boolean isRoot();
   public boolean isMerge();
   public boolean hasStateDigest();
@@ -2545,6 +2547,7 @@ public final class com.humanfactor.emf.repository.transport.VersionSummary exten
   public com.humanfactor.emf.repository.version.VersionId mergedFrom();
   public java.util.List<java.lang.String> tags();
   public java.time.Instant time();
+  public java.lang.String metamodel();
 }
 public final class com.humanfactor.emf.repository.transport.WireCodec {
   public static java.util.Map<java.lang.String, java.lang.Object> encodeProject(com.humanfactor.emf.repository.model.Project);
@@ -4332,8 +4335,9 @@ public final class com.humanfactor.emf.repository.clientkit.files.ProjectSpaceFi
   public java.util.Set<java.lang.String> referencedHashes();
 }
 public final class com.humanfactor.emf.repository.clientkit.history.HistoryEntry extends java.lang.Record {
-  public com.humanfactor.emf.repository.clientkit.history.HistoryEntry(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>, java.time.Instant);
+  public com.humanfactor.emf.repository.clientkit.history.HistoryEntry(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>, java.time.Instant, java.lang.String);
   public com.humanfactor.emf.repository.clientkit.history.HistoryEntry(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>);
+  public com.humanfactor.emf.repository.clientkit.history.HistoryEntry(com.humanfactor.emf.repository.version.VersionId, java.lang.String, java.lang.String, java.lang.String, int, boolean, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<java.lang.String>, java.time.Instant);
   public boolean isRoot();
   public boolean isMerge();
   public boolean isTagged();
@@ -4350,6 +4354,7 @@ public final class com.humanfactor.emf.repository.clientkit.history.HistoryEntry
   public com.humanfactor.emf.repository.version.VersionId mergedFrom();
   public java.util.List<java.lang.String> tags();
   public java.time.Instant time();
+  public java.lang.String metamodel();
 }
 public interface com.humanfactor.emf.repository.clientkit.history.HistoryGateway {
   public abstract java.util.List<com.humanfactor.emf.repository.clientkit.history.HistoryEntry> history(java.lang.String, java.lang.String);

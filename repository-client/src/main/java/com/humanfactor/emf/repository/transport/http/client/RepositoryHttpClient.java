@@ -920,7 +920,8 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
                     m.get("previous") == null ? null : VersionId.of((String) m.get("previous")),
                     m.get("mergedFrom") == null ? null : VersionId.of((String) m.get("mergedFrom")),
                     decodeTags(m.get("tags")),
-                    m.get("time") == null ? null : java.time.Instant.parse((String) m.get("time"))));
+                    m.get("time") == null ? null : java.time.Instant.parse((String) m.get("time")),
+                    (String) m.get("metamodel")));
         }
         return out;
     }

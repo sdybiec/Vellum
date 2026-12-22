@@ -32,6 +32,16 @@ public final class VersionSummaries {
      * {@code name → version} map, which this inverts).
      */
     public static List<VersionSummary> from(List<Version> history, Map<String, VersionId> tags) {
+        return from(history, tags, Map.of());
+    }
+
+    /**
+     * As {@link #from(List, Map)}, also attaching the metamodel each version was stored under from
+     * {@code metamodels} ({@code version id → metamodel id}, as the server recorded them). A version the map does
+     * not name gets a null metamodel, which {@link VersionSummary} defines as unknown.
+     */
+    public static List<VersionSummary> from(List<Version> history, Map<String, VersionId> tags,
+                                            Map<String, String> metamodels) {
         Map<String, List<String>> tagsByVersion = new LinkedHashMap<>();
         for (Map.Entry<String, VersionId> tag : tags.entrySet()) {
             tagsByVersion.computeIfAbsent(tag.getValue().value(), v -> new ArrayList<>()).add(tag.getKey());
@@ -48,7 +58,8 @@ public final class VersionSummaries {
                     v.hasSnapshot(), v.stateDigest(),
                     v.previous(), v.mergedFrom(),
                     tagsByVersion.getOrDefault(v.id().value(), List.of()),
-                    log == null ? null : log.timestamp()));
+                    log == null ? null : log.timestamp(),
+                    metamodels.get(v.id().value())));
         }
         return rows;
     }
