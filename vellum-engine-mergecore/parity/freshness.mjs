@@ -52,7 +52,7 @@ export function newestOf(paths) {
   return newest;
 }
 
-export const BUNDLE_DIR = join(REPO_ROOT, "vellum-engine-mergecore/target/vellum-engine-mergecore-1.2.0");
+export const BUNDLE_DIR = join(REPO_ROOT, "vellum-engine-mergecore/target/vellum-engine-mergecore-1.3.0");
 
 const BUNDLE_REBUILD = "mvn -Pweb-engine-mergecore -pl vellum-engine-mergecore clean package -DskipTests";
 
