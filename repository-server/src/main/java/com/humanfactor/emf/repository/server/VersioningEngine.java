@@ -27,6 +27,8 @@ import com.humanfactor.emf.repository.version.VersionId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -87,6 +89,7 @@ public final class VersioningEngine {
 
     private final AtomicLong elementIdIndexMisses = new AtomicLong();
     private com.humanfactor.emf.repository.observability.PerformanceMetrics metrics; // optional (spec §13.3)
+    private Clock clock = Clock.systemUTC();
 
     public VersioningEngine(PersistenceProvider provider) {
         this(provider, 5);
@@ -120,6 +123,22 @@ public final class VersioningEngine {
     /** This project's read/write lock, created on first use. */
     private ReadWriteLock lockFor(String projectId) {
         return projectLocks.computeIfAbsent(projectId, k -> new ReentrantReadWriteLock());
+    }
+
+    /** Substitutes the clock {@link #stamped} reads, for a test. */
+    VersioningEngine withClock(Clock clock) {
+        this.clock = clock;
+        return this;
+    }
+
+    /**
+     * {@code log} with this server's time if it carries none. A client with a clock of its own records when its user
+     * committed, and that is kept as sent. The browser client leaves the time out for the server to record, and
+     * until this did, a version it committed had none for any history to show.
+     */
+    private LogMessage stamped(LogMessage log) {
+        return log == null || log.timestamp() != null ? log
+                : new LogMessage(log.author(), clock.instant().truncatedTo(ChronoUnit.MILLIS), log.message());
     }
 
     /** Runs a read of {@code projectId} under its read lock (shared with other readers, excluded by a mutation of it). */
@@ -168,7 +187,7 @@ public final class VersioningEngine {
             // left implicit: a client checking out the root and folding nothing must reach the same value, and
             // that only holds if the root is seeded from the named constant rather than from null.
             Version root = new Version(id, Branch.DEFAULT, 0, null, null,
-                    new ChangePackage(List.of(), log), Snapshot.of(stable, digest),
+                    new ChangePackage(List.of(), stamped(log)), Snapshot.of(stable, digest),
                     HistoryChain.EMPTY);
             provider.createProject(projectId, root);
             return root;
@@ -812,8 +831,11 @@ public final class VersioningEngine {
         // reached through this version's own package, which is what the client receives and folds.
         String historyChain = HistoryChain.fold(base.historyChain(), changePackage.operations());
 
+        LogMessage recorded = stamped(changePackage.logMessage());
         Version version = new Version(id, branch.name(), seq, base.id(), mergedFrom,
-                changePackage, snapshot, historyChain);
+                recorded == changePackage.logMessage() ? changePackage
+                        : new ChangePackage(changePackage.operations(), recorded),
+                snapshot, historyChain);
         provider.append(projectId, version);
         recordStoredUnder(projectId, id, provider.metamodel(projectId).orElse(null));
         provider.setBranchHead(projectId, branch.name(), id);
@@ -1251,7 +1273,7 @@ public final class VersioningEngine {
             // A migration appends no operations, so the chain carries forward unchanged — the history a client
             // replays did not gain anything to replay.
             Version version = new Version(id, branch.name(), seq, base.id(), null,
-                    new ChangePackage(List.of(), log), Snapshot.of(stable, digest),
+                    new ChangePackage(List.of(), stamped(log)), Snapshot.of(stable, digest),
                     HistoryChain.fold(base.historyChain(), List.of()));
             String migratingFrom = provider.metamodel(projectId).orElse(null);
             provider.recordUnrecordedVersionMetamodels(projectId, migratingFrom);

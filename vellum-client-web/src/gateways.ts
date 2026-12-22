@@ -191,6 +191,7 @@ interface HistoryRow {
   author?: string;
   committedBy?: string | null;
   message?: string;
+  time?: string | null;
   operations: number;
   hasSnapshot?: boolean;
   previous?: string | null;
@@ -209,6 +210,7 @@ function toVersionSummary(row: HistoryRow): VersionSummary {
   if (row.author != null) summary.author = row.author;
   if (row.committedBy != null) summary.committedBy = row.committedBy;
   if (row.message != null) summary.message = row.message;
+  if (row.time != null) summary.time = row.time;
   if (row.previous != null) summary.previous = row.previous;
   if (row.mergedFrom != null) summary.mergedFrom = row.mergedFrom;
   return summary;

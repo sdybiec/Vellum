@@ -33,6 +33,11 @@ export interface VersionSummary {
    */
   committedBy?: string;
   message?: string;
+  /**
+   * When the version was committed, as ISO-8601: the time the client recorded, or the server's where it sent none, as
+   * this one does. Absent for a version sent without a time to a server that didn't yet record its own.
+   */
+  time?: string;
   /** The number of operations this version's change package carried. */
   operations: number;
   /** Whether a full snapshot was persisted at this version (vs. a delta). */
