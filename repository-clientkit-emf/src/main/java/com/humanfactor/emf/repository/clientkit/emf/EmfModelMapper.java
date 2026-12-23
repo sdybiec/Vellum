@@ -42,6 +42,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -175,7 +176,8 @@ public final class EmfModelMapper {
         return builder.build();
     }
 
-    private static boolean isOrdered(EReference reference) {
+    /** Whether {@code reference}'s order means something, by the metamodel or its override annotation. */
+    static boolean isOrdered(EReference reference) {
         String override = conflictDetail(reference, "order");
         if ("ignore".equalsIgnoreCase(override)) {
             return false;
@@ -613,6 +615,7 @@ public final class EmfModelMapper {
 
         // Pass 2: wire references. Nothing records "is this contained" on the side any more -- the
         // graph itself is asked in pass 3, and the reason is in the comment there.
+        TwoWayReferenceOrder order = new TwoWayReferenceOrder();
         for (ModelElementId id : project.elementIds()) {
             EObject eo = objects.get(id);
             // One read per element rather than three. Same reason as pass 1, and on a lazy project this also decodes
@@ -623,6 +626,7 @@ public final class EmfModelMapper {
                 if (!(feature instanceof EReference reference)) {
                     continue;
                 }
+                Collection<EObject> recorded = order.follow(eo, reference, ref.getValue());
                 for (ModelElementId targetId : ref.getValue()) {
                     EObject target = objects.get(targetId);
                     if (target == null) {
@@ -639,6 +643,9 @@ public final class EmfModelMapper {
                         list.add(target);
                     } else {
                         eo.eSet(reference, target);
+                    }
+                    if (recorded != null) {
+                        recorded.add(target);
                     }
                 }
             }
@@ -668,6 +675,8 @@ public final class EmfModelMapper {
                 }
             }
         }
+
+        order.restore();
 
         // Pass 3: whatever nothing contains becomes a resource root.
         //

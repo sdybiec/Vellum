@@ -49321,3 +49321,28 @@ time when the commit it was given had one.
 nothing is backfilled.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 33 ledger entries ago.
+
+## 2026-12-23 — A checkout returns two-way references in the recorded order
+
+**What was wrong.** Two copies of one version could show the same two-way reference in different orders. The project
+was right: it records both ends, each in its own order. The EMF model built from it was not. `EmfModelMapper` and
+`ResourcePerModelMapper` set the links one at a time, EMF adds each to the other end's list too, and a list whose
+members come earlier in the project was therefore full, in element order, before its own recorded order was read.
+Bindery's engine contract tests found it, with links added in another order than the elements have; the browser
+client was already right, because its write-back orders each list after setting it.
+
+**The fix.** `TwoWayReferenceOrder` keeps the recorded order of every many-valued two-way reference while the links are
+set, and restores it once all of them exist. It is part of building the model, so checkouts, past versions, fragments
+and projections all have it. It replaces the list's storage in one step, because a move per element is quadratic.
+
+**No new switch.** Whether an order means anything was already the metamodel's to say, by `EReference.isOrdered()` or
+the `order=ignore` detail of the conflict annotation. A reference that says so is left as EMF built it.
+
+**What it cannot say.** A copy checked out before the fix keeps the order it was built with until it is checked out
+again. No operation is recorded for the difference, so such a copy commits nothing of its own accord.
+
+**Watched fail.** Without the call to `restore()`, `ANewCopyKeepsTheOrderOfTwoWayReferencesTest` fails for `EmfModelMapper`
+and `ResourcePerModelSerializationTest#aFoldersContentsKeepTheirOrder` for the other mapper. No manifest row: both
+assertions name the defect directly.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 34 ledger entries ago.

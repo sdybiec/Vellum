@@ -144,6 +144,21 @@ class ResourcePerModelSerializationTest {
         assertEquals(List.of(id(HANS)), restored.element(id(COLLAB)).references("author"));    // cross-model
     }
 
+    /** {@code container} and {@code contents} are one two-way reference, and EMF fills either end from the other. */
+    @Test
+    void aFoldersContentsKeepTheirOrder() {
+        for (List<ModelElementId> order : List.of(List.of(id(GRIMM), id(CLASSICS)), List.of(id(CLASSICS), id(GRIMM)))) {
+            Project project = library();
+            project.element(id(FICTION)).references("contents").addAll(order);
+            ResourceSet written = mapper.newResourceSet();
+            written.getPackageRegistry().putAll(rs.getPackageRegistry());
+
+            ProjectLayout layout = perModel.write(project, written, structurePkg, BASE);
+
+            assertEquals(order, perModel.read(written, layout).element(id(FICTION)).references("contents"));
+        }
+    }
+
     // ---- fixture ---------------------------------------------------------------
 
     /** A project holding two catalog models in a nested folder tree, with one cross-model author edge. */

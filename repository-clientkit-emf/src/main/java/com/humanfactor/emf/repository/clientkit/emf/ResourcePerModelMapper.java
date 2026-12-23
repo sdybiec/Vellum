@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -134,6 +135,7 @@ public final class ResourcePerModelMapper {
 
         // Pass 2: wire references. Setting the `container` edge maintains `contents` via its eOpposite, so the
         // structure tree becomes real containment; domain containment nests the domain subtrees.
+        TwoWayReferenceOrder order = new TwoWayReferenceOrder();
         for (ModelElementId id : project.elementIds()) {
             EObject eo = objects.get(id);
             for (Map.Entry<String, List<ModelElementId>> ref :
@@ -142,6 +144,7 @@ public final class ResourcePerModelMapper {
                 if (!(feature instanceof EReference reference)) {
                     continue;
                 }
+                Collection<EObject> recorded = order.follow(eo, reference, ref.getValue());
                 for (ModelElementId targetId : ref.getValue()) {
                     EObject target = objects.get(targetId);
                     if (target == null) {
@@ -154,9 +157,14 @@ public final class ResourcePerModelMapper {
                     } else {
                         eo.eSet(reference, target);
                     }
+                    if (recorded != null) {
+                        recorded.add(target);
+                    }
                 }
             }
         }
+
+        order.restore();
 
         // Placement: the structure root anchors the structure resource; each model's root anchors its own.
         URI structureUri = baseUri.appendSegment(STRUCTURE_RESOURCE);
