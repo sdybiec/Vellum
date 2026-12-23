@@ -49346,3 +49346,20 @@ and `ResourcePerModelSerializationTest#aFoldersContentsKeepTheirOrder` for the o
 assertions name the defect directly.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 34 ledger entries ago.
+
+## 2026-12-23 — Vellum 1.3.1 prepared: two fixes
+
+`mvn -Pbump -Dnewversion=1.3.1 validate` moved 99 files from 1.3.0 to 1.3.1, and
+`java tools/ReleaseGate.java --tag v1.3.1` agrees on every stated version.
+
+**Why a patch.** Main since `v1.3.0` holds two fixes: the server stamps a version's time when the client sent none, and
+a checkout restores the recorded order of two-way references. `published-api.txt` is unchanged. The one addition is the
+optional `time` on the TypeScript client's `VersionSummary`, which is the browser half of the first fix: the server
+already sent it and the client dropped it. There is no schema change, so 1.3.0 and 1.3.1 servers can open each other's
+stores.
+
+**What it cannot say.** The time fix is not retroactive: a version committed from a browser before it stays without one.
+The full sweep was not run for a commit that only moves version numbers; the pull request's CI is the check, as it was
+for 1.1.2, 1.2.0 and 1.3.0.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 35 ledger entries ago.

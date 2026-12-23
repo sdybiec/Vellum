@@ -13,7 +13,7 @@ import { requireFreshEngineBundle } from "./freshness.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..");
-const bundleDir = resolve(repoRoot, "vellum-engine-mergecore/target/vellum-engine-mergecore-1.3.0");
+const bundleDir = resolve(repoRoot, "vellum-engine-mergecore/target/vellum-engine-mergecore-1.3.1");
 const fixturesDir = resolve(repoRoot, "vellum-client-web/parity/merge");
 
 /** Orders the bundle files: goog bootstrap first, then the JRE emulation, then the app closure. */
