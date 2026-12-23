@@ -16,6 +16,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -148,7 +150,13 @@ class ResourcePerModelSerializationTest {
     @Test
     void aFoldersContentsKeepTheirOrder() {
         for (List<ModelElementId> order : List.of(List.of(id(GRIMM), id(CLASSICS)), List.of(id(CLASSICS), id(GRIMM)))) {
-            Project project = library();
+            // The folder comes after its contents, so EMF has filled its list before its own order is read.
+            Project library = library();
+            Project project = new InMemoryProject();
+            List<ModelElementId> ids = new ArrayList<>();
+            library.elementIds().forEach(ids::add);
+            Collections.reverse(ids);
+            ids.forEach(id -> project.addElement(library.element(id)));
             project.element(id(FICTION)).references("contents").addAll(order);
             ResourceSet written = mapper.newResourceSet();
             written.getPackageRegistry().putAll(rs.getPackageRegistry());
