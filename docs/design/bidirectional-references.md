@@ -143,6 +143,11 @@ client's resource set; it says nothing about a package a buggy or hostile client
 converge; two actors forcing the same single-valued opposite do not. The dimension is right to ask for the
 single-valued names rather than assume, and wrong to be handed none.
 
+**Two lists that EMF keeps in step still have two orders.** A project records each end's list in its own order, and
+EMF fills one end while the other is being set, so a model built link by link used to return some lists in the order
+of the project's elements instead. `TwoWayReferenceOrder` restores the recorded order when a model is built
+(2026-12-23). A reference that is `ordered="false"`, or carries `order=ignore`, is left as EMF built it.
+
 ## What this note cannot say
 
 **The scaling argument is structural, not measured.** The delete scan has the shape the post describes; nobody
