@@ -251,7 +251,12 @@ class ConformanceParityFixturesTest {
                                 + "elements, and an element in two containers -- the rules that came with "
                                 + "containment, opposites and uniqueness in the schema",
                         ConformanceParityFixturesTest::structuralViolations,
-                        ConformanceParityFixturesTest::structuralSchema));
+                        ConformanceParityFixturesTest::structuralSchema),
+                new Case("duplicate-keys",
+                        "lists keyed by eKeys: a composite key held twice, one half of it shared (allowed), two unset "
+                                + "keys, the same key under another owner (allowed), and a floating-point key, whose "
+                                + "value the message must leave out because the two runtimes print it differently",
+                        ConformanceParityFixturesTest::duplicateKeys, ConformanceParityFixturesTest::keyedSchema));
     }
 
     private static Object fixture(Case c) {
@@ -509,6 +514,35 @@ class ConformanceParityFixturesTest {
 
     private static ModelElementId pid(String id) {
         return ModelElementId.fromString(id);
+    }
+
+    private static ConformanceSchema keyedSchema() {
+        return one("Person", false, List.of(
+                scalar("first", ConformanceSchema.ValueKind.STRING, "EString"),
+                scalar("rank", ConformanceSchema.ValueKind.INT, "EInt"),
+                scalar("score", ConformanceSchema.ValueKind.DOUBLE, "EDouble"),
+                keyedList("staff", List.of("rank", "first")), keyedList("scored", List.of("score"))));
+    }
+
+    private static ConformanceSchema.Feature keyedList(String name, List<String> keys) {
+        return new ConformanceSchema.Feature(name, ConformanceSchema.FeatureKind.REFERENCE, 0, -1, true,
+                "Person", ConformanceSchema.ValueKind.UNCHECKED, List.of(), false, false, "Person",
+                false, null, true, Set.of(), keys);
+    }
+
+    private static Project duplicateKeys() {
+        InMemoryProject p = people(8);
+        for (int i : List.of(1, 2, 3)) {
+            p.element(pid("p" + i)).setAttribute("first", i == 3 ? "Bob" : "Ada");
+            p.element(pid("p" + i)).setAttribute("rank", 7);
+        }
+        p.element(pid("p0")).references("staff").addAll(
+                List.of(pid("p1"), pid("p2"), pid("p3"), pid("p4"), pid("p5")));
+        p.element(pid("p1")).references("staff").add(pid("p2"));
+        p.element(pid("p6")).setAttribute("score", 1.0d);
+        p.element(pid("p7")).setAttribute("score", 1.0d);
+        p.element(pid("p0")).references("scored").addAll(List.of(pid("p6"), pid("p7")));
+        return p;
     }
 
     private static Project structuralClean() {

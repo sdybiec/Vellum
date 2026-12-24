@@ -49429,3 +49429,27 @@ The note is indexed under conflict detection and merge as **not built**, has a c
 re-pointed to the README's new hash), and moves the header's counts to 112 files and 109 design notes.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 37 ledger entries ago.
+
+## 2026-12-24 — `eKeys` step 1: the schema carries them and commit validation checks them
+
+`ekeys-support.md` §8 describes what was built. In short: two elements of one owner's list with equal keys are
+`duplicate-key`; the default policy records it; a refusing one refuses only what the commit introduces, and the commit,
+the dry run, the desktop's gate and the testkit's server all ask `DuplicateKeys.refusing`.
+
+**Two things the note had wrong, both found by building.** It said that the codec's helper loses the order of a list. It
+returns a `LinkedHashSet`, and a fault injected to prove the new helper necessary was caught by nothing; the new helper
+was deleted. And it named renames as the only edit whose operation does not name the list. Moves are another:
+`ReparentOperation` is recorded against the child, and incremental validation had never re-checked the list a move lands
+in, for any rule. It does now.
+
+**Falsified**, each naming its own fault: keys decoded out of order; a move left out of the incremental scope; a rename left
+out; an old duplicate refused; a duplicate counted old because some other two shared a key; an old proof trusted; half a
+composite key projected; a tolerated state recorded as proven; the dry run refusing for an old duplicate; the desktop's
+gate not looking at the state before the edits. The last passed at first, because the test edited only an element outside
+the duplicate; it now edits one of the pair. No manifest row: each assertion names its defect.
+
+**What it cannot say.** The cost was measured on a plain in-memory project, not through a server. And step 1 alone leaves
+the trap the note describes: on a refusing project, two users' edits can merge into a duplicate that neither made, and the
+merged commit is refused with no question asked. Step 2 is what closes it.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 38 ledger entries ago.

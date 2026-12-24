@@ -358,7 +358,7 @@ than of somebody's memory of one.
 | Tag write path | `e2e/run-tags.mjs` | 7 checks | — |
 | Project settings in a real browser | `e2e/run-project-settings.mjs` | 18 checks | — |
 | CORS exposure in a real browser | `e2e/run-cors-exposure.mjs` | 15 checks | — |
-| Testkit on the real engine | `e2e/run-testkit-engine.mjs` | 42 checks | — |
+| Testkit on the real engine | `e2e/run-testkit-engine.mjs` | 43 checks | — |
 | Svelte/Vue/React bindings offline | `e2e/run-adapters-live.mjs` | 27 checks | — |
 | Svelte/Vue bindings online | `e2e/run-adapters-online.mjs` | 6 checks | — |
 | Declaration publish path | `e2e/run-declaration.mjs` | 10 checks | — |

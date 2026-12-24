@@ -9,8 +9,10 @@ export interface EngineBundle extends MergeCoreBundle {
   /** Applies a WireCodec operation list to a WireCodec project and returns the result, through the real operations. */
   applyOps(baseJson: string, opsJson: string): string;
   /**
-   * What a governed server would say to a commit: `{ project, violations, unstoredWrites }` — the state the commit
-   * would produce, the metamodel violations in it, and the writes to features the class does not store.
+   * What a governed server would say to a commit: `{ project, violations, refusable, unstoredWrites, containmentLoops }`
+   * — the state the commit would produce, the metamodel violations in it, those a refusing policy refuses (duplicate
+   * keys from before the change are not among them), the writes to features the class does not store, and the moves
+   * that leave an element inside itself.
    */
   judgeCommitJson(baseJson: string, opsJson: string, schemaJson: string): string;
 }

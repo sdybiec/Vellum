@@ -2655,6 +2655,7 @@ public final class com.humanfactor.emf.repository.validate.ConformanceSchema imp
   public java.lang.String metamodelId();
   public com.humanfactor.emf.repository.validate.ConformanceSchema$SchemaClass classNamed(java.lang.String);
   public boolean containsThrough(java.lang.String, java.lang.String);
+  public boolean declaresKeys();
   public boolean isAmbiguous(java.lang.String);
   public java.util.Set<java.lang.String> classNames();
   public java.util.Set<java.lang.String> ambiguousNames();
@@ -2666,6 +2667,7 @@ public final class com.humanfactor.emf.repository.validate.ConformanceSchema$Bui
   public com.humanfactor.emf.repository.validate.ConformanceSchema build();
 }
 public final class com.humanfactor.emf.repository.validate.ConformanceSchema$Feature extends java.lang.Record {
+  public com.humanfactor.emf.repository.validate.ConformanceSchema$Feature(java.lang.String, com.humanfactor.emf.repository.validate.ConformanceSchema$FeatureKind, int, int, boolean, java.lang.String, com.humanfactor.emf.repository.validate.ConformanceSchema$ValueKind, java.util.List<java.lang.String>, boolean, boolean, java.lang.String, boolean, java.lang.String, boolean, java.util.Set<java.lang.String>, java.util.List<java.lang.String>);
   public com.humanfactor.emf.repository.validate.ConformanceSchema$Feature(java.lang.String, com.humanfactor.emf.repository.validate.ConformanceSchema$FeatureKind, int, int, boolean, java.lang.String, com.humanfactor.emf.repository.validate.ConformanceSchema$ValueKind, java.util.List<java.lang.String>, boolean, boolean, java.lang.String, boolean, java.lang.String, boolean, java.util.Set<java.lang.String>);
   public com.humanfactor.emf.repository.validate.ConformanceSchema$Feature(java.lang.String, com.humanfactor.emf.repository.validate.ConformanceSchema$FeatureKind, int, int, boolean, java.lang.String, com.humanfactor.emf.repository.validate.ConformanceSchema$ValueKind, java.util.List<java.lang.String>, boolean, boolean, java.lang.String);
   public final java.lang.String toString();
@@ -2686,6 +2688,7 @@ public final class com.humanfactor.emf.repository.validate.ConformanceSchema$Fea
   public java.lang.String opposite();
   public boolean unique();
   public java.util.Set<java.lang.String> uniqueMembers();
+  public java.util.List<java.lang.String> eKeys();
 }
 public final class com.humanfactor.emf.repository.validate.ConformanceSchema$FeatureKind extends java.lang.Enum<com.humanfactor.emf.repository.validate.ConformanceSchema$FeatureKind> {
   public static final com.humanfactor.emf.repository.validate.ConformanceSchema$FeatureKind ATTRIBUTE;
@@ -2739,6 +2742,10 @@ public final class com.humanfactor.emf.repository.validate.ContainmentLoops {
   public static boolean movesAnything(java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
   public static java.util.List<com.humanfactor.emf.repository.validate.Violation> closedBy(com.humanfactor.emf.repository.model.Project, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, com.humanfactor.emf.repository.model.ContainmentFacts);
 }
+public final class com.humanfactor.emf.repository.validate.DuplicateKeys {
+  public static final java.lang.String CODE;
+  public static java.util.List<com.humanfactor.emf.repository.validate.Violation> refusing(java.util.List<com.humanfactor.emf.repository.validate.Violation>, com.humanfactor.emf.repository.validate.ModelValidator, com.humanfactor.emf.repository.model.Project, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.function.Supplier<com.humanfactor.emf.repository.model.Project>);
+}
 public interface com.humanfactor.emf.repository.validate.ModelValidator {
   public abstract java.util.List<com.humanfactor.emf.repository.validate.Violation> validate(com.humanfactor.emf.repository.model.Project);
   public default java.util.List<com.humanfactor.emf.repository.validate.Violation> validate(com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.change.ChangePackage);
@@ -2750,6 +2757,7 @@ public final class com.humanfactor.emf.repository.validate.SchemaModelValidator 
   public com.humanfactor.emf.repository.validate.ConformanceSchema schema();
   public com.humanfactor.emf.repository.validate.ConformanceSchema conformanceSchema();
   public java.lang.String provenance();
+  public static java.lang.String rulesOf(com.humanfactor.emf.repository.validate.ConformanceSchema);
   public java.util.List<com.humanfactor.emf.repository.validate.Violation> validate(com.humanfactor.emf.repository.model.Project);
   public java.util.List<com.humanfactor.emf.repository.validate.Violation> validate(com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.change.ChangePackage);
 }

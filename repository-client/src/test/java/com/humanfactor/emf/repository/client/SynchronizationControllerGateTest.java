@@ -9,7 +9,9 @@ import com.humanfactor.emf.repository.api.RepositoryEndpoint;
 import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.change.LogMessage;
 import com.humanfactor.emf.repository.client.SyncResults.CommitResult;
+import com.humanfactor.emf.repository.validate.ConformanceSchema;
 import com.humanfactor.emf.repository.validate.ModelValidator;
+import com.humanfactor.emf.repository.validate.SchemaModelValidator;
 import com.humanfactor.emf.repository.validate.Violation;
 import com.humanfactor.emf.repository.model.InMemoryProject;
 import com.humanfactor.emf.repository.model.ModelElement;
@@ -21,6 +23,7 @@ import com.humanfactor.emf.repository.version.VersionId;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -87,6 +90,46 @@ class SynchronizationControllerGateTest {
         assertEquals(1, endpoint.commits, "the conformant change was sent");
         assertFalse(space.hasPendingOperations(), "pending cleared on a successful commit");
         assertEquals(VersionId.of("v2"), space.baseVersion());
+    }
+
+    @Test
+    void aDuplicateKeyFromBeforeTheEditsDoesNotKeepThemBackAndANewOneDoes() {
+        RecordingEndpoint endpoint = new RecordingEndpoint();
+        InMemoryProject project = new InMemoryProject();
+        ModelElement owner = ModelElement.create(ModelElementId.fromString("d"), "Dept");
+        project.addElement(owner);
+        for (String who : List.of("a", "b", "x")) {
+            ModelElement e = ModelElement.create(ModelElementId.fromString(who), "Thing");
+            e.setAttribute("name", who.equals("x") ? "X" : "same");
+            project.addElement(e);
+            project.element(owner.id()).references("staff").add(e.id());
+        }
+        ConformanceSchema.Feature staff = new ConformanceSchema.Feature("staff", ConformanceSchema.FeatureKind.REFERENCE,
+                0, -1, true, "Thing", ConformanceSchema.ValueKind.UNCHECKED, List.of(), false, false, "Thing",
+                true, null, true, Set.of(), List.of("name"));
+        ConformanceSchema schema = new ConformanceSchema.Builder("keys")
+                .add(new ConformanceSchema.SchemaClass("Dept", false, Set.of("Dept"), Set.of("staff"), List.of(staff)))
+                .add(new ConformanceSchema.SchemaClass("Thing", false, Set.of("Thing"),
+                        Set.of("name", "note"), List.of()))
+                .build();
+        ProjectSpace space = new ProjectSpace("P", project, VersionId.of("v1"));
+        SynchronizationController controller = new SynchronizationController(endpoint, space)
+                .withPreCommitValidator(new SchemaModelValidator(schema));
+
+        edit(space, "Y");
+        assertTrue(controller.commit(LOG).isCommitted(), "a and b were duplicates before this edit of x");
+
+        // An edit of one of the two themselves, so the answer has to come from the state before it.
+        AbstractOperation note = new AttributeOperation(ModelElementId.fromString("a"), "note", null, "n");
+        note.apply(space.project());
+        space.record(note);
+        assertTrue(controller.commit(LOG).isCommitted(), "a and b were duplicates before this edit of a");
+
+        edit(space, "Z");
+        edit(space, "same");
+        CommitResult refused = controller.commit(LOG);
+        assertTrue(refused.isInvalid(), "x now shares the key of a and b");
+        assertEquals(1, refused.violations().size());
     }
 
     @Test

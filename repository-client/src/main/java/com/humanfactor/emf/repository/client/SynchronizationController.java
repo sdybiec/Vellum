@@ -28,6 +28,7 @@ import com.humanfactor.emf.repository.conflict.FeatureConflictPolicy;
 import com.humanfactor.emf.repository.client.SyncResults.CommitResult;
 import com.humanfactor.emf.repository.client.SyncResults.SyncResult;
 import com.humanfactor.emf.repository.client.SyncResults.UpdateResult;
+import com.humanfactor.emf.repository.validate.DuplicateKeys;
 import com.humanfactor.emf.repository.validate.ModelValidator;
 import com.humanfactor.emf.repository.validate.Violation;
 import com.humanfactor.emf.repository.merge.AbortOnHardConflictPolicy;
@@ -767,6 +768,15 @@ public final class SynchronizationController {
         return doCommit(log, null);
     }
 
+    /** The state {@code pending} was made on: the local state with it undone, on a copy. */
+    private Project before(List<AbstractOperation> pending) {
+        Project base = projectSpace.project().copy();
+        for (int i = pending.size() - 1; i >= 0; i--) {
+            pending.get(i).reverse().apply(base);
+        }
+        return base;
+    }
+
     private CommitResult doCommit(LogMessage log, String owner) {
         requireBase();
         if (!projectSpace.hasPendingOperations()) {
@@ -775,8 +785,13 @@ public final class SynchronizationController {
         if (preCommitValidator != null) {
             // Reject a non-conformant workspace before it is shared (ADR 0013): validate the state that would be
             // committed; keep pending on failure so the edits are not lost.
-            List<Violation> violations = projectSpace.onModelThread(
-                    () -> preCommitValidator.validate(projectSpace.project()));
+            // A duplicate key that was there before these edits is not a reason to keep them back: the server does not
+            // refuse one either (DuplicateKeys).
+            List<Violation> violations = projectSpace.onModelThread(() -> {
+                List<AbstractOperation> pending = projectSpace.pendingOperations();
+                return DuplicateKeys.refusing(preCommitValidator.validate(projectSpace.project()), preCommitValidator,
+                        projectSpace.project(), pending, () -> before(pending));
+            });
             if (!violations.isEmpty()) {
                 return invalid(violations);
             }

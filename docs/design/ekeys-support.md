@@ -2,7 +2,8 @@
 
 *For anyone deciding whether Vellum should honour the keys a metamodel declares on a reference, and where.*
 
-**Status:** proposed, 2026-12-24; its first decision taken the same day (§5). Nothing here is built. It revisits one verdict in
+**Status:** partly built, 2026-12-24. **Step 1, the schema field and commit validation, is built** (§8). Step 2, the
+merge's check, is not. One of its three decisions is taken (§5). It revisits one verdict in
 [metamodel-aware-merging.md](metamodel-aware-merging.md) §8, which declined a `key` field for the conformance schema,
 and it is written against [ADR 0021](../adr/0021-the-boundary-of-the-conformance-schema.md)'s rule for admitting one.
 
@@ -97,7 +98,8 @@ Three details:
 - A key attribute the neutral model does not store (derived, transient or volatile) cannot be compared. The projection
   then leaves the whole list empty, meaning *unknown*, instead of checking half a key.
 - The codec writes the field only when it is present, and readers ignore names they do not know, so older browsers and
-  older servers are unaffected. The list must be decoded as a list: the codec's existing `strings` helper returns a set.
+  older servers are unaffected. The order matters and is
+  kept.
 - The record's published constructor changes. The present one has to stay as an overload, as the eleven-argument one did.
 
 ### 4.2 Validation
@@ -199,3 +201,47 @@ Each step can ship alone, with one condition: step 1 without step 2 leaves refus
   tested.
 - **Defaults.** EMF compares an unset attribute by its default value. The schema knows that a default exists, not what it
   is, so an unset key and one explicitly set to the default would differ here and be equal in EMF.
+
+## 8. As built: step 1 (2026-12-24)
+
+`ConformanceSchema.Feature.eKeys`, projected by `EcoreSchemas` and carried by the codec as `ek`; the rule and the refusal
+in `DuplicateKeys`; the code is `duplicate-key`.
+
+**Every place that decides a refusal decides it the same way**, through `DuplicateKeys.refusing`: a commit, a dry run, the
+desktop's optional pre-commit gate, and the engine's `judgeCommitJson`, which the testkit's server uses. Under a refusing
+policy a dry run lists only what the commit would be refused for. The state before the change is resolved a second time
+only when a duplicate involves an element the change names, so unrelated work beside an old duplicate does not pay for it.
+It does pay for full validation, since a head that holds a duplicate is never recorded as proven.
+
+**A gap found on the way.** A move is recorded against the element that moves, so incremental validation never looked at
+the list it landed in, for any rule. It now re-checks all three elements a move names. That also reaches the upper bound
+of the new list, which a move could exceed unseen.
+
+**Three choices the design left open:**
+
+- *Provenance changes only for a schema that declares keys.* A new rule that cannot fire is no reason to validate every
+  other governed project again after an upgrade.
+- *An array is not comparable.* EMF compares a `byte[]` by identity, so no two are ever equal there. Such a key leaves the
+  list unchecked, as an unstored one does.
+- *The message names the values of strings, integers and booleans only.* A floating-point number prints differently in the
+  browser, and the parity corpus compares messages.
+
+**Agreement with EMF.** `EKeysAgreeWithEmfTest` puts 300 random models through the real mapper and compares each list with
+`EObjectValidator`'s verdict: string, composite, enum and many-valued keys, unset and default values. They agree on all of
+them. §7's concern about defaults needs a client other than EMF to arise: EMF does not store an attribute that holds its
+default, unless it is unsettable.
+
+**Cost**, at 628,146 elements on a plain project, best of seven in one JVM:
+
+| what is validated | no keys declared | keys declared |
+| --- | --- | --- |
+| an edit of an ordinary attribute | under 0.1 ms | under 0.1 ms |
+| an edit of a key attribute | under 0.1 ms | 117 ms |
+| creating an element | 139 ms | 150 ms |
+| the whole project | 552 ms | 724 ms |
+
+Copying the project, which a validated commit already pays for, took 134 ms in the same run. So renaming something that is a
+key costs about what creating something does.
+
+**What step 1 cannot say.** Until step 2 is built, two users of a refusing project can still merge into a duplicate that
+neither made alone, and have the merged commit refused. `eKeys` on a feature map's members, or on a map, are not checked.
