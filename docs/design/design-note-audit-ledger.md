@@ -49498,3 +49498,24 @@ every project whose stored metamodel declares them, and a project that refuses v
 whose content this is, passed all 65 checks, and the pull request's CI is the check on the bump, as it was for 1.3.1.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 40 ledger entries ago.
+
+## 2026-12-24 — An element I added was reported as deleted by them
+
+Found on the day 1.4.0 was released, by the first test in Bindery with a keyed metamodel. Two users each add a person with
+the same key. `EmfWorkspaceProject.conflicts()` listed the one I had just added as `deletedByThem`.
+
+**Why.** `EmfConflict.of` took "head does not hold it" for "they deleted it". Head does not hold an element I have added,
+either. The mistake is older than 1.4.0, but a conflict on an added element was hard to reach until a merge began to ask
+about `eKeys`, which makes it the ordinary case of two people adding the same thing.
+
+**What it did.** A host cannot offer to keep an element that is gone, so Bindery refused *Keep mine*, and where no choice
+was made it kept theirs: my new person was dropped, without a word that was true. Nothing on the server was affected.
+
+**The fix** asks the pending edits, which are the only thing that tells the two apart, and all of them, not only those in
+the conflict: an application's own rule can object to a later edit of an element an earlier one created. Two tests, both
+watched to fail first.
+
+**Why the tests here missed it.** Every conflict in `TwoUsersAreAskedAboutADuplicateKeyTest` was a rename, and
+`AMergeAsksAboutADuplicateKeyItWouldMakeTest` covers two additions, but below the layer that lists conflicts for a person.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 41 ledger entries ago.

@@ -37,6 +37,8 @@ import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.model.Project;
 import com.humanfactor.emf.repository.transport.WireCodec;
 import com.humanfactor.emf.repository.operation.AbstractOperation;
+import com.humanfactor.emf.repository.operation.CompositeOperation;
+import com.humanfactor.emf.repository.operation.CreateDeleteOperation;
 import com.humanfactor.emf.repository.operation.FeatureTouch;
 import com.humanfactor.emf.repository.protocol.CommitToken;
 import com.humanfactor.emf.repository.version.VersionId;
@@ -60,6 +62,7 @@ import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
@@ -1053,7 +1056,28 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         if (!preview.hasConflicts()) {
             return List.of();
         }
-        return space.onModelThread(() -> EmfConflict.of(preview.decisions(), preview.theirs(), resource));
+        return space.onModelThread(() -> {
+            Set<String> mine = new HashSet<>();
+            collectCreated(space.pendingOperations(), mine);
+            List<EmfConflict> conflicts = new ArrayList<>();
+            for (EmfConflict c : EmfConflict.of(preview.decisions(), preview.theirs(), resource)) {
+                // Head lacks an element they deleted, and one I have just added. Only the pending edits tell the two
+                // apart, and not only the edits in conflict: I may have added it in an earlier one.
+                conflicts.add(c.deletedByThem() && mine.contains(resource.getID(c.element()))
+                        ? new EmfConflict(c.element(), false, c.features(), c.linked()) : c);
+            }
+            return List.copyOf(conflicts);
+        });
+    }
+
+    private static void collectCreated(List<AbstractOperation> operations, Set<String> into) {
+        for (AbstractOperation op : operations) {
+            if (op instanceof CompositeOperation composite) {
+                collectCreated(composite.subOperations(), into);
+            } else if (op instanceof CreateDeleteOperation cd && !cd.isDelete()) {
+                cd.elements().forEach(element -> into.add(element.id().value()));
+            }
+        }
     }
 
     /**
