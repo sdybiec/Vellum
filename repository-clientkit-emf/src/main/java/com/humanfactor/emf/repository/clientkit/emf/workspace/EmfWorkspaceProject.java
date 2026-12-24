@@ -730,50 +730,96 @@ public final class EmfWorkspaceProject implements AutoCloseable {
             }
         }
         if (because == null) {
-            EmfWorkspaceProject handle = null;
             try {
-                EmfModelMapper mapper = new EmfModelMapper();
-                ResourceSet resourceSet = mapper.newResourceSet(metamodel);
-                XMIResource resource = (XMIResource) resourceSet.createResource(URI.createURI(resourceName));
-                sink.begin("Reading the copy kept from the last session", ProgressSink.UNKNOWN);
-                try (InputStream in = Files.newInputStream(kept.file())) {
-                    resource.load(in, KEPT_COPY_LOAD_OPTIONS);
-                } finally {
-                    sink.done();
-                }
-                String digest = digestOf(kept.file());
-                handle = wire(conn, projectId, resource, mapper, kept.version(), metamodel, clientId, clock,
-                        recording, declaredMetamodelId, keptFiles(kept.file().toAbsolutePath(), digest));
-                // Seeded with the copy's own chain, so an update that verifies history folds from what this copy
-                // is rather than from what the server says the version is.
-                handle.space.recordHistoryChain(kept.version(),
-                        kept.lineage().substring(kept.lineage().indexOf('|') + 1));
-                handle.rootDigest = kept.lineage().substring(0, kept.lineage().indexOf('|'));
-                if (offline) {
-                    handle.unconfirmedLineage = kept.lineage();
-                }
-                Path batch = pendingBeside(kept.file().toAbsolutePath(), digest);
-                if (Files.isDirectory(batch)) {
-                    handle.restorePending(batch, kept);
-                    // Not caught up: the batch is the user's uncommitted work, and an update that met a conflict
-                    // here would have to be resolved before the user had seen the model. The handle stays at the
-                    // version the batch is expressed against, and update() or push() brings in the rest.
-                    return new Resumed(handle, Optional.empty());
-                }
-                if (!offline) {
-                    // Offline, the handle stays at the copy's version until the server answers.
-                    handle.update();
-                }
-                return new Resumed(handle, Optional.empty());
+                return new Resumed(fromCopy(conn, projectId, metamodel, kept, resourceName, clientId, clock, recording,
+                        declaredMetamodelId, sink, offline), Optional.empty());
             } catch (IOException | RuntimeException unusable) {
-                if (handle != null) {
-                    handle.close();
-                }
                 because = "the copy kept at " + kept.file() + " could not be used: " + unusable;
             }
         }
         return new Resumed(checkout(conn, projectId, metamodel, resourceName, clientId, clock, recording,
                 declaredMetamodelId, progress), Optional.of(because));
+    }
+
+    /**
+     * Opens a copy without asking the server anything ({@link EmfWorkspace#openKept}): {@link #resume}'s offline
+     * path, chosen by the caller, and with no checkout to fall back to.
+     */
+    static EmfWorkspaceProject openKept(ServerConnection conn, String projectId, EPackage metamodel, KeptCopy kept,
+                                        String resourceName, String clientId, Clock clock,
+                                        Function<XMIResource, ChangeRecorder> recording, String declaredMetamodelId,
+                                        ProgressSink progress) {
+        Objects.requireNonNull(kept, "kept");
+        ProgressSink sink = ProgressSink.guarded(progress);
+        if (kept.version() == null) {
+            return resumeLocal(conn, projectId, metamodel, kept, resourceName, clientId, clock, recording,
+                    declaredMetamodelId, sink);
+        }
+        if (!kept.projectId().equals(projectId)) {
+            throw new IllegalArgumentException("The copy was kept for " + kept.projectId() + ", not " + projectId);
+        }
+        if (kept.lineage() == null) {
+            throw new IllegalArgumentException("The copy of " + projectId + " carries no record of its history, so "
+                    + "no server could confirm it");
+        }
+        try {
+            return fromCopy(conn, projectId, metamodel, kept, resourceName, clientId, clock, recording,
+                    declaredMetamodelId, sink, true);
+        } catch (IOException failed) {
+            throw new UncheckedIOException("Could not read the copy of " + projectId + " at " + kept.file(), failed);
+        }
+    }
+
+    /**
+     * A handle over a kept copy that records its history, with the operations kept with it pending. When there are
+     * none it catches up, unless {@code offline}, where the handle's history is left to be confirmed by its first
+     * sync ({@link #confirmKeptHistory}).
+     */
+    private static EmfWorkspaceProject fromCopy(ServerConnection conn, String projectId, EPackage metamodel,
+                                                KeptCopy kept, String resourceName, String clientId, Clock clock,
+                                                Function<XMIResource, ChangeRecorder> recording,
+                                                String declaredMetamodelId, ProgressSink sink, boolean offline)
+            throws IOException {
+        EmfWorkspaceProject handle = null;
+        boolean opened = false;
+        try {
+            EmfModelMapper mapper = new EmfModelMapper();
+            ResourceSet resourceSet = mapper.newResourceSet(metamodel);
+            XMIResource resource = (XMIResource) resourceSet.createResource(URI.createURI(resourceName));
+            sink.begin("Reading the copy kept from the last session", ProgressSink.UNKNOWN);
+            try (InputStream in = Files.newInputStream(kept.file())) {
+                resource.load(in, KEPT_COPY_LOAD_OPTIONS);
+            } finally {
+                sink.done();
+            }
+            String digest = digestOf(kept.file());
+            handle = wire(conn, projectId, resource, mapper, kept.version(), metamodel, clientId, clock,
+                    recording, declaredMetamodelId, keptFiles(kept.file().toAbsolutePath(), digest));
+            // Seeded with the copy's own chain, so an update that verifies history folds from what this copy
+            // is rather than from what the server says the version is.
+            handle.space.recordHistoryChain(kept.version(),
+                    kept.lineage().substring(kept.lineage().indexOf('|') + 1));
+            handle.rootDigest = kept.lineage().substring(0, kept.lineage().indexOf('|'));
+            if (offline) {
+                handle.unconfirmedLineage = kept.lineage();
+            }
+            Path batch = pendingBeside(kept.file().toAbsolutePath(), digest);
+            if (Files.isDirectory(batch)) {
+                // Not caught up: the batch is the user's uncommitted work, and an update that met a conflict
+                // here would have to be resolved before the user had seen the model. The handle stays at the
+                // version the batch is expressed against, and update() or push() brings in the rest.
+                handle.restorePending(batch, kept);
+            } else if (!offline) {
+                // Offline, the handle stays at the copy's version until the server answers.
+                handle.update();
+            }
+            opened = true;
+            return handle;
+        } finally {
+            if (!opened && handle != null) {
+                handle.close();
+            }
+        }
     }
 
     /**
