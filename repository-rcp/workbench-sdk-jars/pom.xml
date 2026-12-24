@@ -7,7 +7,7 @@
   <parent>
     <groupId>com.humanfactor.emf</groupId>
     <artifactId>repository-rcp</artifactId>
-    <version>1.3.1</version>
+    <version>1.4.0</version>
     <relativePath>../pom.xml</relativePath>
   </parent>
 
@@ -49,49 +49,49 @@
     <dependency>
       <groupId>com.humanfactor.emf</groupId>
       <artifactId>com.vellum.ui.host</artifactId>
-      <version>1.3.1</version>
+      <version>1.4.0</version>
       <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
     </dependency>
     <dependency>
       <groupId>com.humanfactor.emf</groupId>
       <artifactId>repository-core</artifactId>
-      <version>1.3.1</version>
+      <version>1.4.0</version>
       <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
     </dependency>
     <dependency>
       <groupId>com.humanfactor.emf</groupId>
       <artifactId>repository-client</artifactId>
-      <version>1.3.1</version>
+      <version>1.4.0</version>
       <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
     </dependency>
     <dependency>
       <groupId>com.humanfactor.emf</groupId>
       <artifactId>repository-server</artifactId>
-      <version>1.3.1</version>
+      <version>1.4.0</version>
       <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
     </dependency>
     <dependency>
       <groupId>com.humanfactor.emf</groupId>
       <artifactId>repository-clientkit</artifactId>
-      <version>1.3.1</version>
+      <version>1.4.0</version>
       <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
     </dependency>
     <dependency>
       <groupId>com.humanfactor.emf</groupId>
       <artifactId>repository-clientkit-emf</artifactId>
-      <version>1.3.1</version>
+      <version>1.4.0</version>
       <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
     </dependency>
     <dependency>
       <groupId>com.humanfactor.emf</groupId>
       <artifactId>repository-clientkit-samples</artifactId>
-      <version>1.3.1</version>
+      <version>1.4.0</version>
       <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
     </dependency>
     <dependency>
       <groupId>com.humanfactor.emf</groupId>
       <artifactId>com.vellum.rcp.ui</artifactId>
-      <version>1.3.1</version>
+      <version>1.4.0</version>
       <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
     </dependency>
   </dependencies>
