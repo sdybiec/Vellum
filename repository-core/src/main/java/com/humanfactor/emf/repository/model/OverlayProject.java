@@ -29,6 +29,8 @@ public final class OverlayProject implements Project {
     private final Project base;
     /** Containment the base cannot state itself: the schema's, for a plain base; none otherwise. */
     private final ContainmentFacts containment;
+    /** Likewise the lists that have keys. */
+    private final KeyFacts keys;
     /** Elements written or created here, in first-touch order: the diff's subjects. */
     private final Map<ModelElementId, ModelElement> written = new LinkedHashMap<>();
     /** Base elements removed here. */
@@ -43,8 +45,14 @@ public final class OverlayProject implements Project {
 
     /** An overlay that also knows {@code containment}: which features contain, for a base that cannot say. */
     public OverlayProject(Project base, ContainmentFacts containment) {
+        this(base, containment, KeyFacts.NONE);
+    }
+
+    /** As {@link #OverlayProject(Project, ContainmentFacts)}, for a base that cannot say which lists have keys either. */
+    public OverlayProject(Project base, ContainmentFacts containment, KeyFacts keys) {
         this.base = base;
         this.containment = containment == null ? ContainmentFacts.NONE : containment;
+        this.keys = keys == null ? KeyFacts.NONE : keys;
     }
 
     /** The project this overlays, which it has not written. */
@@ -234,6 +242,12 @@ public final class OverlayProject implements Project {
     @Override
     public boolean containsThrough(String type, String feature) {
         return base.containsThrough(type, feature) || containment.containsThrough(type, feature);
+    }
+
+    /** What this overlay was told, or what its base knows of itself. */
+    @Override
+    public KeyFacts keyFacts() {
+        return keys == KeyFacts.NONE ? base.keyFacts() : keys;
     }
 
     /**

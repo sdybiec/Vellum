@@ -224,19 +224,21 @@ public final class WorkspaceSession {
   }
 
   /**
-   * Tells this session's merges which features contain, from the project's conformance schema as {@code
-   * ConformanceSchemaCodec} writes it — the JSON {@code GET /projects/{id}/conformanceSchema} returns. A merge then drops
+   * Tells this session's merges which features contain and which lists have keys, from the project's conformance schema
+   * as {@code ConformanceSchemaCodec} writes it — the JSON {@code GET /projects/{id}/conformanceSchema} returns. A merge then drops
    * a kept local move that would close a containment loop, as the desktop's merge on a live EMF model does: two users
    * each moving one item under the other is legal on each side, and the merge is what composes the loop. Without the
-   * schema a plain project knows no containment and the loop reaches the server. An empty or null argument leaves the
+   * schema a plain project knows no containment and the loop reaches the server. A merge that would leave two elements
+   * of one list with the same {@code eKeys} becomes a conflict to decide, where it used to land. An empty or null argument leaves the
    * session as it was, for a project shared without a metamodel.
    */
   public void useSchema(String schemaJson) {
     if (schemaJson == null || schemaJson.isEmpty() || "null".equals(schemaJson)) {
       return;
     }
-    merger = new Merger().withContainment(
-        com.humanfactor.emf.repository.validate.ConformanceSchemaCodec.decode(schemaJson));
+    com.humanfactor.emf.repository.validate.ConformanceSchema schema =
+        com.humanfactor.emf.repository.validate.ConformanceSchemaCodec.decode(schemaJson);
+    merger = new Merger().withContainment(schema).withKeys(schema);
   }
 
   /** A reconcile reply: status, decision count, the pending batch and, unless omitted, the whole merged project. */

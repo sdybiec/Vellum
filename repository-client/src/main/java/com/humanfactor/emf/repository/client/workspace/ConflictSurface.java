@@ -18,6 +18,7 @@ import com.humanfactor.emf.repository.merge.Merger;
 import com.humanfactor.emf.repository.merge.PreferLocalPolicy;
 import com.humanfactor.emf.repository.model.ContainmentPolicy;
 import com.humanfactor.emf.repository.model.ModelElementId;
+import com.humanfactor.emf.repository.model.OverlayProject;
 import com.humanfactor.emf.repository.model.Project;
 import com.humanfactor.emf.repository.operation.AbstractOperation;
 import com.humanfactor.emf.repository.operation.AttributeOperation;
@@ -143,7 +144,9 @@ public final class ConflictSurface {
 
     /** The unified inbox (§8.2): blocking hard Decisions + non-blocking soft warnings (op + integrity). */
     public ConflictInbox inbox(Project current, List<AbstractOperation> local, List<AbstractOperation> incoming) {
-        Project merged = current.copy();
+        // On an overlay and not a copy: a live model's copy is neutral, so a merge of it no longer knows which features
+        // contain or have keys, and the inbox would come back without the decision the sync has just stopped for.
+        Project merged = new OverlayProject(current);
         MergeResult speculative = new Merger(detector).merge(merged, local, incoming, new PreferLocalPolicy());
 
         List<String> soft = new ArrayList<>();
@@ -179,11 +182,11 @@ public final class ConflictSurface {
         return dropped;
     }
 
-    /** Speculative merge preview (§8.5): runs on a copy, so nothing in {@code current} changes. */
+    /** Speculative merge preview (§8.5): runs on an overlay, so nothing in {@code current} changes. */
     public MergePreview preview(Project current, List<AbstractOperation> local,
                                 List<AbstractOperation> incoming, HeadlessMergePolicy policy) {
-        Project copy = current.copy();
-        MergeResult result = new Merger(detector).merge(copy, local, incoming, policy);
+        Project scratch = new OverlayProject(current); // as in inbox: a copy would forget the metamodel
+        MergeResult result = new Merger(detector).merge(scratch, local, incoming, policy);
         return new MergePreview(result.status(), result.decisions(), result.mergedPending());
     }
 

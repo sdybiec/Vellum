@@ -73,6 +73,14 @@ public interface Project {
     }
 
     /**
+     * Which of this model's lists have keys, by its own metamodel. {@link KeyFacts#NONE} for a neutral project, which
+     * carries none; its merge is told by the project's schema instead.
+     */
+    default KeyFacts keyFacts() {
+        return KeyFacts.NONE;
+    }
+
+    /**
      * Whether moving {@code child} under {@code newParent} would put it inside itself — the parent is the child or
      * lies in its subtree — in a model that <b>cannot hold a containment cycle</b>.
      *

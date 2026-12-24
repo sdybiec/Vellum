@@ -1599,6 +1599,7 @@ public final class com.humanfactor.emf.repository.merge.Merger {
   public com.humanfactor.emf.repository.merge.Merger();
   public com.humanfactor.emf.repository.merge.Merger(com.humanfactor.emf.repository.conflict.ConflictDetector);
   public com.humanfactor.emf.repository.merge.Merger withContainment(com.humanfactor.emf.repository.model.ContainmentFacts);
+  public com.humanfactor.emf.repository.merge.Merger withKeys(com.humanfactor.emf.repository.model.KeyFacts);
   public com.humanfactor.emf.repository.merge.MergeResult merge(com.humanfactor.emf.repository.model.Project, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, com.humanfactor.emf.repository.merge.HeadlessMergePolicy);
   public com.humanfactor.emf.repository.merge.MergeResult merge(com.humanfactor.emf.repository.model.Project, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, com.humanfactor.emf.repository.merge.HeadlessMergePolicy, java.time.Instant, java.time.Instant);
   public com.humanfactor.emf.repository.merge.MergeResult merge(com.humanfactor.emf.repository.model.Project, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, com.humanfactor.emf.repository.merge.HeadlessMergePolicy, java.time.Instant, java.time.Instant);
@@ -1748,6 +1749,11 @@ public final class com.humanfactor.emf.repository.model.InMemoryProject implemen
   public java.lang.String toString();
   public com.humanfactor.emf.repository.model.Project copy();
 }
+public interface com.humanfactor.emf.repository.model.KeyFacts {
+  public static final com.humanfactor.emf.repository.model.KeyFacts NONE;
+  public abstract java.util.List<java.lang.String> eKeysOf(java.lang.String, java.lang.String);
+  public abstract java.util.Set<java.lang.String> keyAttributes();
+}
 public final class com.humanfactor.emf.repository.model.MapValue extends java.lang.Record implements java.io.Serializable {
   public com.humanfactor.emf.repository.model.MapValue(com.humanfactor.emf.repository.model.ModelElementId, java.lang.Object);
   public static com.humanfactor.emf.repository.model.MapValue ref(com.humanfactor.emf.repository.model.ModelElementId);
@@ -1791,6 +1797,7 @@ public final class com.humanfactor.emf.repository.model.OverlayDiff {
 public final class com.humanfactor.emf.repository.model.OverlayProject implements com.humanfactor.emf.repository.model.Project {
   public com.humanfactor.emf.repository.model.OverlayProject(com.humanfactor.emf.repository.model.Project);
   public com.humanfactor.emf.repository.model.OverlayProject(com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.ContainmentFacts);
+  public com.humanfactor.emf.repository.model.OverlayProject(com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.ContainmentFacts, com.humanfactor.emf.repository.model.KeyFacts);
   public com.humanfactor.emf.repository.model.Project base();
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> writtenIds();
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> removedIds();
@@ -1807,6 +1814,7 @@ public final class com.humanfactor.emf.repository.model.OverlayProject implement
   public com.humanfactor.emf.repository.model.Project copy();
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
   public boolean containsThrough(java.lang.String, java.lang.String);
+  public com.humanfactor.emf.repository.model.KeyFacts keyFacts();
   public boolean closesContainmentCycle(com.humanfactor.emf.repository.model.ModelElementId, com.humanfactor.emf.repository.model.ModelElementId);
 }
 public final class com.humanfactor.emf.repository.model.OverlayProject$Presence {
@@ -1823,6 +1831,7 @@ public interface com.humanfactor.emf.repository.model.Project {
   public default com.humanfactor.emf.repository.model.ModelElement elementForReading(com.humanfactor.emf.repository.model.ModelElementId);
   public abstract com.humanfactor.emf.repository.model.Project copy();
   public default boolean containsThrough(java.lang.String, java.lang.String);
+  public default com.humanfactor.emf.repository.model.KeyFacts keyFacts();
   public default boolean closesContainmentCycle(com.humanfactor.emf.repository.model.ModelElementId, com.humanfactor.emf.repository.model.ModelElementId);
   public default java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
 }
@@ -2650,12 +2659,13 @@ public final class com.humanfactor.emf.repository.validate.ConformanceDryRun ext
   public boolean enforced();
   public java.util.List<com.humanfactor.emf.repository.validate.Violation> violations();
 }
-public final class com.humanfactor.emf.repository.validate.ConformanceSchema implements com.humanfactor.emf.repository.model.ContainmentFacts {
+public final class com.humanfactor.emf.repository.validate.ConformanceSchema implements com.humanfactor.emf.repository.model.ContainmentFacts,com.humanfactor.emf.repository.model.KeyFacts {
   public com.humanfactor.emf.repository.validate.ConformanceSchema(java.lang.String, java.util.Map<java.lang.String, com.humanfactor.emf.repository.validate.ConformanceSchema$SchemaClass>, java.util.Set<java.lang.String>);
   public java.lang.String metamodelId();
   public com.humanfactor.emf.repository.validate.ConformanceSchema$SchemaClass classNamed(java.lang.String);
   public boolean containsThrough(java.lang.String, java.lang.String);
-  public boolean declaresKeys();
+  public java.util.Set<java.lang.String> keyAttributes();
+  public java.util.List<java.lang.String> eKeysOf(java.lang.String, java.lang.String);
   public boolean isAmbiguous(java.lang.String);
   public java.util.Set<java.lang.String> classNames();
   public java.util.Set<java.lang.String> ambiguousNames();
@@ -2745,6 +2755,7 @@ public final class com.humanfactor.emf.repository.validate.ContainmentLoops {
 public final class com.humanfactor.emf.repository.validate.DuplicateKeys {
   public static final java.lang.String CODE;
   public static java.util.List<com.humanfactor.emf.repository.validate.Violation> refusing(java.util.List<com.humanfactor.emf.repository.validate.Violation>, com.humanfactor.emf.repository.validate.ModelValidator, com.humanfactor.emf.repository.model.Project, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.function.Supplier<com.humanfactor.emf.repository.model.Project>);
+  public static java.util.Map<java.util.List<java.lang.Object>, java.util.List<com.humanfactor.emf.repository.model.ModelElementId>> byKey(com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.ModelElement, java.lang.String, java.util.List<java.lang.String>);
 }
 public interface com.humanfactor.emf.repository.validate.ModelValidator {
   public abstract java.util.List<com.humanfactor.emf.repository.validate.Violation> validate(com.humanfactor.emf.repository.model.Project);
@@ -6033,6 +6044,9 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfFeatureMaps {
   public static boolean isFeatureMapFeature(org.eclipse.emf.ecore.EStructuralFeature);
   public static boolean isFeatureMapMember(org.eclipse.emf.ecore.EStructuralFeature);
 }
+public final class com.humanfactor.emf.repository.clientkit.emf.EmfKeys {
+  public static java.util.List<java.lang.String> of(org.eclipse.emf.ecore.EReference);
+}
 public final class com.humanfactor.emf.repository.clientkit.emf.EmfMaps {
   public static boolean isMapFeature(org.eclipse.emf.ecore.EStructuralFeature);
 }
@@ -6139,6 +6153,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfProject imple
   public com.humanfactor.emf.repository.model.Project copy();
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
   public boolean containsThrough(java.lang.String, java.lang.String);
+  public com.humanfactor.emf.repository.model.KeyFacts keyFacts();
 }
 public final class com.humanfactor.emf.repository.clientkit.emf.EmfProjectWithFiles implements com.humanfactor.emf.repository.model.Project {
   public static final java.lang.String FILE_ID_PREFIX;
@@ -6154,6 +6169,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfProjectWithFi
   public long structuralVersion();
   public com.humanfactor.emf.repository.model.Project copy();
   public boolean containsThrough(java.lang.String, java.lang.String);
+  public com.humanfactor.emf.repository.model.KeyFacts keyFacts();
   public boolean closesContainmentCycle(com.humanfactor.emf.repository.model.ModelElementId, com.humanfactor.emf.repository.model.ModelElementId);
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
 }
@@ -6353,6 +6369,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.StructuredEmfPro
   public com.humanfactor.emf.repository.model.ModelElement element(com.humanfactor.emf.repository.model.ModelElementId);
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
   public boolean containsThrough(java.lang.String, java.lang.String);
+  public com.humanfactor.emf.repository.model.KeyFacts keyFacts();
   public com.humanfactor.emf.repository.model.ModelElement elementForReading(com.humanfactor.emf.repository.model.ModelElementId);
   public void addElement(com.humanfactor.emf.repository.model.ModelElement);
   public void removeElement(com.humanfactor.emf.repository.model.ModelElementId);

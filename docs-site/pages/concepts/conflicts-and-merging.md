@@ -1,6 +1,6 @@
 ---
 drawn_from:
-  docs/Vellum-Specification.md: 308cc4cbbb884f80
+  docs/Vellum-Specification.md: 44ce1643c2875d70
   docs/design/the-conflict-inbox.md: 74721e800a2fdeee
   docs/design/sync-and-rebase.md: e85b3918a3700de1
   docs/design/customizing-conflict-detection.md: 211e60a870fcbb71
@@ -100,8 +100,21 @@ Or derive it from the metamodel: `EmfModelMapper.conflictPolicy(ePackage)` reads
 apply in every client without code, put them in the project's settings, below.
 
 A duplicate key can also arrive across two *separate* commits, which no merge ever compares. The server checks for
-that too, for every key the project declares in its own settings, below. A key that only your metamodel declares is
-known to EMF clients alone, because the server holds no metamodel to read it from.
+that too, for every key the project declares in its own settings, below.
+
+### Keys your metamodel already declares
+
+If a reference in your `.ecore` has `eKeys`, there is nothing to configure. Two elements of one owner's list may not
+have the same key, exactly as EMF's own validation has it: a key can be several attributes, and two different
+libraries may each hold a book with the same one.
+
+- **In a merge**, two people whose edits only *together* make a duplicate are asked about it as a conflict. Say Ada
+  renames one book to *Emma* while Bob adds another *Emma*. Taking hers drops Bob's edit. Keeping his keeps both books,
+  because the choice never deletes someone else's work; one of them then needs another title.
+- **At the server**, a duplicate is recorded, or refused if the project refuses metamodel violations. Only a duplicate
+  the commit introduces is refused. One that was already there does not stop unrelated work.
+
+This differs from `keyedBy` above, which is one attribute and holds across the whole project.
 
 ## Conflict rules of your own
 

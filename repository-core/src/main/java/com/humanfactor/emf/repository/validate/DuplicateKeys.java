@@ -46,10 +46,10 @@ public final class DuplicateKeys {
     }
 
     /** Reports each key that more than one element of {@code owner}'s list {@code feature} carries. */
-    static void check(Project project, ModelElement owner, ConformanceSchema.Feature feature, List<Violation> out) {
-        for (Map.Entry<List<Object>, List<ModelElementId>> held : holders(project, owner, feature).entrySet()) {
+    static void check(Project project, ModelElement owner, String feature, List<String> eKeys, List<Violation> out) {
+        for (Map.Entry<List<Object>, List<ModelElementId>> held : byKey(project, owner, feature, eKeys).entrySet()) {
             if (held.getValue().size() > 1) {
-                out.add(violation(owner, feature, held.getKey(), held.getValue()));
+                out.add(violation(owner, feature, eKeys, held.getKey(), held.getValue()));
             }
         }
     }
@@ -89,13 +89,14 @@ public final class DuplicateKeys {
                 continue; // one list, several duplicated keys: all of them were judged at the first
             }
             ModelElement owner = resulting.elementForReading(ModelElementId.fromString(violation.elementId()));
-            ConformanceSchema.Feature feature =
-                    owner == null ? null : source.conformanceSchema().keyedList(owner.type(), violation.feature());
-            if (feature == null) {
+            String feature = violation.feature();
+            List<String> eKeys = owner == null ? List.of() : source.conformanceSchema().eKeysOf(owner.type(), feature);
+            if (eKeys.isEmpty()) {
                 refused.add(violation); // not a list this schema keys, so nothing here can say it is an old one
                 continue;
             }
-            for (Map.Entry<List<Object>, List<ModelElementId>> held : holders(resulting, owner, feature).entrySet()) {
+            for (Map.Entry<List<Object>, List<ModelElementId>> held
+                    : byKey(resulting, owner, feature, eKeys).entrySet()) {
                 List<ModelElementId> elements = held.getValue();
                 if (elements.size() < 2 || !named.contains(owner.id()) && !namesAny(named, elements)) {
                     continue; // unique, or a duplicate this change names no part of
@@ -103,8 +104,8 @@ public final class DuplicateKeys {
                 if (before == null) {
                     before = base.get();
                 }
-                if (!allSharedAKey(before, owner.id(), feature, elements)) {
-                    refused.add(violation(owner, feature, held.getKey(), elements));
+                if (!allSharedAKey(before, owner.id(), feature, eKeys, elements)) {
+                    refused.add(violation(owner, feature, eKeys, held.getKey(), elements));
                 }
             }
         }
@@ -112,13 +113,13 @@ public final class DuplicateKeys {
     }
 
     /** Whether every one of {@code elements} was in the owner's list at {@code before}, all with one and the same key. */
-    private static boolean allSharedAKey(Project before, ModelElementId ownerId, ConformanceSchema.Feature feature,
+    private static boolean allSharedAKey(Project before, ModelElementId ownerId, String feature, List<String> eKeys,
                                          List<ModelElementId> elements) {
         ModelElement owner = before.contains(ownerId) ? before.elementForReading(ownerId) : null;
         if (owner == null) {
             return false;
         }
-        for (List<ModelElementId> together : holders(before, owner, feature).values()) {
+        for (List<ModelElementId> together : byKey(before, owner, feature, eKeys).values()) {
             if (together.contains(elements.get(0))) {
                 return new HashSet<>(together).containsAll(elements);
             }
@@ -126,16 +127,20 @@ public final class DuplicateKeys {
         return false;
     }
 
-    /** The elements of the list by key, each once, both in list order. A target that is absent has no key. */
-    private static Map<List<Object>, List<ModelElementId>> holders(Project project, ModelElement owner,
-                                                                   ConformanceSchema.Feature feature) {
+    /**
+     * The elements of {@code owner}'s list {@code feature} by the values of {@code eKeys}, each once, both in list order.
+     * A target that is absent has no key and is left out. The merge asks this too, so the two cannot disagree about when
+     * keys are equal.
+     */
+    public static Map<List<Object>, List<ModelElementId>> byKey(Project project, ModelElement owner, String feature,
+                                                                List<String> eKeys) {
         Map<List<Object>, List<ModelElementId>> byKey = new LinkedHashMap<>();
         Set<ModelElementId> seen = new HashSet<>();
-        for (ModelElementId target : owner.allReferences().getOrDefault(feature.name(), List.of())) {
+        for (ModelElementId target : owner.allReferences().getOrDefault(feature, List.of())) {
             ModelElement element = seen.add(target) && project.contains(target)
                     ? project.elementForReading(target) : null;
             if (element != null) {
-                byKey.computeIfAbsent(keyOf(element, feature.eKeys()), k -> new ArrayList<>(2)).add(target);
+                byKey.computeIfAbsent(keyOf(element, eKeys), k -> new ArrayList<>(2)).add(target);
             }
         }
         return byKey;
@@ -173,7 +178,7 @@ public final class DuplicateKeys {
         }
     }
 
-    private static Violation violation(ModelElement owner, ConformanceSchema.Feature feature, List<Object> key,
+    private static Violation violation(ModelElement owner, String feature, List<String> eKeys, List<Object> key,
                                        List<ModelElementId> elements) {
         StringBuilder message = new StringBuilder("holds ");
         for (int i = 0; i < Math.min(elements.size(), NAMED); i++) {
@@ -184,9 +189,9 @@ public final class DuplicateKeys {
         }
         message.append(" with the same key (");
         for (int i = 0; i < key.size(); i++) {
-            message.append(i == 0 ? "" : ", ").append(feature.eKeys().get(i)).append(described(key.get(i)));
+            message.append(i == 0 ? "" : ", ").append(eKeys.get(i)).append(described(key.get(i)));
         }
-        return Violation.feature(CODE, owner.id().value(), feature.name(), message.append(')').toString());
+        return Violation.feature(CODE, owner.id().value(), feature, message.append(')').toString());
     }
 
     /**

@@ -60,7 +60,7 @@ data.
 | default value present, unsettable | yes, as flags | used to avoid refusing what EMF would accept |
 | feature maps, maps | yes, as kinds | `FEATURE_MAP_GROUP`, `MAP_GROUP` |
 | containment, opposites, uniqueness, unique feature-map members | yes | step 1 of the merging note |
-| `eKeys` | yes | since 2026-12-24, with Ecore's meaning: unique within one owner's list ([ekeys-support.md](../design/ekeys-support.md)). Read by the `duplicate-key` rule; `DuplicateKeysTest` and `EKeysAgreeWithEmfTest` fail without it |
+| `eKeys` | yes | since 2026-12-24, with Ecore's meaning: unique within one owner's list ([ekeys-support.md](../design/ekeys-support.md)). Read by the `duplicate-key` rule and by the merge; `DuplicateKeysTest` and `AMergeAsksAboutADuplicateKeyItWouldMakeTest` fail without it |
 | transient features | declared, not stored | a transient feature's name is not undeclared. Since 2026-12-11 a **write** to one — or to a feature-map member outside its group — is refused on every governed project (`UnstoredFeatureWrites`): the first rule to read the gap between declared and checked names, with `AWriteToADerivedFeatureKeepsReplicasEqualTest` failing without it. No field was added; the fact was already there |
 | list order, feature-map groups, conflict keys | no | judged under §4.1 on 2026-12-10 and none admitted: order-only conflicts are soft and change no outcome, keys as conflict detection uses them live in project settings, and nothing reads a group (merging note §8) |
 | ID attributes, default values themselves, annotations | no | |

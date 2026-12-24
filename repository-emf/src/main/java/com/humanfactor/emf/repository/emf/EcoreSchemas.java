@@ -2,6 +2,7 @@ package com.humanfactor.emf.repository.emf;
 
 import com.humanfactor.emf.repository.clientkit.emf.EmfEnums;
 import com.humanfactor.emf.repository.clientkit.emf.EmfFeatureMaps;
+import com.humanfactor.emf.repository.clientkit.emf.EmfKeys;
 import com.humanfactor.emf.repository.clientkit.emf.EmfMaps;
 import com.humanfactor.emf.repository.validate.ConformanceSchema;
 
@@ -180,7 +181,7 @@ public final class EcoreSchemas {
                     lower, upper, many, typeName(reference), ConformanceSchema.ValueKind.UNCHECKED,
                     List.of(), false, reference.isUnsettable(), targetName,
                     reference.isContainment(), oppositeName, many && reference.isUnique(), Set.of(),
-                    many ? eKeysOf(reference) : List.of());
+                    EmfKeys.of(reference));
         }
         return null;
     }
@@ -200,25 +201,6 @@ public final class EcoreSchemas {
             }
         }
         return members;
-    }
-
-    /**
-     * The reference's {@code eKeys}, in order, or none when any of them cannot be compared: one the mapper does not store
-     * (transient, or carried by a feature map), one that did not travel with the artifact, or an array, which EMF
-     * compares by identity. Half a key would report elements that differ in the other half.
-     */
-    private static List<String> eKeysOf(EReference reference) {
-        List<String> names = new ArrayList<>();
-        for (EAttribute key : reference.getEKeys()) {
-            Class<?> held = key.eIsProxy() || key.getEAttributeType() == null
-                    ? null : key.getEAttributeType().getInstanceClass();
-            if (key.eIsProxy() || key.getName() == null || key.isTransient() || EmfFeatureMaps.isFeatureMapFeature(key)
-                    || EmfFeatureMaps.isFeatureMapMember(key) || held != null && held.isArray()) {
-                return List.of();
-            }
-            names.add(key.getName());
-        }
-        return names;
     }
 
     private static List<String> literalsOf(EAttribute attribute) {

@@ -1,6 +1,8 @@
 package com.humanfactor.emf.repository.validate;
 
 import com.humanfactor.emf.repository.model.ContainmentFacts;
+import com.humanfactor.emf.repository.model.KeyFacts;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -45,7 +47,7 @@ import java.util.Set;
  * by one validator. {@link ConformanceSchemaCodec} moves it over the wire, and the fields are what the rules
  * consult — no more, so that a rule and its input cannot drift apart.
  */
-public final class ConformanceSchema implements ContainmentFacts {
+public final class ConformanceSchema implements ContainmentFacts, KeyFacts {
 
     /** What kind of thing a feature holds, which decides which of a {@code ModelElement}'s four stores it is in. */
     public enum FeatureKind {
@@ -184,6 +186,7 @@ public final class ConformanceSchema implements ContainmentFacts {
     private final String metamodelId;
     private final Map<String, SchemaClass> classes;
     private final Set<String> ambiguous;
+    private final Set<String> keyAttributes;
 
     /**
      * @param metamodelId the project's metamodel id, which appears in messages so a reader knows which schema
@@ -196,6 +199,13 @@ public final class ConformanceSchema implements ContainmentFacts {
         this.metamodelId = metamodelId == null ? "" : metamodelId;
         this.classes = Map.copyOf(classes == null ? Map.of() : classes);
         this.ambiguous = Set.copyOf(ambiguous == null ? Set.of() : ambiguous);
+        Set<String> keyedBy = new HashSet<>();
+        for (SchemaClass declared : this.classes.values()) {
+            for (Feature feature : declared.checkedFeatures()) {
+                keyedBy.addAll(feature.eKeys());
+            }
+        }
+        this.keyAttributes = Set.copyOf(keyedBy);
     }
 
     public String metamodelId() {
@@ -227,29 +237,21 @@ public final class ConformanceSchema implements ContainmentFacts {
         return false;
     }
 
-    /** Whether any reference declares {@code eKeys}: what a caller asks before paying for anything keys need. */
-    public boolean declaresKeys() {
-        for (SchemaClass declared : classes.values()) {
-            for (Feature feature : declared.checkedFeatures()) {
-                if (!feature.eKeys().isEmpty()) {
-                    return true;
-                }
-            }
-        }
-        return false;
+    @Override
+    public Set<String> keyAttributes() {
+        return keyAttributes;
     }
 
-    /** {@code feature} of class {@code type} when it is a reference that declares keys, else {@code null}. */
-    Feature keyedList(String type, String feature) {
+    /** The keys of {@code feature} on class {@code type}; empty when it has none, or when this schema does not know. */
+    @Override
+    public List<String> eKeysOf(String type, String feature) {
         SchemaClass declared = classes.get(type);
-        if (declared != null) {
-            for (Feature candidate : declared.checkedFeatures()) {
-                if (candidate.name().equals(feature) && !candidate.eKeys().isEmpty()) {
-                    return candidate;
-                }
+        for (Feature candidate : declared == null ? List.<Feature>of() : declared.checkedFeatures()) {
+            if (candidate.name().equals(feature)) {
+                return candidate.eKeys();
             }
         }
-        return null;
+        return List.of();
     }
 
     /** Whether more than one package declares this simple name. */

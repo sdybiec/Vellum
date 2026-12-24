@@ -65,7 +65,6 @@ public final class SchemaModelValidator implements ConformanceSchemaSource {
     private final ConformanceSchema schema;
     private final ModelElementId structureRoot;
     private final String containerFeature;
-    private final Set<String> keyAttributes = new HashSet<>(); // by name: every attribute some reference is keyed by
 
     /** A validator that expects no reserved structure — the shape for a project the host did not shape. */
     public SchemaModelValidator(ConformanceSchema schema) {
@@ -85,14 +84,6 @@ public final class SchemaModelValidator implements ConformanceSchemaSource {
         this.schema = Objects.requireNonNull(schema, "schema");
         this.structureRoot = structureRoot;
         this.containerFeature = containerFeature == null ? "container" : containerFeature;
-        for (String name : schema.classNames()) {
-            ConformanceSchema.SchemaClass declared = schema.classNamed(name);
-            if (declared != null) {
-                for (ConformanceSchema.Feature feature : declared.checkedFeatures()) {
-                    keyAttributes.addAll(feature.eKeys());
-                }
-            }
-        }
     }
 
     /** The schema this validator enforces — what a caller reports when it wants to say which schema refused. */
@@ -120,7 +111,7 @@ public final class SchemaModelValidator implements ConformanceSchemaSource {
      * rule that cannot fire is no reason to validate every project again.
      */
     public static String rulesOf(ConformanceSchema schema) {
-        return schema.declaresKeys() ? "/eKeys" : "";
+        return schema.keyAttributes().isEmpty() ? "" : "/eKeys";
     }
 
     @Override
@@ -177,7 +168,7 @@ public final class SchemaModelValidator implements ConformanceSchemaSource {
             }
         }
         Set<ModelElementId> rekeyed = new HashSet<>();
-        if (!keyAttributes.isEmpty()) {
+        if (!schema.keyAttributes().isEmpty()) {
             collectRekeyed(change.operations(), rekeyed);
         }
         if (!structural.isEmpty() || !rekeyed.isEmpty()) {
@@ -240,7 +231,7 @@ public final class SchemaModelValidator implements ConformanceSchemaSource {
             if (op instanceof CompositeOperation composite) {
                 collectRekeyed(composite.subOperations(), into);
             } else if (op instanceof FeatureOperation feature && !(op instanceof ReferenceOperation)
-                    && keyAttributes.contains(feature.featureName())) {
+                    && schema.keyAttributes().contains(feature.featureName())) {
                 into.add(feature.modelElementId());
             }
         }
@@ -448,7 +439,7 @@ public final class SchemaModelValidator implements ConformanceSchemaSource {
                 case REFERENCE -> {
                     checkReference(project, element, elementId, feature, out);
                     if (!feature.eKeys().isEmpty()) {
-                        DuplicateKeys.check(project, element, feature, out);
+                        DuplicateKeys.check(project, element, feature.name(), feature.eKeys(), out);
                     }
                 }
                 default -> { }

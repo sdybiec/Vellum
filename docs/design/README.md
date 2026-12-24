@@ -310,12 +310,12 @@ same six-point structural contract (identity, type, features, containment, order
   uniqueness, order and feature-map groups, per type) handed to the merge and to commit validation, and a merge that
   runs on a copy-on-write neutral overlay whose validated result is applied to the live model as a diff. Proposes an
   order, the evidence each step needs, and four decisions it cannot make for itself.
-- **[ekeys-support.md](ekeys-support.md)** — *Supporting Ecore's `eKeys`.* (**partly built**) **Step 1 built: the
-  conformance schema carries `eKeys`, and commit validation reports two elements of one owner's list with the same key.** A
-  project that refuses violations refuses only the duplicates a commit introduces, since the rule reaches a project by a
-  server upgrade. Not built: the merge asking about a duplicate two users made together. Runs Vellum's own key rule beside
-  EMF's validator and shows where they part (the owner's scope, composite keys, renames), rejects treating equal keys as
-  the same element, and leaves two decisions about unset keys.
+- **[ekeys-support.md](ekeys-support.md)** — *Supporting Ecore's `eKeys`.* (**built**) The conformance schema carries
+  `eKeys`; commit validation reports two elements of one owner's list with the same key, and a project that refuses
+  violations refuses only the duplicates a commit introduces; and a merge asks about a duplicate that two users' edits
+  make only together, which no comparison of their operations shows. Runs Vellum's older key rule beside EMF's validator
+  and shows where they part (the owner's scope, composite keys, renames), and rejects treating equal keys as the same
+  element.
 - **[server-metamodel-understanding.md](server-metamodel-understanding.md)** — *How far the server should understand
   the metamodel.* (**not built**) **A proposal, nothing built.** States what the server does with metamodels today —
   stores them as bytes, parses them only to project a neutral `ConformanceSchema` it validates against, and stamps

@@ -3,6 +3,7 @@ package com.humanfactor.emf.repository.clientkit.emf;
 import com.humanfactor.emf.repository.model.FeatureMapEntry;
 import com.humanfactor.emf.repository.model.InMemoryProject;
 import com.humanfactor.emf.repository.model.MapValue;
+import com.humanfactor.emf.repository.model.KeyFacts;
 import com.humanfactor.emf.repository.model.ModelElement;
 import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.model.Project;
@@ -616,6 +617,11 @@ public final class EmfProject implements Project {
         }
         EStructuralFeature f = eClass == null ? null : eClass.getEStructuralFeature(feature);
         return f instanceof EReference reference && reference.isContainment();
+    }
+
+    @Override
+    public KeyFacts keyFacts() {
+        return EmfKeys.of(List.of(metamodel), resource.getResourceSet());
     }
 
 
