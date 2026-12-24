@@ -82,6 +82,16 @@ the tag itself. In the Actions tab, run **release** on `main` with the tag, e.g.
 Run it on the commit the bump is on, so the gate passes; the commit is `main`'s head when the run starts.
 Pushing the tag yourself still works and remains the usual path.
 
+## If the run fails
+
+Open the failed run and choose **Re-run failed jobs**. It accepts the tag the first attempt created, uploads only
+the Maven modules GitHub Packages does not have yet, and goes on to the draft release. Don't delete the tag and don't
+start a new run: a new run refuses a tag that exists. Two failures need a person: a tag on a different commit, and a
+module that reached GitHub Packages in part, which the run names. Delete that version of that package, then re-run.
+
+This is for a failure that has nothing to do with the code, such as a lost download. If the code has to change, the
+fix is a new version.
+
 ## Rehearsing
 
 `workflow_dispatch` on the release workflow, with the tag as input and **publish** left unticked: it gates, verifies the reactor and

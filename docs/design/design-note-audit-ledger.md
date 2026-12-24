@@ -49549,3 +49549,28 @@ database change.
 commit this entry is in, beside the pull request's CI, and the release waits for both.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 43 ledger entries ago.
+
+## 2026-12-24 — Vellum 1.5.0 released, and a failed release can be finished
+
+**1.5.0 is released**, from `b2d55b00`: GitHub Packages, Maven Central, npm, the docs site and the GitHub release. It took
+two runs. The first passed its gate and its tests, created the tag, and then lost one plugin download from Maven Central in
+the first module of the deploy. Nothing was published, and the run still could not be repeated: re-running the job would
+have failed on the tag it had just created, and a new run refuses a tag that exists. A person deleted the tag by hand.
+
+**So a re-run now carries on.** `tools/release-resume.mjs` holds the decisions and `docs/design/ci.md`, "release.yml §9",
+says why each is as it is. A tag is accepted only on the same commit and only by a re-run; a new run for an existing tag
+is refused as before, and now says how to finish the old one. The modules GitHub Packages already has are left out, one
+that is there in part stops the run, and an earlier attempt's draft gets its assets again. `deployAtEnd` builds every
+module before uploading any.
+
+**Checked.** `release-resume.test.ts` has 13 tests, the tag ones against a real git remote with `gh` faked. Five
+injections each fail it: accepting a tag on another commit, accepting one from a fresh run, starting `ci` twice, treating
+a part-published module as done, and taking any error for "not there". A deploy into a folder publishes the same 64 files
+with and without `deployAtEnd`, and the tool's 29 modules are the 29 that deploy wrote. The deploy step's own shell was run against fakes for
+a first attempt, a failed lookup, nothing left and some left. The first draft of that step piped the lookup into `tee`,
+where its failure would have read as nothing left to publish; no test would have caught that, the reading did.
+
+**What this cannot say.** No real release has been resumed. GitHub Packages' answers are assumed to be 200 for a file it
+has and 404 for one it lacks; a rehearsal now asks it, and is run from this branch before the pull request.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 44 ledger entries ago.

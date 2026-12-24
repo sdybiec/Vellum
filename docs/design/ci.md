@@ -738,6 +738,28 @@ by unzipping an attached asset, and a consumer who needs it before someone press
 the same zip from the workflow run. If that ever stops being true -- an updatesite served from the
 latest release, say -- this is the line to revisit.
 
+### release.yml §9
+
+Above: `- name: Publish the Maven artifacts`
+
+A run that fails part-way is finished by **re-running it**, and `tools/release-resume.mjs` decides what the re-run
+does with what the failed attempt left. v1.5.0's first run is why: it lost one plugin download from Maven Central
+just after creating the tag. The publish job's re-run would then have failed creating the tag again, and a new
+dispatch refused a tag that exists, so a person had to delete the tag to repeat a run that had published nothing.
+
+- **The tag** is accepted when it is on this very commit and this is a re-run (`GITHUB_RUN_ATTEMPT` above 1). On
+  another commit, or for a fresh dispatch, it is refused as before.
+- **The modules** GitHub Packages already has are left out, because it refuses the same version twice. A re-run
+  installs first, then asks for every file each module installed. A module that is there in part stops the run: it can
+  be neither uploaded nor skipped. The first attempt asks nothing.
+- **The draft release** of an earlier attempt gets the assets again instead of a second draft beside it.
+
+`deployAtEnd` narrows the window as well: every module is built before the first is uploaded, so a failed build or
+download leaves nothing on GitHub Packages. It uploads the same files as before.
+
+A rehearsal asks GitHub Packages the same question and publishes nothing, so the asking is not first tried when a
+release has already gone wrong.
+
 ## starter-template.yml
 
 ### starter-template.yml §1

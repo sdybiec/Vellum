@@ -45,10 +45,7 @@ jobs:
             echo "::error::a dispatched release must run on main, not $GITHUB_REF; untick publish to rehearse"
             exit 1
           fi
-          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
-            echo "::error::$TAG already exists; a version is released once"
-            exit 1
-          fi
+          node tools/release-resume.mjs check
 
   verify:
     needs: gate
@@ -92,17 +89,26 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$TAG" -m "Vellum ${TAG#v}" "$GITHUB_SHA"
-          git push origin "refs/tags/$TAG"
-          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/dispatches" -f ref="$TAG"
-          echo "::notice::created $TAG on $GITHUB_SHA and started ci on it"
+          node tools/release-resume.mjs tag
 
+      # Why: docs/design/ci.md, "release.yml §9".
       - name: Publish the Maven artifacts
         if: env.DRY_RUN != 'true'
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: mvn -B -ntp -DskipTests -Dproject.build.outputTimestamp="$SOURCE_TIMESTAMP" deploy
+        run: |
+          only=()
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ]; then
+            mvn -B -ntp -DskipTests -Dproject.build.outputTimestamp="$SOURCE_TIMESTAMP" install
+            node tools/release-resume.mjs packages > packages.txt      # not piped: a pipe would hide its failure
+            cat packages.txt
+            remaining=$(sed -n 's/^remaining=//p' packages.txt)
+            if [ -z "$remaining" ]; then exit 0; fi
+            only=(-pl "$remaining")
+          fi
+          mvn -B -ntp -DskipTests -Dproject.build.outputTimestamp="$SOURCE_TIMESTAMP" \
+              -DdeployAtEnd=true "${only[@]}" deploy
 
       # Why: docs/design/ci.md, "release.yml §6".
       - name: Build the SDK p2 repository and the products
@@ -138,6 +144,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
+            gh release upload "$TAG" release-assets/* --clobber      # an earlier attempt's draft
+            exit 0
+          fi
           gh release create "$TAG" release-assets/* \
             --verify-tag \
             --draft \
@@ -149,7 +159,11 @@ jobs:
 
       - name: Rehearsal summary
         if: env.DRY_RUN == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # The question a re-run asks GitHub Packages, asked here so a rehearsal proves it gets an answer.
+          node tools/release-resume.mjs packages
           echo "Dry run for $TAG — gate passed, reactor verified, artifacts built, nothing published." \
             >> "$GITHUB_STEP_SUMMARY"
           ls release-assets >> "$GITHUB_STEP_SUMMARY"
