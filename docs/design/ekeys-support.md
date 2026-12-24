@@ -2,7 +2,7 @@
 
 *For anyone deciding whether Vellum should honour the keys a metamodel declares on a reference, and where.*
 
-**Status:** proposed, 2026-12-24. Nothing here is built. It revisits one verdict in
+**Status:** proposed, 2026-12-24; its first decision taken the same day (§5). Nothing here is built. It revisits one verdict in
 [metamodel-aware-merging.md](metamodel-aware-merging.md) §8, which declined a `key` field for the conformance schema,
 and it is written against [ADR 0021](../adr/0021-the-boundary-of-the-conformance-schema.md)'s rule for admitting one.
 
@@ -102,8 +102,8 @@ Three details:
 
 ### 4.2 Validation
 
-A new rule, `duplicate-key`, on the element that owns the list. It follows the project's posture like other rules:
-recorded by default, refused where the project refuses.
+A new rule, `duplicate-key`, on the element that owns the list. It is recorded by
+default. Where the project refuses violations, only a duplicate the commit **introduces** is refused (decided, §5).
 
 **The incremental pass needs one addition.** Validation looks at the elements a commit touched. Renaming a book touches
 the book, but the violation is on the library. So an edit to an attribute that is a key of some reference must also bring
@@ -120,7 +120,17 @@ not pay today. It must be limited to edits of key attributes, and measured on th
   `SchemaModelValidator` must return a new value when this rule lands, which `ConformanceWatermark`'s javadoc already
   asks of any validator that changes what it checks.
 
-Fixing the second makes the first certain rather than occasional, so decision 1 below has to be taken before this ships.
+Fixing the second would make the first certain rather than occasional: a new provenance leaves every head unproven, so the
+next commit is validated in full. That is why refusal is limited to introduced duplicates.
+
+**What "introduced" means.** Two elements of one owner's list have equal keys after the commit, and before it they were not
+both in that list with equal keys. The pair is what is compared, not the count, so a commit that mends one duplicate and
+makes another is refused for the one it makes. A third element added to an old duplicate is refused, because its pairs are
+new. The rest are recorded and refuse nothing.
+
+So the refusing path has to compare the affected lists with the same lists at the base, which other rules do not do. It
+must also keep an old duplicate from refusing a commit when validation runs in full, and must not count a head that holds
+one as proven conformant.
 
 ### 4.3 The merge
 
@@ -157,12 +167,11 @@ and replaces none.
 
 `EcoreToRubric` goes on dropping compound keys until Rubric can state them. That is a change to its grammar, and separate.
 
-## 5. Decisions this note cannot make
+## 5. Decisions: one taken, two open
 
-1. **Old duplicates on a refusing project.** Refuse only the duplicates a commit introduces, as the containment-loop check
-   does, or refuse all, as every other metamodel rule does? *Recommended: only introduced ones.* The rule arrives by
-   upgrade, not by anyone's edit, and should not stop unrelated work. The cost is that this rule differs from its
-   neighbours.
+1. **Old duplicates on a refusing project. Decided 2026-12-24: refuse only the duplicates a commit introduces**, as the
+   containment-loop check does, and not all of them, as other metamodel rules do. The rule arrives by upgrade, not by
+   anyone's edit, and should not stop unrelated work. The cost is that this rule differs from its neighbours.
 2. **Unset keys.** EMF counts two elements with no key values as duplicates. *Recommended:* validation agrees with EMF,
    and the merge ignores a key that is wholly unset. Two users who each add a blank row have not disagreed about anything.
    The cost is that on a refusing project their merged commit can still be refused.
@@ -173,7 +182,7 @@ and replaces none.
 
 | step | what | evidence it needs |
 | --- | --- | --- |
-| 1 | schema field, projection, codec, `duplicate-key` rule, new provenance | the rule agrees with `validate_EveryKeyUnique` on generated models, composites included; a rename is caught incrementally; an old proof is not trusted; the cost of a key-attribute commit on the large model |
+| 1 | schema field, projection, codec, `duplicate-key` rule, new provenance | the rule agrees with `validate_EveryKeyUnique` on generated models, composites included; a rename is caught incrementally; an old proof is not trusted; on a refusing project an old duplicate stops no commit and a new one does; the cost of a key-attribute commit on the large model |
 | 2 | the merge's check, desktop and browser | each bold row of §2 as a two-client test, on live and plain models; different owners do not conflict; the convergence tests with a keyed list in the generator; merge time unchanged where nothing is keyed |
 | 3 | documentation | a docs-site section that says which of the two key rules to use |
 

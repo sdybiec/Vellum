@@ -314,7 +314,8 @@ same six-point structural contract (identity, type, features, containment, order
   Runs Vellum's own key rule beside EMF's validator and shows where they part: the owner's scope, composite keys and
   renames. Recommends carrying `eKeys` in the conformance schema, checking it at commit, and having the merge check the
   lists it has merged and ask about a duplicate two users made together; rejects treating equal keys as the same
-  element. Names what a server upgrade does to projects that already hold duplicates, and leaves three decisions.
+  element. Names what a server upgrade does to projects that already hold duplicates, and records
+  one decision (refuse only duplicates a commit introduces) with two open.
 - **[server-metamodel-understanding.md](server-metamodel-understanding.md)** — *How far the server should understand
   the metamodel.* (**not built**) **A proposal, nothing built.** States what the server does with metamodels today —
   stores them as bytes, parses them only to project a neutral `ConformanceSchema` it validates against, and stamps

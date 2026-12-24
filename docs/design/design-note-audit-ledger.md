@@ -49422,6 +49422,9 @@ sweep. Both are corrected in a commit of their own, and the row was replayed.
 **What it cannot say.** No option was prototyped. The scan a key-attribute commit would need and the merge's extra pass
 are unmeasured, and so is whether numbers and dates written by different clients compare equal as keys.
 
+**Decided the same day.** The owner chose that a project refusing violations refuses only the duplicates a commit
+introduces. The note defines the term by pairs. Its decisions about unset keys are still open.
+
 The note is indexed under conflict detection and merge as **not built**, has a card in the rendered index twin (its lock
 re-pointed to the README's new hash), and moves the header's counts to 112 files and 109 design notes.
 
