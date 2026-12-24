@@ -1,7 +1,7 @@
 # Design-note audit ledger
 
 **Status:** live · **Purpose:** track which documents have been read against the code, what was found, and
-what is still owed · **Coverage:** `docs/design/` holds 111 `.md` files. Three are not design notes and are named here so the count stays checkable: `README.md` (the index), `design-note-audit-ledger.md` (this file), and `verification-map.md` (a reference table, added while auditing the build). Of the 108 design notes that leaves, **all 108 are audited** and **0 notes outstanding** — the arithmetic is recomputed by [`LedgerCoverageTest`](../../repository-integration-tests/src/test/java/com/humanfactor/emf/repository/it/docs/LedgerCoverageTest.java), which fails the build the moment a note is added and left unplaced. (This sentence used to carry a breakdown of where those notes sit — so many in the table, so many reconciled, so many in dated entries. It is gone because it had drifted and nothing checked it: the parsed totals above are guarded, and a restated split beside them is a number that rots. Where any one note is placed is a search away.) The audited scope is those notes **plus the repo's two root documents**
+what is still owed · **Coverage:** `docs/design/` holds 112 `.md` files. Three are not design notes and are named here so the count stays checkable: `README.md` (the index), `design-note-audit-ledger.md` (this file), and `verification-map.md` (a reference table, added while auditing the build). Of the 109 design notes that leaves, **all 109 are audited** and **0 notes outstanding** — the arithmetic is recomputed by [`LedgerCoverageTest`](../../repository-integration-tests/src/test/java/com/humanfactor/emf/repository/it/docs/LedgerCoverageTest.java), which fails the build the moment a note is added and left unplaced. (This sentence used to carry a breakdown of where those notes sit — so many in the table, so many reconciled, so many in dated entries. It is gone because it had drifted and nothing checked it: the parsed totals above are guarded, and a restated split beside them is a number that rots. Where any one note is placed is a search away.) The audited scope is those notes **plus the repo's two root documents**
 (`README.md`, `IMPLEMENTATION.md`), **the operator docs in `docs/`**, **the 16 ADRs**, and **the spec
 citations carried in the Java source**, **the 16 module READMEs**, **the specification's prose**, **the two
 OpenAPI contracts**, **the package javadoc, CLI help text and npm manifests**, and **the Rubric grammar's two
@@ -49394,3 +49394,35 @@ server checks none. EMFStore's modifier may also remove a reservation; this cann
 still has no way to take a `FeatureConflictPolicy`, so a metamodel-derived one reaches it only through project settings.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 36 ledger entries ago.
+
+## 2026-12-24 — A design note on supporting Ecore's `eKeys`
+
+`ekeys-support.md`, written as a proposal; nothing in it is built. The owner asked what supporting `eKeys` would involve.
+
+**What was measured.** Vellum's own key rule and EMF's `validate_EveryKeyUnique` were run on the same cases, with a
+throwaway probe that is not in the tree. They part in both directions: Vellum's rule conflicts on one key under two
+owners, which EMF allows, and is silent on a rename to a key the other user adds, which EMF reports. So deriving the
+present rule from `eKeys`, the cheapest option, would be wrong both ways.
+
+**Corrections.** `metamodel-aware-merging.md` §8 said that the server enforces the settings' key rules at commit. It does
+not: `KeyedUniquenessConstraint` runs in the soft-conflict sweep and reports. The line is corrected where it stood. And in
+conversation, before the note, I said that an existing project would see no change until its schema was regenerated. The
+server derives the schema from the stored `.ecore`, so an upgrade is enough, and the note says what that does to a project
+that already holds duplicates: refused on every commit if its head is unproven, and missed if it was proven before the
+upgrade and the validator's provenance did not change.
+
+**A defect noticed and not fixed.** Two elements added with no key value conflict hard under `keyedBy`, while the sweep's
+check skips an unset key. Which of the two is right changes what conflicts, so the note leaves it as a decision.
+
+**Found on the way.** Running the document guards for this note showed that the commit before it, the conflict-rule
+plug-in, failed three of them: two rendered pages had not been reviewed against their notes, and the manifest row
+`opposite-overlay-reaches-the-detector` had lost its anchor. Only targeted tests had been run on that commit before its
+sweep. Both are corrected in a commit of their own, and the row was replayed.
+
+**What it cannot say.** No option was prototyped. The scan a key-attribute commit would need and the merge's extra pass
+are unmeasured, and so is whether numbers and dates written by different clients compare equal as keys.
+
+The note is indexed under conflict detection and merge as **not built**, has a card in the rendered index twin (its lock
+re-pointed to the README's new hash), and moves the header's counts to 112 files and 109 design notes.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 37 ledger entries ago.

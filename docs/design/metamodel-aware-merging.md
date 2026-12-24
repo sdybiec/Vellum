@@ -419,9 +419,12 @@ one-description goal of this note:
 - *Its meaning is not Ecore's.* Ecore's own key concept is `EReference.getEKeys()`. The derivation here uses the
   target class's `isID()` attribute, which in EMF is unique across a resource, not within one list, or an annotation.
   Projecting it under the name `key` would put a Vellum policy under an Ecore name.
-- *A neutral channel already exists.* Project settings carry key rules to every client, the server enforces them at
-  commit (`KeyedUniquenessConstraint`, through `ProjectSettings.declaresKeys`), and they override any derivation. A
-  schema `key` would be a third source of the same fact.
+- *A neutral channel already exists.* Project settings carry key rules to every client, the server reports duplicates
+  in its soft-conflict sweep (`KeyedUniquenessConstraint`, through `ProjectSettings.declaresKeys`), and they override any
+  derivation. A schema `key` would be a third source of the same fact. (*Corrected 2026-12-24:* this said the server
+  enforces them at commit. It refuses nothing on their account.)
+
+  *2026-12-24:* [ekeys-support.md](ekeys-support.md) proposes a different field, `eKeys`, with Ecore's own meaning.
 
   So keys stay in project settings. The open question is the browser, which does not apply settings to its conflict
   detector today; that is a wiring gap in `MergeCoreBundle`, closed by passing it the settings overlay, not by a schema
