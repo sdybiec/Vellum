@@ -29,7 +29,8 @@ import com.humanfactor.emf.repository.operation.FeatureTouch;
  * value at the server head.
  *
  * <p>An element whose {@code features} is empty was changed by both sides in different features, or as a whole on
- * one side (a deletion, a move) and in a feature on the other. A value the other side holds is converted as the model
+ * one side (a deletion, a move) and in a feature on the other, or conflicts by one of the application's own rules
+ * ({@code EmfWorkspace.reserving}), which can pair edits to different elements. A value the other side holds is converted as the model
  * mapper converts it: an attribute to its EMF value (the feature's default when unset), a reference to the objects
  * this model holds under the same ids, leaving out any it does not hold, because the other side created them. Map
  * and feature-map features report {@code null} as the other side's value, since there is no EMF form of one without

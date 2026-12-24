@@ -3,7 +3,7 @@ drawn_from:
   docs/Vellum-Specification.md: 308cc4cbbb884f80
   docs/design/the-conflict-inbox.md: 74721e800a2fdeee
   docs/design/sync-and-rebase.md: e85b3918a3700de1
-  docs/design/customizing-conflict-detection.md: 391e44fe5f8af8fe
+  docs/design/customizing-conflict-detection.md: 211e60a870fcbb71
   docs/design/reserved-settings-model.md: b189fa743f48bfce
 ---
 
@@ -95,11 +95,58 @@ FeatureConflictPolicy.builder().unordered("tags").keyedBy("books", "isbn").build
 
 Or derive it from the metamodel: `EmfModelMapper.conflictPolicy(ePackage)` reads unordered references from
 `isOrdered() == false` and keys from containment targets with an ID attribute. An `EAnnotation` with source
-`http://humanfactor.com/emf/conflict` overrides either.
+`http://humanfactor.com/emf/conflict` overrides either. Neither policy applies by itself: build the
+`SynchronizationController` with `new ConflictDetector(new FineGrainedConflictStrategy(policy))`. To have the rules
+apply in every client without code, put them in the project's settings, below.
 
 A duplicate key can also arrive across two *separate* commits, which no merge ever compares. The server checks for
 that too, for every key the project declares in its own settings, below. A key that only your metamodel declares is
 known to EMF clients alone, because the server holds no metamodel to read it from.
+
+## Conflict rules of your own
+
+Some rules are about your domain rather than a feature. Say only one document may be published at a time: two people
+publishing two different documents touch nothing in common, so no built-in rule pairs their edits. You can add one by
+saying what an edit *claims*. Two edits conflict where their claims do:
+
+<!-- source: repository-integration-tests/src/test/java/com/humanfactor/emf/repository/it/client/workspace/AWorkspacesOwnConflictRulesReachEverySyncTest.java#reserving -->
+```java
+/** One slot for the whole project: publishing any document claims it. */
+private record Publishing(ModelElementId document) implements Reservation {
+    @Override public Severity conflictsWith(Reservation other) {
+        return other instanceof Publishing p && !p.document.equals(document) ? Severity.HARD : Severity.NONE;
+    }
+
+    @Override public List<Object> keys() {
+        return List.of("publishing");
+    }
+}
+
+private static final ReservationContributor ONE_PUBLISHED = (operations, claims) -> {
+    for (AbstractOperation op : operations) {
+        if (op instanceof AttributeOperation a && a.featureName().equals("status")
+                && "published".equals(a.newValue())) {
+            claims.add(new Publishing(a.modelElementId()));
+        }
+    }
+};
+```
+
+Give the rule to the workspace, and every handle taken from it applies it to `conflicts`, `update`, `resolve`, `push`
+and `sync`:
+
+```java
+EmfWorkspace.of(conn).reserving(ONE_PUBLISHED).checkout("docs", metamodel);
+```
+
+- **A rule can raise a conflict, never hide one.** The built-in rules and the project's settings still apply.
+- **Claims are compared only when they share a key**, so give claims that can conflict the same `keys()`.
+- **Keeping your side does not undo theirs.** It puts your edits back on top of the server's version. If both documents
+  are then published, it is for the person or your code to put one back.
+- **It holds only in the clients that install it.** A browser, or a client without the rule, merges without it, and the
+  server does not check it. If the project's settings can say it, say it there.
+
+Without an `EmfWorkspace`, call `withReservations` on the `SynchronizationController` or the `WorkspaceSdk`.
 
 ## Settings that belong to the project
 

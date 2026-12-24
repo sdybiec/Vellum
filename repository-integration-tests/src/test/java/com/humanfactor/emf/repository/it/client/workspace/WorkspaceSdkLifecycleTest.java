@@ -20,6 +20,9 @@ import com.humanfactor.emf.repository.client.workspace.UserSession;
 import com.humanfactor.emf.repository.client.workspace.Workspace;
 import com.humanfactor.emf.repository.client.workspace.WorkspaceLocator;
 import com.humanfactor.emf.repository.client.workspace.WorkspaceSdk;
+import com.humanfactor.emf.repository.conflict.Reservation;
+import com.humanfactor.emf.repository.conflict.ReservationContributor;
+import com.humanfactor.emf.repository.conflict.Severity;
 import com.humanfactor.emf.repository.version.VersionId;
 
 import org.junit.jupiter.api.Test;
@@ -28,6 +31,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -93,6 +97,39 @@ class WorkspaceSdkLifecycleTest {
         assertEquals("Z", titleOf(sdk.use("a")));               // mutated the live model
         assertEquals(CommitResult.Status.COMMITTED, sdk.commit("a", "edit").status()); // recorded → committed
         sdk.close();
+    }
+
+    /** The application's own rules reach the spaces opened before they were added and the ones opened after. */
+    @Test void addedConflictRulesReachEverySpaceItsInboxAndItsMerge(@TempDir Path rootA, @TempDir Path rootB) {
+        newServer("s1");
+        WorkspaceSdk alice = WorkspaceSdk.open(rootA, provider);
+        alice.addServer("s1", "h", 1, Protocol.IN_PROCESS, "");
+        alice.share("s1", "proj", "a", book("A", "x"));
+        ReservationContributor anyEdit = (operations, claims) -> claims.add(new Reservation() {
+            @Override public Severity conflictsWith(Reservation other) {
+                return other.getClass() == getClass() ? Severity.HARD : Severity.NONE;
+            }
+
+            @Override public List<Object> keys() {
+                return List.of("any edit");
+            }
+        });
+        WorkspaceSdk bob = WorkspaceSdk.open(rootB, provider);
+        bob.addServer("s1", "h", 1, Protocol.IN_PROCESS, "");
+        bob.checkout("s1", "proj", "before");
+        bob.withReservations(anyEdit);
+        bob.checkout("s1", "proj", "after");
+
+        editTitle(alice.use("a"), "A", "B");
+        alice.commit("a", "title");
+
+        for (String space : List.of("before", "after")) {
+            bob.edit(space).setAttribute(BOOK, "author", "y"); // a different feature: no conflict without the rule
+            assertEquals(1, bob.conflicts(space).decisions().size(), space);
+            assertFalse(bob.resolve(space, new AbortOnHardConflictPolicy()).isMerged(), space);
+        }
+        alice.close();
+        bob.close();
     }
 
     @Test void resolveMergesIncomingWithLocalPending(@TempDir Path rootA, @TempDir Path rootB) {

@@ -5,12 +5,15 @@ import com.humanfactor.emf.repository.client.progress.Cancellation;
 import com.humanfactor.emf.repository.client.progress.ProgressSink;
 import com.humanfactor.emf.repository.client.workspace.ServerConnection;
 import com.humanfactor.emf.repository.clientkit.emf.NotificationChangeRecorder;
+import com.humanfactor.emf.repository.conflict.ReservationContributor;
 import com.humanfactor.emf.repository.model.Project;
 
 import org.eclipse.emf.ecore.EPackage;
 import org.eclipse.emf.ecore.xmi.XMIResource;
 
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
@@ -54,6 +57,9 @@ public final class EmfWorkspace {
     /** Whether the user has asked a share to stop, or {@code Cancellation.NONE}. See {@link #stoppableBy}. */
     private final Cancellation stop;
 
+    /** The application's own conflict rules, given to every handle. See {@link #reserving}. */
+    private final List<ReservationContributor> reservations;
+
     private EmfWorkspace(ServerConnection connection, String clientId, Clock clock,
                          Function<XMIResource, ChangeRecorder> recording, String declaredMetamodelId) {
         this(connection, clientId, clock, recording, declaredMetamodelId, ProgressSink.NONE);
@@ -62,12 +68,12 @@ public final class EmfWorkspace {
     private EmfWorkspace(ServerConnection connection, String clientId, Clock clock,
                          Function<XMIResource, ChangeRecorder> recording, String declaredMetamodelId,
                          ProgressSink progress) {
-        this(connection, clientId, clock, recording, declaredMetamodelId, progress, Cancellation.NONE);
+        this(connection, clientId, clock, recording, declaredMetamodelId, progress, Cancellation.NONE, List.of());
     }
 
     private EmfWorkspace(ServerConnection connection, String clientId, Clock clock,
                          Function<XMIResource, ChangeRecorder> recording, String declaredMetamodelId,
-                         ProgressSink progress, Cancellation stop) {
+                         ProgressSink progress, Cancellation stop, List<ReservationContributor> reservations) {
         this.connection = connection;
         this.clientId = clientId;
         this.clock = clock;
@@ -75,6 +81,7 @@ public final class EmfWorkspace {
         this.declaredMetamodelId = declaredMetamodelId;
         this.progress = progress == null ? ProgressSink.NONE : progress;
         this.stop = stop == null ? Cancellation.NONE : stop;
+        this.reservations = reservations;
     }
 
     /**
@@ -94,7 +101,8 @@ public final class EmfWorkspace {
      * {@code ServerConnection.checkout(String, WorkCounter)} says why the second is not a gap.
      */
     public EmfWorkspace reportingTo(ProgressSink sink) {
-        return new EmfWorkspace(connection, clientId, clock, recording, declaredMetamodelId, sink, stop);
+        return new EmfWorkspace(connection, clientId, clock, recording, declaredMetamodelId, sink, stop,
+                reservations);
     }
 
     /**
@@ -112,7 +120,46 @@ public final class EmfWorkspace {
      */
     public EmfWorkspace stoppableBy(Cancellation cancellation) {
         return new EmfWorkspace(connection, clientId, clock, recording, declaredMetamodelId, progress,
-                cancellation);
+                cancellation, reservations);
+    }
+
+    /**
+     * The same workspace, whose handles also apply the application's own <b>conflict rules</b>: each contributor maps
+     * an operation to the {@link com.humanfactor.emf.repository.conflict.Reservation}s it claims, and an edit here
+     * conflicts with an edit there where their claims do. {@link EmfWorkspaceProject#conflicts()}, {@code update},
+     * {@code resolve}, {@code push} and {@code sync} all apply them. Rules already added are kept.
+     *
+     * <pre>{@code
+     * // Any two concurrent edits of one document's status conflict, even to the same value.
+     * record StatusEdit(ModelElementId document) implements Reservation {
+     *     public Severity conflictsWith(Reservation other) {
+     *         return equals(other) ? Severity.HARD : Severity.NONE;
+     *     }
+     *     public List<Object> keys() { return List.of(document); }
+     * }
+     *
+     * EmfWorkspace.of(conn).reserving((operations, claims) -> {
+     *     for (AbstractOperation op : operations)
+     *         if (op instanceof AttributeOperation a && a.featureName().equals("status"))
+     *             claims.add(new StatusEdit(a.modelElementId()));
+     * });
+     * }</pre>
+     *
+     * <p>A rule can raise a conflict and never hide one, and the project's own settings still apply. Rules are code, so
+     * they hold only for the clients that install them: see
+     * {@link com.humanfactor.emf.repository.client.SynchronizationController#withReservations}.
+     */
+    public EmfWorkspace reserving(ReservationContributor... rules) {
+        List<ReservationContributor> all = new ArrayList<>(reservations);
+        all.addAll(List.of(rules));
+        return new EmfWorkspace(connection, clientId, clock, recording, declaredMetamodelId, progress, stop,
+                List.copyOf(all));
+    }
+
+    /** {@code handle}, with this workspace's conflict rules installed before anything syncs through it. */
+    private EmfWorkspaceProject ruled(EmfWorkspaceProject handle) {
+        handle.sync().controller().withReservations(reservations.toArray(new ReservationContributor[0]));
+        return handle;
     }
 
     /** Bind a connection with default identity ({@link #DEFAULT_CLIENT_ID}) and the system clock. */
@@ -157,7 +204,7 @@ public final class EmfWorkspace {
         // With progress and stop carried over: this used to drop both, so reportingTo(sink).recordedBy(r)
         // reported nothing, which the fluent shape gives a caller no reason to expect.
         return new EmfWorkspace(connection, clientId, clock,
-                Objects.requireNonNull(recording, "recording"), declaredMetamodelId, progress, stop);
+                Objects.requireNonNull(recording, "recording"), declaredMetamodelId, progress, stop, reservations);
     }
 
     /**
@@ -185,7 +232,7 @@ public final class EmfWorkspace {
      * does not.
      */
     public EmfWorkspace declaring(String metamodelId) {
-        return new EmfWorkspace(connection, clientId, clock, recording, metamodelId, progress, stop);
+        return new EmfWorkspace(connection, clientId, clock, recording, metamodelId, progress, stop, reservations);
     }
 
     /**
@@ -198,8 +245,8 @@ public final class EmfWorkspace {
 
     /** {@link #checkout(String, EPackage)} with an explicit resource URI name. */
     public EmfWorkspaceProject checkout(String projectId, EPackage metamodel, String resourceName) {
-        return EmfWorkspaceProject.checkout(connection, projectId, metamodel, resourceName, clientId, clock,
-                recording, declaredMetamodelId, progress);
+        return ruled(EmfWorkspaceProject.checkout(connection, projectId, metamodel, resourceName, clientId, clock,
+                recording, declaredMetamodelId, progress));
     }
 
     /**
@@ -230,8 +277,10 @@ public final class EmfWorkspace {
 
     /** {@link #resume(String, EPackage, KeptCopy)} with an explicit resource URI name. */
     public Resumed resume(String projectId, EPackage metamodel, KeptCopy kept, String resourceName) {
-        return EmfWorkspaceProject.resume(connection, projectId, metamodel, kept, resourceName, clientId, clock,
-                recording, declaredMetamodelId, progress);
+        Resumed resumed = EmfWorkspaceProject.resume(connection, projectId, metamodel, kept, resourceName, clientId,
+                clock, recording, declaredMetamodelId, progress);
+        ruled(resumed.project());
+        return resumed;
     }
 
     /** Publish {@code seed} as a new project and return an EMF-backed handle over it. */
@@ -246,8 +295,8 @@ public final class EmfWorkspace {
 
     /** {@link #createLocal(String, Project, EPackage)} with an explicit resource URI name. */
     public EmfWorkspaceProject createLocal(String projectId, Project seed, EPackage metamodel, String resourceName) {
-        return EmfWorkspaceProject.local(connection, projectId, seed, metamodel, resourceName, clientId, clock,
-                recording, declaredMetamodelId);
+        return ruled(EmfWorkspaceProject.local(connection, projectId, seed, metamodel, resourceName, clientId, clock,
+                recording, declaredMetamodelId));
     }
 
     public EmfWorkspaceProject share(String projectId, Project seed, EPackage metamodel, String message) {
@@ -257,7 +306,7 @@ public final class EmfWorkspace {
     /** {@link #share(String, Project, EPackage, String)} with an explicit resource URI name. */
     public EmfWorkspaceProject share(String projectId, Project seed, EPackage metamodel, String message,
                                      String resourceName) {
-        return EmfWorkspaceProject.share(connection, projectId, seed, metamodel, message, resourceName, clientId,
-                clock, recording, declaredMetamodelId, progress, stop);
+        return ruled(EmfWorkspaceProject.share(connection, projectId, seed, metamodel, message, resourceName, clientId,
+                clock, recording, declaredMetamodelId, progress, stop));
     }
 }

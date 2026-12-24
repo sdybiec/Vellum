@@ -16,7 +16,8 @@ import java.util.Set;
 /**
  * An inverted index over reservation keys — the O(n) candidate finder for {@link ConflictDetector#reservationBacked}
  * (the strategy-graded fast path). Each incoming op is indexed by the keys of its footprint under the
- * {@linkplain ReservationContributors#standard standard} vocabulary; a local op's candidates are the incoming ops
+ * {@linkplain ReservationContributors#standard standard} vocabulary, and under any rules added with
+ * {@link ConflictDetector#withReservations}; a local op's candidates are the incoming ops
  * that share at least one key.
  *
  * <p>The keying is a <b>sound over-approximation</b> (spec §8.2): every reservation exposes candidacy keys such
@@ -32,8 +33,10 @@ final class ReservationIndex {
     private final Map<AbstractOperation, Integer> position = new IdentityHashMap<>();
     private final List<ReservationContributor> contributors;
 
-    ReservationIndex(List<AbstractOperation> incoming, FeatureConflictPolicy policy) {
-        this.contributors = ReservationContributors.standard(policy);
+    ReservationIndex(List<AbstractOperation> incoming, FeatureConflictPolicy policy,
+                     List<ReservationContributor> added) {
+        this.contributors = new ArrayList<>(ReservationContributors.standard(policy));
+        this.contributors.addAll(added);
         for (int idx = 0; idx < incoming.size(); idx++) {
             AbstractOperation op = incoming.get(idx);
             position.put(op, idx);
@@ -67,15 +70,20 @@ final class ReservationIndex {
     }
 
     private static Set<Object> keysOf(AbstractOperation op, List<ReservationContributor> contributors) {
+        Set<Object> keys = new HashSet<>();
+        for (Reservation reservation : claimsOf(op, contributors)) {
+            keys.addAll(reservation.keys());
+        }
+        return keys;
+    }
+
+    /** Everything {@code op} claims under {@code contributors}. */
+    static List<Reservation> claimsOf(AbstractOperation op, List<ReservationContributor> contributors) {
         List<AbstractOperation> primitives = flatten(op);
         List<Reservation> reservations = new ArrayList<>();
         for (ReservationContributor contributor : contributors) {
             contributor.contribute(primitives, reservations);
         }
-        Set<Object> keys = new HashSet<>();
-        for (Reservation reservation : reservations) {
-            keys.addAll(reservation.keys());
-        }
-        return keys;
+        return reservations;
     }
 }

@@ -16,6 +16,7 @@ import com.humanfactor.emf.repository.operation.AbstractOperation;
 import com.humanfactor.emf.repository.security.Credentials;
 import com.humanfactor.emf.repository.api.RepositoryEndpoint;
 import com.humanfactor.emf.repository.api.CheckoutResult;
+import com.humanfactor.emf.repository.conflict.ReservationContributor;
 import com.humanfactor.emf.repository.transport.http.client.RepositoryHttpClient;
 import com.humanfactor.emf.repository.version.Branch;
 import com.humanfactor.emf.repository.version.VersionId;
@@ -24,6 +25,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +49,7 @@ public final class WorkspaceSdk implements AutoCloseable {
 
     private final Map<String, ProjectSpace> openSpaces = new HashMap<>();
     private final Map<String, SynchronizationController> controllers = new HashMap<>();
+    private ReservationContributor[] reservations = {};
 
     public WorkspaceSdk(WorkspaceLocator locator, Workspace workspace, ConnectionProvider connections) {
         this(locator, workspace, connections, "vellum-client", Clock.systemUTC());
@@ -70,6 +73,19 @@ public final class WorkspaceSdk implements AutoCloseable {
     /** Locate the workspace at {@code root} with the default HTTPS connection provider (spec §11). */
     public static WorkspaceSdk open(Path root) {
         return open(root, ConnectionProvider.httpDefault());
+    }
+
+    /**
+     * Adds an application's own conflict rules to every project space opened through this SDK, already open ones
+     * included. Returns {@code this} for chaining; rules already added are kept. See
+     * {@link SynchronizationController#withReservations} for what a rule can do and which clients it holds for.
+     */
+    public WorkspaceSdk withReservations(ReservationContributor... rules) {
+        controllers.values().forEach(controller -> controller.withReservations(rules));
+        List<ReservationContributor> all = new ArrayList<>(List.of(reservations));
+        all.addAll(List.of(rules));
+        reservations = all.toArray(new ReservationContributor[0]);
+        return this;
     }
 
     // --- servers & sessions ---
@@ -158,7 +174,8 @@ public final class WorkspaceSdk implements AutoCloseable {
         ProjectSpace ps = locator.open(handle);              // base snapshot + replayed pending
         ServerConnection conn = connect(handle.origin().serverId());
         openSpaces.put(localName, ps);
-        controllers.put(localName, new SynchronizationController(conn.endpoint(), ps));
+        controllers.put(localName, new SynchronizationController(conn.endpoint(), ps)
+                .withReservations(reservations));
         return ps;
     }
 
@@ -270,13 +287,15 @@ public final class WorkspaceSdk implements AutoCloseable {
     public ConflictInbox conflicts(String localName) {
         ProjectSpace ps = use(localName);
         List<AbstractOperation> incoming = fetchIncoming(localName, ps); // the round trip, before the hop
-        return ps.onModelThread(() -> new ConflictSurface().inbox(ps.project(), ps.pendingOperations(), incoming));
+        return ps.onModelThread(() -> new ConflictSurface().withReservations(reservations)
+                .inbox(ps.project(), ps.pendingOperations(), incoming));
     }
 
     /** A speculative merge preview — mutates nothing (spec §8.5). */
     public MergePreview previewUpdate(String localName, HeadlessMergePolicy policy) {
         ProjectSpace ps = use(localName);
-        return new ConflictSurface().preview(ps.project(), ps.pendingOperations(), fetchIncoming(localName, ps), policy);
+        return new ConflictSurface().withReservations(reservations)
+                .preview(ps.project(), ps.pendingOperations(), fetchIncoming(localName, ps), policy);
     }
 
     private List<AbstractOperation> fetchIncoming(String localName, ProjectSpace ps) {
@@ -298,7 +317,8 @@ public final class WorkspaceSdk implements AutoCloseable {
         workspace.addHandle(handle);
         persist();
         openSpaces.put(localName, ps);
-        controllers.put(localName, new SynchronizationController(conn.endpoint(), ps));
+        controllers.put(localName, new SynchronizationController(conn.endpoint(), ps)
+                .withReservations(reservations));
         return ps;
     }
 

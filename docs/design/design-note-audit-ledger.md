@@ -49363,3 +49363,34 @@ The full sweep was not run for a commit that only moves version numbers; the pul
 for 1.1.2, 1.2.0 and 1.3.0.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 35 ledger entries ago.
+
+## 2026-12-24 — An application's own conflict rules reach real syncs
+
+The owner asked how Vellum does what EMFStore's reservation modifiers do. The answer found two notes ahead of the
+code. `reservation-conflict-detection.md` said that a custom `ReservationContributor` needed no change to the sync
+wiring; in fact `ReservationConflictDetector` is a type no sync takes, and the adapter it needed lost the project's order
+and key rules, which overlay a `FineGrainedConflictStrategy` only. And the docs site said a policy can be derived from
+the metamodel without saying that nothing applies it unless it is passed in.
+
+**The change.** `ConflictDetector.withReservations` adds rules to the detector a sync already has and takes the worse of
+the two verdicts, so a rule can raise a conflict and never hide one. `SynchronizationController`, `WorkspaceSdk`,
+`ControllerSyncGateway` and `ConflictSurface` take them too, and `EmfWorkspace.reserving` gives them to every handle:
+checked out, resumed, shared or local. Six methods, nothing removed. The compiled example on the docs site is a rule no
+built-in could state, because it pairs edits of different elements: one published document per project.
+
+**A refusal that was wrong, and was taken out.** The first version refused a controller whose update gate was the
+caller's own, on the reasoning that the gate would let through what the merge stops for. Seven faults were injected, and
+the one that left the gate without the rules was caught by nothing. Reading why: an update the gate lets through with
+edits pending is never applied raw. The merge integrates it, and a conflict there aborts with nothing applied. So the
+rules belong on the merge alone, any gate is safe, and the refusal, a mutable gate and a flag went away.
+
+**Falsified** in separate worktrees, each naming its own fault: the index without the added keys; the rules dropped under
+a project's settings; a rule allowed to lower a verdict; a resumed handle without them; the gateway's inbox without
+them; an SDK's open spaces without them; the controller's detector left as it was; the opposites overlay dropping them. No
+manifest row: each assertion names its defect directly, and the manifest's budget is for faults that decay in silence.
+
+**What it cannot say.** Rules are code and hold only in the clients that install them. A browser cannot take one, and the
+server checks none. EMFStore's modifier may also remove a reservation; this cannot, by design (spec §8.2). `EmfWorkspace`
+still has no way to take a `FeatureConflictPolicy`, so a metamodel-derived one reaches it only through project settings.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 36 ledger entries ago.

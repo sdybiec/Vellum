@@ -781,6 +781,7 @@ public final class com.humanfactor.emf.repository.conflict.ConflictDetector {
   public com.humanfactor.emf.repository.conflict.ConflictDetector(com.humanfactor.emf.repository.conflict.ConflictDetectionConfig);
   public static com.humanfactor.emf.repository.conflict.ConflictDetector reservationBacked(com.humanfactor.emf.repository.conflict.FeatureConflictPolicy);
   public static com.humanfactor.emf.repository.conflict.ConflictDetector reservationBacked(com.humanfactor.emf.repository.conflict.FeatureConflictPolicy, java.util.Set<java.lang.String>);
+  public com.humanfactor.emf.repository.conflict.ConflictDetector withReservations(com.humanfactor.emf.repository.conflict.ReservationContributor...);
   public com.humanfactor.emf.repository.conflict.ConflictDetectionConfig config();
   public com.humanfactor.emf.repository.conflict.ConflictDetector withFeaturePolicy(java.util.function.UnaryOperator<com.humanfactor.emf.repository.conflict.FeatureConflictPolicy>);
   public com.humanfactor.emf.repository.conflict.Severity conflicts(com.humanfactor.emf.repository.operation.AbstractOperation, com.humanfactor.emf.repository.operation.AbstractOperation);
@@ -3073,6 +3074,7 @@ public final class com.humanfactor.emf.repository.client.SynchronizationControll
   public com.humanfactor.emf.repository.client.SynchronizationController(com.humanfactor.emf.repository.api.RepositoryEndpoint, com.humanfactor.emf.repository.client.ProjectSpace, java.lang.String, com.humanfactor.emf.repository.client.ConflictDetection, java.lang.String);
   public com.humanfactor.emf.repository.client.SynchronizationController(com.humanfactor.emf.repository.api.RepositoryEndpoint, com.humanfactor.emf.repository.client.ProjectSpace, java.lang.String, com.humanfactor.emf.repository.conflict.ConflictDetector, java.lang.String);
   public com.humanfactor.emf.repository.client.SynchronizationController withMergeOpposites(java.util.Set<java.lang.String>);
+  public com.humanfactor.emf.repository.client.SynchronizationController withReservations(com.humanfactor.emf.repository.conflict.ReservationContributor...);
   public com.humanfactor.emf.repository.client.SynchronizationController withHealth(com.humanfactor.emf.repository.client.health.ClientHealth);
   public void recordRetriesExhausted();
   public void recordRetriesExhausted(java.lang.String, int);
@@ -3318,6 +3320,7 @@ public final class com.humanfactor.emf.repository.client.workspace.ConflictSurfa
   public com.humanfactor.emf.repository.client.workspace.ConflictSurface();
   public com.humanfactor.emf.repository.client.workspace.ConflictSurface withContainment(com.humanfactor.emf.repository.model.ContainmentPolicy);
   public com.humanfactor.emf.repository.client.workspace.ConflictSurface withOpposites(java.util.Set<java.lang.String>);
+  public com.humanfactor.emf.repository.client.workspace.ConflictSurface withReservations(com.humanfactor.emf.repository.conflict.ReservationContributor...);
   public java.util.Set<java.lang.String> opposites();
   public java.util.Optional<com.humanfactor.emf.repository.model.ContainmentPolicy> containment();
   public com.humanfactor.emf.repository.client.workspace.ConflictInbox inbox(com.humanfactor.emf.repository.model.Project, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
@@ -3601,6 +3604,7 @@ public final class com.humanfactor.emf.repository.client.workspace.WorkspaceSdk 
   public com.humanfactor.emf.repository.client.workspace.WorkspaceSdk(com.humanfactor.emf.repository.client.workspace.WorkspaceLocator, com.humanfactor.emf.repository.client.workspace.Workspace, com.humanfactor.emf.repository.client.workspace.ConnectionProvider, java.lang.String, java.time.Clock);
   public static com.humanfactor.emf.repository.client.workspace.WorkspaceSdk open(java.nio.file.Path, com.humanfactor.emf.repository.client.workspace.ConnectionProvider);
   public static com.humanfactor.emf.repository.client.workspace.WorkspaceSdk open(java.nio.file.Path);
+  public com.humanfactor.emf.repository.client.workspace.WorkspaceSdk withReservations(com.humanfactor.emf.repository.conflict.ReservationContributor...);
   public com.humanfactor.emf.repository.client.workspace.ServerInfo addServer(java.lang.String, java.lang.String, int, com.humanfactor.emf.repository.client.workspace.Protocol, java.lang.String);
   public com.humanfactor.emf.repository.client.workspace.UserSession login(java.lang.String, java.lang.String, java.lang.String, boolean);
   public com.humanfactor.emf.repository.client.ProjectSpace share(java.lang.String, java.lang.String, java.lang.String, com.humanfactor.emf.repository.model.Project);
@@ -5717,6 +5721,7 @@ public final class com.humanfactor.emf.repository.clientkit.sync.ControllerSyncG
   public com.humanfactor.emf.repository.client.SyncResults$SyncResult sync(com.humanfactor.emf.repository.change.LogMessage);
   public com.humanfactor.emf.repository.client.SyncResults$SyncResult sync(com.humanfactor.emf.repository.change.LogMessage, com.humanfactor.emf.repository.merge.HeadlessMergePolicy);
   public com.humanfactor.emf.repository.clientkit.sync.ControllerSyncGateway withContainment(com.humanfactor.emf.repository.model.ContainmentPolicy);
+  public com.humanfactor.emf.repository.clientkit.sync.ControllerSyncGateway withReservations(com.humanfactor.emf.repository.conflict.ReservationContributor...);
   public com.humanfactor.emf.repository.clientkit.sync.ControllerSyncGateway withOpposites(java.util.Set<java.lang.String>);
   public com.humanfactor.emf.repository.client.workspace.ConflictInbox conflicts();
   public com.humanfactor.emf.repository.client.SyncResults$UpdateResult resolveWith(com.humanfactor.emf.repository.merge.InteractiveMergePolicy$MergeChoicePrompt);
@@ -6394,6 +6399,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWor
   public static final java.util.function.Function<org.eclipse.emf.ecore.xmi.XMIResource, com.humanfactor.emf.repository.client.ChangeRecorder> NOTIFICATION_RECORDING;
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace reportingTo(com.humanfactor.emf.repository.client.progress.ProgressSink);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace stoppableBy(com.humanfactor.emf.repository.client.progress.Cancellation);
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace reserving(com.humanfactor.emf.repository.conflict.ReservationContributor...);
   public static com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace of(com.humanfactor.emf.repository.client.workspace.ServerConnection);
   public static com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace of(com.humanfactor.emf.repository.client.workspace.ServerConnection, java.lang.String, java.time.Clock);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace recordedBy(java.util.function.Function<org.eclipse.emf.ecore.xmi.XMIResource, com.humanfactor.emf.repository.client.ChangeRecorder>);
