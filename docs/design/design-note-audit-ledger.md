@@ -49515,4 +49515,37 @@ decides. `resume` behaves as before, on the code both now share (`fromCopy`).
 **What it cannot say.** The tests delete the project from an in-process service; no test here does it over HTTP. A copy
 without a lineage is refused rather than opened, because no server could ever confirm it.
 
-**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 41 ledger entries ago.
+## 2026-12-24 — An element I added was reported as deleted by them
+
+Found on the day 1.4.0 was released, by the first test in Bindery with a keyed metamodel. Two users each add a person with
+the same key. `EmfWorkspaceProject.conflicts()` listed the one I had just added as `deletedByThem`.
+
+**Why.** `EmfConflict.of` took "head does not hold it" for "they deleted it". Head does not hold an element I have added,
+either. The mistake is older than 1.4.0, but a conflict on an added element was hard to reach until a merge began to ask
+about `eKeys`, which makes it the ordinary case of two people adding the same thing.
+
+**What it did.** A host cannot offer to keep an element that is gone, so Bindery refused *Keep mine*, and where no choice
+was made it kept theirs: my new person was dropped, without a word that was true. Nothing on the server was affected.
+
+**The fix** asks the pending edits, which are the only thing that tells the two apart, and all of them, not only those in
+the conflict: an application's own rule can object to a later edit of an element an earlier one created. Two tests, both
+watched to fail first.
+
+**Why the tests here missed it.** Every conflict in `TwoUsersAreAskedAboutADuplicateKeyTest` was a rename, and
+`AMergeAsksAboutADuplicateKeyItWouldMakeTest` covers two additions, but below the layer that lists conflicts for a person.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 42 ledger entries ago.
+
+## 2026-12-24 — Vellum 1.5.0 prepared: opening a kept copy without the server, and a fix to 1.4.0
+
+`mvn -Pbump -Dnewversion=1.5.0 validate` moved every stated version from 1.4.0 to 1.5.0, and
+`java tools/ReleaseGate.java --tag v1.5.0` agrees.
+
+**Why a minor, on the day of 1.4.0.** The fix above was to go out as 1.4.1. Pull request #85 reached `main` first with
+`EmfWorkspace.openKept`, two new public methods, and new public API makes a minor here, as it did for 1.2.0. There is no
+database change.
+
+**Checked on the merged code**, which neither change had been: the two touch the same class. The full sweep runs on the
+commit this entry is in, beside the pull request's CI, and the release waits for both.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 43 ledger entries ago.

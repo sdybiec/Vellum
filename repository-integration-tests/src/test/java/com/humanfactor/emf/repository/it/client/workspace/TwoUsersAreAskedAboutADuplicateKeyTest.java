@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.humanfactor.emf.repository.change.LogMessage;
 import com.humanfactor.emf.repository.cli.InProcessServerConnection;
 import com.humanfactor.emf.repository.client.ProjectSpace;
+import com.humanfactor.emf.repository.clientkit.emf.EmfConflict;
 import com.humanfactor.emf.repository.clientkit.emf.EmfMetamodels;
 import com.humanfactor.emf.repository.clientkit.emf.EmfModelMapper;
 import com.humanfactor.emf.repository.clientkit.emf.EmfProject;
@@ -15,6 +16,9 @@ import com.humanfactor.emf.repository.clientkit.emf.workspace.EmfPushConflictExc
 import com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace;
 import com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject;
 import com.humanfactor.emf.repository.clientkit.sync.ControllerSyncGateway;
+import com.humanfactor.emf.repository.conflict.Reservation;
+import com.humanfactor.emf.repository.conflict.ReservationContributor;
+import com.humanfactor.emf.repository.conflict.Severity;
 import com.humanfactor.emf.repository.emf.EcoreConformance;
 import com.humanfactor.emf.repository.merge.PreferIncomingPolicy;
 import com.humanfactor.emf.repository.merge.PreferLocalPolicy;
@@ -31,11 +35,13 @@ import java.util.List;
 import org.eclipse.emf.common.util.URI;
 import org.eclipse.emf.ecore.EAttribute;
 import org.eclipse.emf.ecore.EClass;
+import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.EPackage;
 import org.eclipse.emf.ecore.EReference;
 import org.eclipse.emf.ecore.EStructuralFeature;
 import org.eclipse.emf.ecore.EcoreFactory;
 import org.eclipse.emf.ecore.EcorePackage;
+import org.eclipse.emf.ecore.util.EcoreUtil;
 import org.eclipse.emf.ecore.xmi.XMIResource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -117,6 +123,74 @@ class TwoUsersAreAskedAboutADuplicateKeyTest {
         assertEquals(1, gateway.conflicts().decisions().size());
         assertEquals(List.of(mine), gateway.conflicts().decisions().get(0).localOperations());
         assertEquals("P0", live.element(ModelElementId.fromString("p0")).getAttribute("name"), "the preview wrote");
+    }
+
+    /**
+     * An element I added is not one the other user deleted, though head holds neither. A host offers no "keep mine" for a
+     * deleted element, so calling mine deleted took the choice away and dropped it.
+     */
+    @Test void anElementIAddedIsNotReportedAsDeletedByThem() {
+        EmfWorkspaceProject bob = workspace("bob").checkout(PROJECT, PKG);
+        ada.edit(res -> hire(res, "Eve"));
+        ada.push("ada hires Eve");
+        bob.edit(res -> hire(res, "Eve"));
+        List<EObject> staff = staff(bob);
+        EObject mine = staff.get(staff.size() - 1);
+
+        List<EmfConflict> conflicts = bob.conflicts();
+        EmfConflict onMine = conflicts.stream().filter(c -> c.element() == mine).findFirst().orElseThrow();
+        assertFalse(onMine.deletedByThem(), "nobody deleted the person I added");
+        assertEquals(List.of(), onMine.features());
+        assertEquals(java.util.Set.of(bob.eObject("d")), onMine.linked(), "decided with the list it was added to");
+        assertTrue(bob.resolveKeepingTheirs(java.util.Set.of()).isMerged());
+        assertTrue(staff(bob).contains(mine));
+        assertEquals(5, staff(bob).size(), "keeping mine keeps both");
+    }
+
+    /** Created in one operation and named in another: the conflict's own operations do not say who made it. */
+    @Test void norIsOneCreatedByAnEarlierEditThanTheConflictingOne() {
+        ReservationContributor oneNote = (operations, claims) -> operations.forEach(op -> {
+            if (op instanceof AttributeOperation a && a.featureName().equals("note")) {
+                claims.add(new Note(a.modelElementId()));
+            }
+        });
+        EmfWorkspaceProject bob = workspace("bob").reserving(oneNote).checkout(PROJECT, PKG);
+        ada.edit(res -> res.getEObject("p0").eSet(feature("note"), "ada's"));
+        ada.push("ada");
+        bob.edit(res -> hire(res, "Fay"));
+        List<EObject> staff = staff(bob);
+        EObject mine = staff.get(staff.size() - 1);
+        bob.edit(res -> mine.eSet(feature("note"), "bob's"));
+
+        List<EmfConflict> conflicts = bob.conflicts();
+        assertEquals(1, conflicts.size(), conflicts::toString);
+        assertEquals(mine, conflicts.get(0).element());
+        assertFalse(conflicts.get(0).deletedByThem());
+    }
+
+    private record Note(ModelElementId on) implements Reservation {
+        @Override public Severity conflictsWith(Reservation other) {
+            return other instanceof Note n && !n.on.equals(on) ? Severity.HARD : Severity.NONE;
+        }
+
+        @Override public List<Object> keys() {
+            return List.of("note");
+        }
+    }
+
+    private static void hire(XMIResource res, String name) {
+        EObject person = EcoreUtil.create((EClass) PKG.getEClassifier("Person"));
+        person.eSet(feature("name"), name);
+        staffOf(res.getEObject("d")).add(person);
+    }
+
+    private static List<EObject> staff(EmfWorkspaceProject p) {
+        return staffOf(p.eObject("d"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<EObject> staffOf(EObject dept) {
+        return (List<EObject>) dept.eGet(dept.eClass().getEStructuralFeature("staff"));
     }
 
     // ---- harness ---------------------------------------------------------------------------------------------------------
