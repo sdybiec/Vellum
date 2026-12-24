@@ -2,7 +2,7 @@ Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: Vellum Minimal Model Editor (workbench shell)
 Bundle-SymbolicName: com.vellum.workbench.minimal;singleton:=true
-Bundle-Version: 1.4.0
+Bundle-Version: 1.5.0
 Automatic-Module-Name: com.vellum.workbench.minimal
 Bundle-Vendor: Human Factor
 Bundle-RequiredExecutionEnvironment: JavaSE-21

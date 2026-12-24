@@ -18,7 +18,7 @@ test("the URLs are the three stable ones, in load order", () => {
 
 test("the Maven build's hashed names are ordered bootstrap, JRE, engine", () => {
   const dir = dirWith([
-    "com.humanfactor.emf-vellum-engine-mergecore-1.4.0-077e.bundle.js",
+    "com.humanfactor.emf-vellum-engine-mergecore-1.5.0-077e.bundle.js",
     "org.kie.j2cl.tools-jre-v20260527-1-jszip-1bb1.bundle.js",
     "org.kie.j2cl.tools-bootstrap-v20260527-1-jszip-3eac.bundle.js",
     "mergecore.js",
@@ -27,7 +27,7 @@ test("the Maven build's hashed names are ordered bootstrap, JRE, engine", () => 
     assert.deepEqual(engineBundles(dir).map((f) => f.slice(dir.length + 1)), [
       "org.kie.j2cl.tools-bootstrap-v20260527-1-jszip-3eac.bundle.js",
       "org.kie.j2cl.tools-jre-v20260527-1-jszip-1bb1.bundle.js",
-      "com.humanfactor.emf-vellum-engine-mergecore-1.4.0-077e.bundle.js",
+      "com.humanfactor.emf-vellum-engine-mergecore-1.5.0-077e.bundle.js",
     ]);
   } finally { rmSync(dir, { recursive: true }); }
 });
