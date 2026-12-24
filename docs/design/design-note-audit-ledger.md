@@ -49498,3 +49498,21 @@ every project whose stored metamodel declares them, and a project that refuses v
 whose content this is, passed all 65 checks, and the pull request's CI is the check on the bump, as it was for 1.3.1.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 40 ledger entries ago.
+
+## 2026-12-24 — A kept copy opens when its project is gone: `EmfWorkspace.openKept`
+
+Asked for by Bindery's Vellum engine. A user saves uncommitted work, closes the document, and someone deletes the project.
+`resume` then finds that the server cannot name the copy's history, falls back to a checkout, and fails, so the work is on
+disk and nothing opens it, except with the server unreachable, when the same copy opens. `openKept` opens it on request:
+`resume`'s offline path, with no checkout behind it, its history unconfirmed, so its first sync still asks the server and
+sends nothing unless the server holds that history.
+
+**A new verb, not a new case in `resume`.** The first design had `resume` detect the missing project. Nothing on
+`RepositoryEndpoint` says a project is missing: `listProjects` is on `ProjectManagementEndpoint`, which an in-process
+connection does not offer, and it lists only what the caller may read. So the caller, who knows why it cannot resume,
+decides. `resume` behaves as before, on the code both now share (`fromCopy`).
+
+**What it cannot say.** The tests delete the project from an in-process service; no test here does it over HTTP. A copy
+without a lineage is refused rather than opened, because no server could ever confirm it.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 41 ledger entries ago.

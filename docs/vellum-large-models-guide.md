@@ -87,6 +87,9 @@ pointed at a server, it shares a synthetic library and launches twice, printing 
   file alone, at its own version and without catching up, and `historyUnconfirmed()` is true. The handle's first
   sync verb asks the server before anything is sent or applied, and throws `KeptHistoryDiffersException`,
   changing nothing, if the history is not the copy's. A record with no lineage still needs the server.
+- **`openKept` opens a copy the same way when you ask for it.** Use it when `resume` can't help and the user has
+  uncommitted work in the copy, such as when the project was deleted from the server: `resume` would try to check
+  the project out, and fail. There is no checkout to fall back to, so a copy that can't be read fails.
 - **Nothing read from the copy is recorded as an edit.** The catch-up applies through the same path an open
   handle uses for somebody else's commits.
 

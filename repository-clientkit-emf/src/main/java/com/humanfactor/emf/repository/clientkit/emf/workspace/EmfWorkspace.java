@@ -283,7 +283,34 @@ public final class EmfWorkspace {
         return resumed;
     }
 
-    /** Publish {@code seed} as a new project and return an EMF-backed handle over it. */
+    /**
+     * Open {@code projectId} from a kept copy alone, asking the server nothing: at the copy's own version, with any
+     * operations kept with it pending, exactly as {@link #resume(String, EPackage, KeptCopy) resume} opens it when
+     * the server cannot be reached.
+     *
+     * <p>For a caller that knows {@code resume} cannot use the copy, such as when the project was deleted from the
+     * server, and whose user still has uncommitted work in it: {@code resume} would check out instead, which fails
+     * when there is no project. The handle's history is {@linkplain EmfWorkspaceProject#historyUnconfirmed()
+     * unconfirmed}, so its first sync verb asks the server and throws {@link KeptHistoryDiffersException}, sending
+     * nothing, unless the server holds the copy's history after all. The copy's files are not changed.
+     *
+     * <p>There is no checkout to fall back to, so a copy that cannot be used fails.
+     *
+     * @throws IllegalArgumentException when the copy was kept for another project, or records no history, so that
+     *                                  the server could never confirm it
+     * @throws java.io.UncheckedIOException when the copy cannot be read
+     * @throws IllegalStateException    when the operations kept with the copy are not for it
+     */
+    public EmfWorkspaceProject openKept(String projectId, EPackage metamodel, KeptCopy kept) {
+        return openKept(projectId, metamodel, kept, projectId + ".xmi");
+    }
+
+    /** {@link #openKept(String, EPackage, KeptCopy)} with an explicit resource URI name. */
+    public EmfWorkspaceProject openKept(String projectId, EPackage metamodel, KeptCopy kept, String resourceName) {
+        return ruled(EmfWorkspaceProject.openKept(connection, projectId, metamodel, kept, resourceName, clientId,
+                clock, recording, declaredMetamodelId, progress));
+    }
+
     /**
      * A local project: {@code seed} as a model only this client holds, which it can edit, keep and resume without
      * the server, until {@link EmfWorkspaceProject#share(String)} publishes it under {@code projectId}. Nothing is
@@ -299,6 +326,7 @@ public final class EmfWorkspace {
                 recording, declaredMetamodelId));
     }
 
+    /** Publish {@code seed} as a new project and return an EMF-backed handle over it. */
     public EmfWorkspaceProject share(String projectId, Project seed, EPackage metamodel, String message) {
         return share(projectId, seed, metamodel, message, projectId + ".xmi");
     }

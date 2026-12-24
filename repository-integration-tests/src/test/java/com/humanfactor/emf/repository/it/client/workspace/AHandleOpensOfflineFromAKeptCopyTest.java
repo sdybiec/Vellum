@@ -167,6 +167,67 @@ class AHandleOpensOfflineFromAKeptCopyTest {
         assertFalse(again.historyUnconfirmed(), "confirmed when the copy was opened");
     }
 
+    @Test void aCopyOfADeletedProjectOpensFromItsFilesWithItsDraftAndSendsNothing() throws Exception {
+        KeptCopy kept = keptWithADraft();
+        service.deleteProject(PROJECT);
+        java.util.Map<String, String> before = files();
+        assertThrows(RuntimeException.class, () -> offline("ada").resume(PROJECT, metamodel, kept),
+                "resume has only a checkout to fall back to, and there is no project");
+
+        EmfWorkspaceProject again = offline("ada").openKept(PROJECT, metamodel, kept);
+
+        assertEquals("draft", titleOf(again, "b0"));
+        assertTrue(again.dirty());
+        assertTrue(again.historyUnconfirmed());
+        assertEquals(kept.version(), again.baseVersion());
+        assertThrows(KeptHistoryDiffersException.class, () -> again.push("to nowhere"));
+        assertThrows(KeptHistoryDiffersException.class, again::update);
+        assertEquals("draft", titleOf(again, "b0"));
+        assertTrue(again.dirty());
+        assertFalse(service.projects().contains(PROJECT), "nothing recreated the project");
+        assertEquals(before, files(), "the copy is as it was");
+
+        retitle(again, "b1", "still mine");
+        KeptCopy keptAgain = again.keepWithPending(dir.resolve("library.xmi"));
+        again.close();
+        EmfWorkspaceProject third = offline("ada").openKept(PROJECT, metamodel, keptAgain);
+        assertEquals("draft", titleOf(third, "b0"));
+        assertEquals("still mine", titleOf(third, "b1"));
+    }
+
+    @Test void openKeptAsksTheServerNothingAndItsFirstPushConfirmsAndSends() {
+        KeptCopy kept = keptWithADraft();
+        down[0] = true;
+        EmfWorkspaceProject again = offline("ada").openKept(PROJECT, metamodel, kept);
+        assertTrue(again.historyUnconfirmed());
+        down[0] = false;
+
+        again.push("ada's draft");
+
+        assertFalse(again.historyUnconfirmed());
+        assertEquals("draft", titleOf(workspace("bob").checkout(PROJECT, metamodel), "b0"));
+    }
+
+    @Test void openKeptFailsForACopyItCannotUse() throws Exception {
+        KeptCopy kept = keptWithADraft();
+        assertThrows(IllegalArgumentException.class, () -> offline("ada").openKept("other", metamodel, kept));
+        assertThrows(IllegalArgumentException.class, () -> offline("ada").openKept(PROJECT, metamodel,
+                new KeptCopy(PROJECT, kept.version(), kept.file(), null)));
+        java.nio.file.Files.writeString(kept.file(), "not XMI");
+        assertThrows(java.io.UncheckedIOException.class, () -> offline("ada").openKept(PROJECT, metamodel, kept));
+    }
+
+    /** Every file under {@link #dir} and its content. */
+    private java.util.Map<String, String> files() throws java.io.IOException {
+        java.util.Map<String, String> content = new java.util.TreeMap<>();
+        try (var all = java.nio.file.Files.walk(dir)) {
+            for (Path file : all.filter(java.nio.file.Files::isRegularFile).toList()) {
+                content.put(file.toString(), java.util.HexFormat.of().formatHex(java.nio.file.Files.readAllBytes(file)));
+            }
+        }
+        return content;
+    }
+
     // ---- fixtures ----------------------------------------------------------------------------------------
 
     /** Ada shares the library, retitles b0 to "draft" without committing, and keeps the copy with it. */
