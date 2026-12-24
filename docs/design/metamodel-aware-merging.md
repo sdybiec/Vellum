@@ -252,6 +252,7 @@ known, so a schema projected before this change encodes byte-identically and rea
 | a unique list names each target once | `duplicate-reference` |
 | a unique feature-map member holds each value once | `duplicate-feature-map-entry` |
 | a feature-map entry, a map key and a map value name elements that exist | `dangling-reference` |
+| no two elements of a list share its `eKeys` (added 2026-12-24, [ekeys-support.md](ekeys-support.md)) | `duplicate-key` |
 
 "A single-valued reference holds one value" needed nothing new: the existing upper-bound check already reports it.
 Incrementally, the scope widened in three ways: a reference edit's old and new targets are re-checked (the stale end
@@ -424,7 +425,7 @@ one-description goal of this note:
   derivation. A schema `key` would be a third source of the same fact. (*Corrected 2026-12-24:* this said the server
   enforces them at commit. It refuses nothing on their account.)
 
-  *2026-12-24:* [ekeys-support.md](ekeys-support.md) proposes a different field, `eKeys`, with Ecore's own meaning.
+  *2026-12-24:* [ekeys-support.md](ekeys-support.md) added a different field, `eKeys`, with Ecore's own meaning.
 
   So keys stay in project settings. The open question is the browser, which does not apply settings to its conflict
   detector today; that is a wiring gap in `MergeCoreBundle`, closed by passing it the settings overlay, not by a schema

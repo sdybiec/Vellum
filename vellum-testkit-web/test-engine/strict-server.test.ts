@@ -51,6 +51,21 @@ describe("a governed MemoryVellumServer", () => {
     expect(() => ws.server.commitAs(ws.projectId, [setRef("i0", "mentor", "i1")])).toThrow(ValidationError);
   });
 
+  it("refuses a duplicate key the commit introduces, and records one it found", async () => {
+    const schema = structuredClone(LIBRARY_SCHEMA) as typeof LIBRARY_SCHEMA;
+    (schema.c[0]!.f[1] as Record<string, unknown>).ek = ["title"]; // a library's items are told apart by title
+    const initial = library();
+    initial.elements[2]!.attributes = { title: { k: "s", v: "zero" } }; // i1 shares i0's title before anyone commits
+    const ws = await openTestWorkspace({ engine: engine(), initial, schema, conformance: "refuse" });
+
+    await ws.facade.edit([setAttr("i0", "title", "zero", "zero"), setAttr("i2", "title", "deux", "two")]);
+    await ws.facade.commit("work beside an old duplicate");
+    expect(ws.server.flagged.map((f) => f.violations.map((v) => v.code))).toEqual([["duplicate-key"]]);
+
+    await ws.facade.edit([setAttr("i2", "title", "zero", "deux")]);
+    await expect(ws.facade.commit("a third of the same title")).rejects.toThrow(/duplicate-key.*'i0', 'i1', 'i2'/s);
+  });
+
   it("needs the real engine to govern a project", () => {
     const server = new MemoryVellumServer();
     server.seedProject("proj", library());

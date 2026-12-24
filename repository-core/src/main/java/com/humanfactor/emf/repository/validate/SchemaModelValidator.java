@@ -101,7 +101,17 @@ public final class SchemaModelValidator implements ConformanceSchemaSource {
         // The schema is part of what proved a state, so a validator built from a different one is a different
         // validator. The id alone is not enough -- see RepositoryService.conformanceProof, which also folds in a
         // hash of the artifact, because an id can stay the same while the content changes.
-        return getClass().getName() + "/" + schema.metamodelId();
+        return getClass().getName() + "/" + schema.metamodelId() + rulesOf(schema);
+    }
+
+    /**
+     * What {@link #provenance} adds for a schema that is judged by a rule older releases did not have. A stored proof
+     * outlives the release that made it, so without this a head proven before {@code eKeys} were checked would go on
+     * vouching for duplicates nobody had looked for. Empty for a schema with no keys, whose old proofs still hold: a new
+     * rule that cannot fire is no reason to validate every project again.
+     */
+    public static String rulesOf(ConformanceSchema schema) {
+        return schema.keyAttributes().isEmpty() ? "" : "/eKeys";
     }
 
     @Override
@@ -131,11 +141,13 @@ public final class SchemaModelValidator implements ConformanceSchemaSource {
      *       may now break a local rule; plus</li>
      *   <li>when the change created or deleted anything, every element that <b>references</b> one of those ids,
      *       since only an existence or class change at the target can turn a valid reference into a dangling or
-     *       mistyped one.</li>
+     *       mistyped one; plus</li>
+     *   <li>when the change set an attribute some reference uses as a key, every element holding the changed one in such
+     *       a list, since the duplicate is the list's and the change never named it.</li>
      * </ul>
      *
-     * <p>So an attribute-only change costs work proportional to the change, and a <b>structural</b> one costs a
-     * scan of the whole state. That scan is the cost this design does not remove, only make non-promoting: it
+     * <p>So an attribute-only change costs work proportional to the change, and a <b>structural</b> one, or one that
+     * sets a key, costs a scan of the whole state. That scan is the cost this design does not remove, only make non-promoting: it
      * reads through {@link Project#elementForReading}, so it spends time and garbage and no residency.
      */
     @Override
@@ -155,10 +167,15 @@ public final class SchemaModelValidator implements ConformanceSchemaSource {
                 affected.add(id); // a deleted element is gone; its referrers carry the check instead
             }
         }
-        if (!structural.isEmpty()) {
+        Set<ModelElementId> rekeyed = new HashSet<>();
+        if (!schema.keyAttributes().isEmpty()) {
+            collectRekeyed(change.operations(), rekeyed);
+        }
+        if (!structural.isEmpty() || !rekeyed.isEmpty()) {
             for (ModelElementId id : resulting.elementIds()) {
                 ModelElement e = resulting.elementForReading(id);
-                if (e != null && referencesAny(e, structural)) {
+                if (e != null && (!structural.isEmpty() && referencesAny(e, structural)
+                        || !rekeyed.isEmpty() && holdsByKey(e, rekeyed))) {
                     affected.add(id);
                 }
             }
@@ -195,6 +212,9 @@ public final class SchemaModelValidator implements ConformanceSchemaSource {
                     // is where a half pair shows when the package did not release it, and the package never touched
                     // that element (design ledger, 2026-12-09: head held p4.left = p3 after p3.right was rewritten).
                     touched.addAll(op.involvedModelElements());
+                } else if (op instanceof ReparentOperation) {
+                    // A move is recorded against the child, and what it can break is the list it lands in.
+                    touched.addAll(op.involvedModelElements());
                 }
             } else if (op instanceof CreateDeleteOperation cd) {
                 for (ModelElement e : cd.elements()) {
@@ -203,6 +223,35 @@ public final class SchemaModelValidator implements ConformanceSchemaSource {
                 }
             }
         }
+    }
+
+    /** The elements whose value {@code operations} change for an attribute that is a key of some reference. */
+    private void collectRekeyed(List<AbstractOperation> operations, Set<ModelElementId> into) {
+        for (AbstractOperation op : operations == null ? List.<AbstractOperation>of() : operations) {
+            if (op instanceof CompositeOperation composite) {
+                collectRekeyed(composite.subOperations(), into);
+            } else if (op instanceof FeatureOperation feature && !(op instanceof ReferenceOperation)
+                    && schema.keyAttributes().contains(feature.featureName())) {
+                into.add(feature.modelElementId());
+            }
+        }
+    }
+
+    /** Whether a list of {@code owner} that declares keys holds one of {@code elements}. */
+    private boolean holdsByKey(ModelElement owner, Set<ModelElementId> elements) {
+        ConformanceSchema.SchemaClass declared = schema.classNamed(owner.type());
+        if (declared != null) {
+            for (ConformanceSchema.Feature feature : declared.checkedFeatures()) {
+                if (!feature.eKeys().isEmpty()) {
+                    for (ModelElementId held : owner.allReferences().getOrDefault(feature.name(), List.of())) {
+                        if (elements.contains(held)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -387,7 +436,12 @@ public final class SchemaModelValidator implements ConformanceSchemaSource {
                     checkMapEdges(project, element, elementId, feature.name(), out);
                 }
                 case ATTRIBUTE -> checkAttribute(element, elementId, feature, out);
-                case REFERENCE -> checkReference(project, element, elementId, feature, out);
+                case REFERENCE -> {
+                    checkReference(project, element, elementId, feature, out);
+                    if (!feature.eKeys().isEmpty()) {
+                        DuplicateKeys.check(project, element, feature.name(), feature.eKeys(), out);
+                    }
+                }
                 default -> { }
             }
         }

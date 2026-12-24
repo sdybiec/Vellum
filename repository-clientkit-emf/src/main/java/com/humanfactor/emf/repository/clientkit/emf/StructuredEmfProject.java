@@ -3,6 +3,7 @@ package com.humanfactor.emf.repository.clientkit.emf;
 import com.humanfactor.emf.repository.client.workspace.directory.Structure;
 import com.humanfactor.emf.repository.model.FileNodes;
 import com.humanfactor.emf.repository.model.InMemoryProject;
+import com.humanfactor.emf.repository.model.KeyFacts;
 import com.humanfactor.emf.repository.model.ModelElement;
 import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.model.Project;
@@ -276,6 +277,13 @@ public final class StructuredEmfProject implements Project {
             }
         }
         return false;
+    }
+
+    /** Every registered metamodel's: an element's type is one of theirs, or it is kept neutral and has no keys. */
+    @Override
+    public KeyFacts keyFacts() {
+        owned("keyFacts");
+        return EmfKeys.of(metamodels, null);
     }
 
 

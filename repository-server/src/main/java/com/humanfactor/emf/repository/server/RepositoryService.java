@@ -34,6 +34,7 @@ import com.humanfactor.emf.repository.validate.ConformanceSchema;
 import com.humanfactor.emf.repository.validate.ConformanceSchemaSource;
 import com.humanfactor.emf.repository.validate.ModelValidator;
 import com.humanfactor.emf.repository.validate.ContainmentLoops;
+import com.humanfactor.emf.repository.validate.DuplicateKeys;
 import com.humanfactor.emf.repository.validate.UnstoredFeatureWrites;
 import com.humanfactor.emf.repository.validate.Violation;
 import com.humanfactor.emf.repository.validation.CommitValidator;
@@ -804,6 +805,9 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
                     // in the validate block and reused by the write sites, so the proof a commit is judged
                     // against is exactly the one it records.
                     String proof = null;
+                    // Under REJECT, what is wrong with the state and not this commit's doing: duplicate keys it found
+                    // there (DuplicateKeys). Recorded once the version exists, and the version proves nothing.
+                    List<Violation> tolerated = List.of();
                     try (Span ignored = tracer.start("commit.validate")) {
                         // §14.1's structural trust boundary, on the UNADVANCED base, from the engine's id index
                         // rather than from a materialised project. The validator reads exactly one thing from a
@@ -849,8 +853,8 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
                             proof = conformanceProof(projectId, schema.get());
                             baseConformant = provenConformant(projectId, expectedBase, proof);
                             if (posture == ConformancePosture.REJECT) {
-                                enforceConformance(
-                                        schema.get(), resulting, cp, projectId, branchName, baseConformant);
+                                tolerated = enforceConformance(schema.get(), resulting, cp, projectId, branchName,
+                                        expectedBase, baseConformant);
                             }
                         }
                         // A move that leaves an element inside itself, refused on every governed project whatever its
@@ -915,9 +919,13 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
                                 : engine.commitMerge(projectId, branchName, mergedFrom, cp, log, prepared);
                     }
                     if (posture == ConformancePosture.REJECT) {
-                        // Validation passed above, so this new state is proven conformant: a later commit whose base is
-                        // this version may validate incrementally against it.
-                        recordConformant(projectId, created.id(), proof);
+                        if (tolerated.isEmpty()) {
+                            // Validation passed above, so this new state is proven conformant: a later commit whose
+                            // base is this version may validate incrementally against it.
+                            recordConformant(projectId, created.id(), proof);
+                        } else {
+                            recordFinding(projectId, branchName, created.id(), writer, tolerated);
+                        }
                     } else if (posture == ConformancePosture.FLAG) {
                         // Here rather than above, which is the whole of the FLAG posture: the version exists, so no
                         // verdict this reaches can refuse it, and a validator that throws cannot take a commit with it.
@@ -1141,15 +1149,35 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
         return UnstoredFeatureWrites.in(source.conformanceSchema(), cp.operations(), types::get);
     }
 
-    private void enforceConformance(ModelValidator schema, Project resulting, ChangePackage cp,
-                                    String projectId, String branchName, boolean baseConformant) {
-        List<Violation> violations = baseConformant ? schema.validate(resulting, cp) : schema.validate(resulting);
+    /**
+     * {@link ConformancePosture#REJECT}: refuses a change whose resulting state violates the metamodel, and returns what
+     * is wrong with the state that it does <em>not</em> refuse for. That is empty, or duplicate keys that were there
+     * before this change ({@link DuplicateKeys#refusing}).
+     */
+    private List<Violation> enforceConformance(ModelValidator schema, Project resulting, ChangePackage cp,
+                                               String projectId, String branchName, VersionId expectedBase,
+                                               boolean baseConformant) {
+        List<Violation> found = baseConformant ? schema.validate(resulting, cp) : schema.validate(resulting);
+        // The base was advanced in place to make `resulting`, so the state before the change is resolved again, and
+        // only when a duplicate key involves something the change names.
+        List<Violation> violations = DuplicateKeys.refusing(found, schema, resulting, cp.operations(),
+                () -> engine.resolve(projectId, expectedBase));
         if (!violations.isEmpty()) {
             LOG.warn("commit rejected project={} branch={} reason=non-conformant violations={}",
                     projectId, branchName, violations.size());
             throw new ValidationException("commit rejected: the change would violate the project metamodel ("
                     + violations.size() + " violation(s)): " + summarize(violations));
         }
+        return found;
+    }
+
+    /** Records that a version was accepted with {@code violations} in it: in the log, the metric and the report. */
+    private void recordFinding(String projectId, String branchName, VersionId version, WriterIdentity writer,
+                               List<Violation> violations) {
+        LOG.warn("commit accepted non-conformant project={} branch={} version={} writer={} violations={} {}",
+                projectId, branchName, version.value(), writer.owner(), violations.size(), summarize(violations));
+        if (metrics != null) metrics.recordConformanceFinding();
+        conformanceReport.record(projectId, branchName, version, writer, violations);
     }
 
     /**
@@ -1191,11 +1219,7 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
             recordConformant(projectId, created.id(), proof);
             return;
         }
-        LOG.warn("commit accepted non-conformant project={} branch={} version={} writer={} violations={} {}",
-                projectId, branchName, created.id().value(), writer.owner(), violations.size(),
-                summarize(violations));
-        if (metrics != null) metrics.recordConformanceFinding();
-        conformanceReport.record(projectId, branchName, created.id(), writer, violations);
+        recordFinding(projectId, branchName, created.id(), writer, violations);
     }
 
     /**
@@ -1307,6 +1331,12 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
         List<Violation> violations;
         try (Span ignored = tracer.start("conformance.dryRunValidate")) {
             violations = schema.get().validate(resulting);
+            if (posture == ConformancePosture.REJECT) {
+                // Under a posture that refuses, "violations" are the reasons for a refusal, so what the commit would
+                // tolerate is left out as it is there: a duplicate key that was there before the change.
+                violations = DuplicateKeys.refusing(violations, schema.get(), resulting, changePackage.operations(),
+                        () -> engine.resolve(projectId, expectedBase));
+            }
         }
         LOG.debug("conformance dry run project={} branch={} base={} owner={} violations={}",
                 projectId, branch, expectedBase.value(), owner, violations.size());
@@ -1381,11 +1411,7 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
             recordConformant(projectId, versionId, proof);
             return;
         }
-        LOG.warn("commit accepted non-conformant project={} branch={} version={} writer={} violations={} {}",
-                projectId, branchName, versionId.value(), writer.owner(), violations.size(),
-                summarize(violations));
-        if (metrics != null) metrics.recordConformanceFinding();
-        conformanceReport.record(projectId, branchName, versionId, writer, violations);
+        recordFinding(projectId, branchName, versionId, writer, violations);
     }
 
     /** A short, bounded rendering of conformance violations for a rejection message (first few, then an ellipsis). */

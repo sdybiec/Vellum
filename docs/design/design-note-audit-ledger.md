@@ -49429,3 +49429,55 @@ The note is indexed under conflict detection and merge as **not built**, has a c
 re-pointed to the README's new hash), and moves the header's counts to 112 files and 109 design notes.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 37 ledger entries ago.
+
+## 2026-12-24 — `eKeys` step 1: the schema carries them and commit validation checks them
+
+`ekeys-support.md` §8 describes what was built. In short: two elements of one owner's list with equal keys are
+`duplicate-key`; the default policy records it; a refusing one refuses only what the commit introduces, and the commit,
+the dry run, the desktop's gate and the testkit's server all ask `DuplicateKeys.refusing`.
+
+**Two things the note had wrong, both found by building.** It said that the codec's helper loses the order of a list. It
+returns a `LinkedHashSet`, and a fault injected to prove the new helper necessary was caught by nothing; the new helper
+was deleted. And it named renames as the only edit whose operation does not name the list. Moves are another:
+`ReparentOperation` is recorded against the child, and incremental validation had never re-checked the list a move lands
+in, for any rule. It does now.
+
+**Falsified**, each naming its own fault: keys decoded out of order; a move left out of the incremental scope; a rename left
+out; an old duplicate refused; a duplicate counted old because some other two shared a key; an old proof trusted; half a
+composite key projected; a tolerated state recorded as proven; the dry run refusing for an old duplicate; the desktop's
+gate not looking at the state before the edits. The last passed at first, because the test edited only an element outside
+the duplicate; it now edits one of the pair. No manifest row: each assertion names its defect.
+
+**What it cannot say.** The cost was measured on a plain in-memory project, not through a server. And step 1 alone leaves
+the trap the note describes: on a refusing project, two users' edits can merge into a duplicate that neither made, and the
+merged commit is refused with no question asked. Step 2 is what closes it.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 38 ledger entries ago.
+
+## 2026-12-24 — `eKeys` step 2: a merge asks about a duplicate key it would make
+
+`ekeys-support.md` §9 describes what was built: the merge is tried on a scratch overlay, and two elements that share a key
+there, and shared none in either side's own state, become a hard conflict before anything is decided.
+
+**A decision nobody would have been shown.** `ConflictSurface.inbox` merged a copy of the project. A live model's copy is
+neutral and knows no metamodel, so the sync would have stopped on a conflict while the inbox listed none. It merges on an
+overlay now, and so do its preview and `SpeculativeView`. Found by reading the callers, before a test showed it; the test
+fails on the old line.
+
+**Falsified**, each naming its own fault: a rename leading to no list; a duplicate either side already had being asked
+about; blank rows asked about; moves not seen; an unrelated key edit put in the decision; the merger not passing the keys
+on; the live model saying it has none; the inbox on a copy. Two passed at first, for want of a case where both sides
+make the same duplicate and one where a side has an unrelated key edit; both cases were added. Beside them, 4,000 random
+pairs of edits agree with an oracle.
+
+**A test that proved nothing for a moment.** The desktop test first shared its project without declaring the metamodel, so
+nothing governed it and the "refusing" server accepted a duplicate. The case that expected a refusal caught it.
+
+**Step 1 was not swept on its own.** Its sweep failed one check, the total of live browser checks in
+`verification-map.md`, which a new testkit test had moved; and shipping it without step 2 is what the note advises
+against. The two go in one pull request, after one sweep.
+
+**What it cannot say.** §9 lists it: an edit whose rejection exposes one's own duplicate is not asked about, and a plain
+project merged without its schema knows no keys.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 39 ledger entries ago.

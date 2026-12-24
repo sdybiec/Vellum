@@ -1,6 +1,8 @@
 package com.humanfactor.emf.repository.validate;
 
 import com.humanfactor.emf.repository.model.ContainmentFacts;
+import com.humanfactor.emf.repository.model.KeyFacts;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -45,7 +47,7 @@ import java.util.Set;
  * by one validator. {@link ConformanceSchemaCodec} moves it over the wire, and the fields are what the rules
  * consult — no more, so that a rule and its input cannot drift apart.
  */
-public final class ConformanceSchema implements ContainmentFacts {
+public final class ConformanceSchema implements ContainmentFacts, KeyFacts {
 
     /** What kind of thing a feature holds, which decides which of a {@code ModelElement}'s four stores it is in. */
     public enum FeatureKind {
@@ -111,17 +113,23 @@ public final class ConformanceSchema implements ContainmentFacts {
      *     {@code false} — unchecked — for an older schema
      * @param uniqueMembers for a {@link FeatureKind#FEATURE_MAP_GROUP}, the members that hold each value at most once:
      *     every reference member and every attribute member declared unique; empty otherwise, and for an older schema
+     * @param eKeys the attributes of the target class, in order, whose values together tell apart the elements of one
+     *     owner's list ({@code EReference.getEKeys()}); empty — unchecked — when there are none, when one of them is not
+     *     stored and so cannot be compared, and for an older schema
      *
-     * <h2>The last four are structural, and absent means unknown</h2>
-     * They were added on 2026-12-10 (design note {@code metamodel-aware-merging.md}, step 1) so commit validation can
+     * <h2>The last five are structural, and absent means unknown</h2>
+     * The first four were added on 2026-12-10 (design note {@code metamodel-aware-merging.md}, step 1) so commit validation can
      * check a model's structure as well as its values. Each one's default says "not known", never "known to be
      * false": a schema projected before them, or decoded from bytes that do not carry them, checks exactly what it
-     * checked before. The eleven-argument constructor is that default.
+     * checked before. The eleven-argument constructor is that default. {@code eKeys} followed on 2026-12-24
+     * ({@code ekeys-support.md}), with Ecore's meaning and nothing else: not an {@code isID()} attribute, and not a
+     * project's own key setting, which is unique across the project.
      */
     public record Feature(String name, FeatureKind kind, int lowerBound, int upperBound, boolean many,
                           String typeName, ValueKind valueKind, List<String> enumLiterals,
                           boolean hasDefaultValue, boolean unsettable, String referenceType,
-                          boolean containment, String opposite, boolean unique, Set<String> uniqueMembers) {
+                          boolean containment, String opposite, boolean unique, Set<String> uniqueMembers,
+                          List<String> eKeys) {
 
         public Feature {
             Objects.requireNonNull(name, "name");
@@ -129,6 +137,16 @@ public final class ConformanceSchema implements ContainmentFacts {
             Objects.requireNonNull(valueKind, "valueKind");
             enumLiterals = List.copyOf(enumLiterals == null ? List.of() : enumLiterals);
             uniqueMembers = Set.copyOf(uniqueMembers == null ? Set.of() : uniqueMembers);
+            eKeys = List.copyOf(eKeys == null ? List.of() : eKeys);
+        }
+
+        /** A feature with no keys: what every schema carried before 2026-12-24. */
+        public Feature(String name, FeatureKind kind, int lowerBound, int upperBound, boolean many,
+                       String typeName, ValueKind valueKind, List<String> enumLiterals,
+                       boolean hasDefaultValue, boolean unsettable, String referenceType,
+                       boolean containment, String opposite, boolean unique, Set<String> uniqueMembers) {
+            this(name, kind, lowerBound, upperBound, many, typeName, valueKind, enumLiterals, hasDefaultValue,
+                    unsettable, referenceType, containment, opposite, unique, uniqueMembers, List.of());
         }
 
         /** A feature with no structural facts: what every schema carried before 2026-12-10. */
@@ -168,6 +186,7 @@ public final class ConformanceSchema implements ContainmentFacts {
     private final String metamodelId;
     private final Map<String, SchemaClass> classes;
     private final Set<String> ambiguous;
+    private final Set<String> keyAttributes;
 
     /**
      * @param metamodelId the project's metamodel id, which appears in messages so a reader knows which schema
@@ -180,6 +199,13 @@ public final class ConformanceSchema implements ContainmentFacts {
         this.metamodelId = metamodelId == null ? "" : metamodelId;
         this.classes = Map.copyOf(classes == null ? Map.of() : classes);
         this.ambiguous = Set.copyOf(ambiguous == null ? Set.of() : ambiguous);
+        Set<String> keyedBy = new HashSet<>();
+        for (SchemaClass declared : this.classes.values()) {
+            for (Feature feature : declared.checkedFeatures()) {
+                keyedBy.addAll(feature.eKeys());
+            }
+        }
+        this.keyAttributes = Set.copyOf(keyedBy);
     }
 
     public String metamodelId() {
@@ -209,6 +235,23 @@ public final class ConformanceSchema implements ContainmentFacts {
             }
         }
         return false;
+    }
+
+    @Override
+    public Set<String> keyAttributes() {
+        return keyAttributes;
+    }
+
+    /** The keys of {@code feature} on class {@code type}; empty when it has none, or when this schema does not know. */
+    @Override
+    public List<String> eKeysOf(String type, String feature) {
+        SchemaClass declared = classes.get(type);
+        for (Feature candidate : declared == null ? List.<Feature>of() : declared.checkedFeatures()) {
+            if (candidate.name().equals(feature)) {
+                return candidate.eKeys();
+            }
+        }
+        return List.of();
     }
 
     /** Whether more than one package declares this simple name. */

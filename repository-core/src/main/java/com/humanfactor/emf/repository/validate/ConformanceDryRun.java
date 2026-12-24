@@ -43,7 +43,9 @@ import java.util.Objects;
  *
  * @param governed whether any validator covers the project at all — {@code false} means nothing was checked
  * @param enforced whether this writer's posture would <em>refuse</em> on a violation rather than record it
- * @param violations what the project's schema says is wrong with the resulting state; empty when it says nothing
+ * @param violations what the project's schema says is wrong with the resulting state; empty when it says nothing. When
+ *     {@code enforced}, only what the commit would be refused for: duplicate keys that were there before the change are
+ *     left out, as the commit does not refuse them ({@link DuplicateKeys})
  */
 public record ConformanceDryRun(boolean governed, boolean enforced, List<Violation> violations) {
 

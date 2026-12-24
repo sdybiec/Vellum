@@ -2,7 +2,8 @@
 
 *For anyone deciding whether Vellum should honour the keys a metamodel declares on a reference, and where.*
 
-**Status:** proposed, 2026-12-24; its first decision taken the same day (§5). Nothing here is built. It revisits one verdict in
+**Status:** built, 2026-12-24: the schema field and commit validation (§8), and the merge's check (§9). One question about
+unset keys in the older key rule is open (§5). It revisits one verdict in
 [metamodel-aware-merging.md](metamodel-aware-merging.md) §8, which declined a `key` field for the conformance schema,
 and it is written against [ADR 0021](../adr/0021-the-boundary-of-the-conformance-schema.md)'s rule for admitting one.
 
@@ -97,7 +98,8 @@ Three details:
 - A key attribute the neutral model does not store (derived, transient or volatile) cannot be compared. The projection
   then leaves the whole list empty, meaning *unknown*, instead of checking half a key.
 - The codec writes the field only when it is present, and readers ignore names they do not know, so older browsers and
-  older servers are unaffected. The list must be decoded as a list: the codec's existing `strings` helper returns a set.
+  older servers are unaffected. The order matters and is
+  kept.
 - The record's published constructor changes. The present one has to stay as an overload, as the eleven-argument one did.
 
 ### 4.2 Validation
@@ -149,12 +151,11 @@ with everything. So:
 4. Build the decisions from the enlarged set, and merge as today.
 
 Rejecting an operation can expose a new duplicate, for example when a rejected rename restores a key that a second local
-edit had reused. The check therefore runs once more on the final state. What it finds there is one side's own doing, and
-goes to validation.
+edit had reused. That one is not asked about: it is found by validation, as the user's own duplicate would be.
 
 The keys reach the merge the way containment does. A live EMF model answers from its own `EReference`; a plain project
 answers from the schema handed to the merger. A client without the schema merges as it does today. In a project where no
-reference has keys, the scratch pass must not run at all.
+reference has keys, the scratch pass does not run at all.
 
 A containment loop is handled by dropping the local move without asking. A duplicate key should not be: dropping would
 discard a new element the user typed in.
@@ -167,15 +168,16 @@ and replaces none.
 
 `EcoreToRubric` goes on dropping compound keys until Rubric can state them. That is a change to its grammar, and separate.
 
-## 5. Decisions: one taken, two open
+## 5. Decisions
 
 1. **Old duplicates on a refusing project. Decided 2026-12-24: refuse only the duplicates a commit introduces**, as the
    containment-loop check does, and not all of them, as other metamodel rules do. The rule arrives by upgrade, not by
    anyone's edit, and should not stop unrelated work. The cost is that this rule differs from its neighbours.
-2. **Unset keys.** EMF counts two elements with no key values as duplicates. *Recommended:* validation agrees with EMF,
-   and the merge ignores a key that is wholly unset. Two users who each add a blank row have not disagreed about anything.
-   The cost is that on a refusing project their merged commit can still be refused.
-3. **Should `keyedBy` stop conflicting on unset keys?** It does so today, and the sweep beside it does not. This is
+2. **Unset keys.** EMF counts two elements with no key values as duplicates. Built as recommended here, and easily changed:
+   validation agrees with EMF, and the merge does not ask about a key that is wholly unset, since two users who each add
+   a blank row have not disagreed about anything. The cost is that on a refusing project their merged commit is refused
+   until one row is filled in.
+3. **Open: should `keyedBy` stop conflicting on unset keys?** It does so today, and the sweep beside it does not. This is
    arguably a defect whether or not `eKeys` is supported, but fixing it changes what conflicts, so it is the owner's call.
 
 ## 6. Order of work and evidence
@@ -199,3 +201,86 @@ Each step can ship alone, with one condition: step 1 without step 2 leaves refus
   tested.
 - **Defaults.** EMF compares an unset attribute by its default value. The schema knows that a default exists, not what it
   is, so an unset key and one explicitly set to the default would differ here and be equal in EMF.
+
+## 8. As built: step 1 (2026-12-24)
+
+`ConformanceSchema.Feature.eKeys`, projected by `EcoreSchemas` and carried by the codec as `ek`; the rule and the refusal
+in `DuplicateKeys`; the code is `duplicate-key`.
+
+**Every place that decides a refusal decides it the same way**, through `DuplicateKeys.refusing`: a commit, a dry run, the
+desktop's optional pre-commit gate, and the engine's `judgeCommitJson`, which the testkit's server uses. Under a refusing
+policy a dry run lists only what the commit would be refused for. The state before the change is resolved a second time
+only when a duplicate involves an element the change names, so unrelated work beside an old duplicate does not pay for it.
+It does pay for full validation, since a head that holds a duplicate is never recorded as proven.
+
+**A gap found on the way.** A move is recorded against the element that moves, so incremental validation never looked at
+the list it landed in, for any rule. It now re-checks all three elements a move names. That also reaches the upper bound
+of the new list, which a move could exceed unseen.
+
+**Three choices the design left open:**
+
+- *Provenance changes only for a schema that declares keys.* A new rule that cannot fire is no reason to validate every
+  other governed project again after an upgrade.
+- *An array is not comparable.* EMF compares a `byte[]` by identity, so no two are ever equal there. Such a key leaves the
+  list unchecked, as an unstored one does.
+- *The message names the values of strings, integers and booleans only.* A floating-point number prints differently in the
+  browser, and the parity corpus compares messages.
+
+**Agreement with EMF.** `EKeysAgreeWithEmfTest` puts 300 random models through the real mapper and compares each list with
+`EObjectValidator`'s verdict: string, composite, enum and many-valued keys, unset and default values. They agree on all of
+them. §7's concern about defaults needs a client other than EMF to arise: EMF does not store an attribute that holds its
+default, unless it is unsettable.
+
+**Cost**, at 628,146 elements on a plain project, best of seven in one JVM:
+
+| what is validated | no keys declared | keys declared |
+| --- | --- | --- |
+| an edit of an ordinary attribute | under 0.1 ms | under 0.1 ms |
+| an edit of a key attribute | under 0.1 ms | 117 ms |
+| creating an element | 139 ms | 150 ms |
+| the whole project | 552 ms | 724 ms |
+
+Copying the project, which a validated commit already pays for, took 134 ms in the same run. So renaming something that is a
+key costs about what creating something does.
+
+**What step 1 cannot say.** `eKeys` on a feature map's members, or on a map, are not checked.
+
+## 9. As built: step 2 (2026-12-24)
+
+`DuplicatesOfTheMerge`, called by `Merger` before anything is decided. The keys come from `KeyFacts`: a live model answers
+from its metamodel (`Project.keyFacts`), and the browser's session hands its merger the schema (`Merger.withKeys`). Both
+derive a key in one place, `EmfKeys`.
+
+**The test is the server's.** Two elements conflict when they share a key in the merged list and shared none in either side's
+own state. That is simpler than §4.3's attribution of blame and replaces it: which operations are behind a pair decides
+only what the decision holds. A duplicate either side already had is not asked about.
+
+**The conflict inbox had to change.** The workbench's inbox, and previews, merged `current.copy()`. A live model's copy is a
+neutral project, which no longer knows its metamodel, so the sync would have stopped for a decision the inbox did not
+show. They now merge on an overlay of the live model, as the sync does. The same change lets the inbox see what the sync
+sees of containment loops.
+
+**What each answer means.** Taking theirs drops the edits behind the duplicate, and leaves one element with the key. Keeping
+mine keeps both elements: the decision is about my edits, and it does not delete someone else's work. On a refusing
+project that commit is then refused, by a message that names both elements and their key, until one is changed.
+
+**Checked** by `AMergeAsksAboutADuplicateKeyItWouldMakeTest`, whose last case compares 4,000 random pairs of edits with an
+oracle that shares none of the check's reasoning; by two desktop clients of a refusing server
+(`TwoUsersAreAskedAboutADuplicateKeyTest`); and by two browser workspaces on the real engine (`duplicate-keys.test.ts`).
+
+**Cost**, at 628,146 elements on a plain project, best of nine in one JVM:
+
+| both sides' edits | merge without keys | with keys |
+| --- | --- | --- |
+| no key and no keyed list touched by one of them | 0.1–1.9 ms | the same |
+| both add to a keyed list | 2.6 ms | 3.3 ms |
+| both set a key attribute | under 0.1 ms | 92 ms |
+
+The last row is the search for the lists that hold a renamed element, which a plain project can answer only by a walk. A
+live model has an index for it; that was not measured.
+
+**What step 2 cannot say.**
+
+- Rejecting an edit can expose a duplicate among one's own (§4.3). Validation finds it; nothing asks.
+- A client that merges a plain project and is given no schema still merges into a duplicate: the CLI, the server's edit
+  sessions, and any Java client that builds a `Merger` itself.

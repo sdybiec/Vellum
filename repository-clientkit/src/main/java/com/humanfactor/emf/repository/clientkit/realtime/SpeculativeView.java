@@ -6,6 +6,7 @@ import com.humanfactor.emf.repository.merge.Decision;
 import com.humanfactor.emf.repository.merge.MergeResult;
 import com.humanfactor.emf.repository.merge.Merger;
 import com.humanfactor.emf.repository.model.ModelElementId;
+import com.humanfactor.emf.repository.model.OverlayProject;
 import com.humanfactor.emf.repository.model.Project;
 import com.humanfactor.emf.repository.operation.AbstractOperation;
 import java.util.ArrayList;
@@ -99,15 +100,16 @@ public record SpeculativeView(String origin, Outcome outcome, Optional<Project> 
             return none(origin);
         }
         List<ModelElementId> touched = touchedBy(speculation);
-        // The copy is the whole safety story: Merger rewinds the workspace by the local ops, applies the incoming
-        // span, and re-records the local ones. Run on `current` that would be an edit; run on a copy it is a preview.
-        Project copy = current.copy();
-        MergeResult result = new Merger().merge(copy, localPending, speculation, new AbortOnHardConflictPolicy());
+        // The overlay is the whole safety story: Merger rewinds the workspace by the local ops, applies the incoming
+        // span, and re-records the local ones. Run on `current` that would be an edit; run over it, it is a preview. An
+        // overlay and not a copy, because a live model's copy is neutral and no longer knows its metamodel's facts.
+        OverlayProject view = new OverlayProject(current);
+        MergeResult result = new Merger().merge(view, localPending, speculation, new AbortOnHardConflictPolicy());
         if (result.isAborted()) {
             return new SpeculativeView(origin, Outcome.COLLIDES, Optional.empty(), speculation, touched,
                     result.decisions());
         }
-        return new SpeculativeView(origin, Outcome.CLEAN, Optional.of(copy), speculation, touched, List.of());
+        return new SpeculativeView(origin, Outcome.CLEAN, Optional.of(view.copy()), speculation, touched, List.of());
     }
 
     /** Whether there is anything to show at all. */

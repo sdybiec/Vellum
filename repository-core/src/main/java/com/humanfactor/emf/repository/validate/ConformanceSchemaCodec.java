@@ -122,6 +122,9 @@ public final class ConformanceSchemaCodec {
         if (!feature.uniqueMembers().isEmpty()) {
             encoded.put("um", new ArrayList<>(new java.util.TreeSet<>(feature.uniqueMembers())));
         }
+        if (!feature.eKeys().isEmpty()) {
+            encoded.put("ek", new ArrayList<>(feature.eKeys())); // in order: a composite key is a list, not a set
+        }
         return encoded;
     }
 
@@ -178,7 +181,8 @@ public final class ConformanceSchemaCodec {
                 Boolean.TRUE.equals(f.get("cn")),
                 f.get("op") == null ? null : text(f.get("op")),
                 Boolean.TRUE.equals(f.get("uq")),
-                strings(f.get("um")));
+                strings(f.get("um")),
+                new ArrayList<>(strings(f.get("ek"))));
     }
 
     /**

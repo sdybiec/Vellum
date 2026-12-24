@@ -310,12 +310,12 @@ same six-point structural contract (identity, type, features, containment, order
   uniqueness, order and feature-map groups, per type) handed to the merge and to commit validation, and a merge that
   runs on a copy-on-write neutral overlay whose validated result is applied to the live model as a diff. Proposes an
   order, the evidence each step needs, and four decisions it cannot make for itself.
-- **[ekeys-support.md](ekeys-support.md)** — *Supporting Ecore's `eKeys`.* (**not built**) **A proposal, nothing built.**
-  Runs Vellum's own key rule beside EMF's validator and shows where they part: the owner's scope, composite keys and
-  renames. Recommends carrying `eKeys` in the conformance schema, checking it at commit, and having the merge check the
-  lists it has merged and ask about a duplicate two users made together; rejects treating equal keys as the same
-  element. Names what a server upgrade does to projects that already hold duplicates, and records
-  one decision (refuse only duplicates a commit introduces) with two open.
+- **[ekeys-support.md](ekeys-support.md)** — *Supporting Ecore's `eKeys`.* (**built**) The conformance schema carries
+  `eKeys`; commit validation reports two elements of one owner's list with the same key, and a project that refuses
+  violations refuses only the duplicates a commit introduces; and a merge asks about a duplicate that two users' edits
+  make only together, which no comparison of their operations shows. Runs Vellum's older key rule beside EMF's validator
+  and shows where they part (the owner's scope, composite keys, renames), and rejects treating equal keys as the same
+  element.
 - **[server-metamodel-understanding.md](server-metamodel-understanding.md)** — *How far the server should understand
   the metamodel.* (**not built**) **A proposal, nothing built.** States what the server does with metamodels today —
   stores them as bytes, parses them only to project a neutral `ConformanceSchema` it validates against, and stamps

@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Set;
 
 import com.humanfactor.emf.repository.model.InMemoryProject;
+import com.humanfactor.emf.repository.model.KeyFacts;
 import com.humanfactor.emf.repository.model.ModelElement;
 import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.model.Project;
@@ -116,6 +117,11 @@ public final class EmfProjectWithFiles implements Project {
     @Override
     public boolean containsThrough(String type, String feature) {
         return model.containsThrough(type, feature);
+    }
+
+    @Override
+    public KeyFacts keyFacts() {
+        return model.keyFacts();
     }
 
     @Override

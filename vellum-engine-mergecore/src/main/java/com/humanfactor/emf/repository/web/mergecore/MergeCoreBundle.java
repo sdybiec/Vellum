@@ -164,14 +164,15 @@ public final class MergeCoreBundle {
    *
    * <p>The sets are returned apart because the server treats them apart: a write to a feature the class does not
    * store, and a move that leaves an element inside itself, are refused on every governed project, while a state
-   * violation is refused or only recorded by the project's conformance policy.
+   * violation is refused or only recorded by the project's conformance policy. {@code refusable} is the part of
+   * {@code violations} a refusing policy refuses: all of it but the duplicate keys that were there before the change.
    *
    * <p>Not reproduced: the server's structural trust boundary on ids ({@code CommitValidator}, which lives in the
    * server module and is not transpiled). On a governed project the state rules report a dangling reference in the
    * result all the same.
    *
-   * @return {@code {"project": <the resulting project>, "violations": [...], "unstoredWrites": [...],
-   *     "containmentLoops": [...]}}, each
+   * @return {@code {"project": <the resulting project>, "violations": [...], "refusable": [...],
+   *     "unstoredWrites": [...], "containmentLoops": [...]}}, each
    *     violation {@code {code, element, feature, message}}
    */
   public static String judgeCommitJson(String baseJson, String opsJson, String schemaJson) {
@@ -186,10 +187,14 @@ public final class MergeCoreBundle {
     }
     com.humanfactor.emf.repository.validate.ConformanceSchema schema =
         com.humanfactor.emf.repository.validate.ConformanceSchemaCodec.decode(schemaJson);
+    com.humanfactor.emf.repository.validate.SchemaModelValidator rules =
+        new com.humanfactor.emf.repository.validate.SchemaModelValidator(schema);
+    java.util.List<com.humanfactor.emf.repository.validate.Violation> violations = rules.validate(resulting);
     return Json.write(Json.obj(
         "project", WireCodec.encodeProject(resulting),
-        "violations", encodeViolations(
-            new com.humanfactor.emf.repository.validate.SchemaModelValidator(schema).validate(resulting)),
+        "violations", encodeViolations(violations),
+        "refusable", encodeViolations(com.humanfactor.emf.repository.validate.DuplicateKeys.refusing(
+            violations, rules, resulting, ops, () -> WireCodec.decodeProject(Json.parse(baseJson)))),
         "unstoredWrites", encodeViolations(
             com.humanfactor.emf.repository.validate.UnstoredFeatureWrites.in(schema, ops, types::get)),
         "containmentLoops", encodeViolations(

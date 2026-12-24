@@ -2,6 +2,7 @@ package com.humanfactor.emf.repository.emf;
 
 import com.humanfactor.emf.repository.clientkit.emf.EmfEnums;
 import com.humanfactor.emf.repository.clientkit.emf.EmfFeatureMaps;
+import com.humanfactor.emf.repository.clientkit.emf.EmfKeys;
 import com.humanfactor.emf.repository.clientkit.emf.EmfMaps;
 import com.humanfactor.emf.repository.validate.ConformanceSchema;
 
@@ -179,7 +180,8 @@ public final class EcoreSchemas {
             return new ConformanceSchema.Feature(name, ConformanceSchema.FeatureKind.REFERENCE,
                     lower, upper, many, typeName(reference), ConformanceSchema.ValueKind.UNCHECKED,
                     List.of(), false, reference.isUnsettable(), targetName,
-                    reference.isContainment(), oppositeName, many && reference.isUnique(), Set.of());
+                    reference.isContainment(), oppositeName, many && reference.isUnique(), Set.of(),
+                    EmfKeys.of(reference));
         }
         return null;
     }

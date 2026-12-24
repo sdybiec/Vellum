@@ -165,6 +165,6 @@ public final class EcoreModelValidator implements ConformanceSchemaSource {
         // artifact X interpreted by the shared rules" -- and the artifact's own hash is folded in separately by
         // RepositoryService.conformanceProof. Were this the delegate's name, a registry-installed
         // SchemaModelValidator over a hand-built schema would be indistinguishable from this one.
-        return getClass().getName() + "/" + metamodelId;
+        return getClass().getName() + "/" + metamodelId + SchemaModelValidator.rulesOf(rules.schema());
     }
 }

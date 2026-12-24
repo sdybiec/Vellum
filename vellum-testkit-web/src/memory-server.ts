@@ -203,6 +203,7 @@ export class MemoryVellumServer implements SyncEndpoint {
     const verdict = JSON.parse(this.engine.judgeCommitJson(JSON.stringify(base), JSON.stringify(operations), schema)) as {
       project: TestProject;
       violations: EngineViolation[];
+      refusable?: EngineViolation[]; // absent from an engine older than 1.4.0, which refuses for all of them
       unstoredWrites: EngineViolation[];
       containmentLoops?: EngineViolation[];
     };
@@ -221,10 +222,11 @@ export class MemoryVellumServer implements SyncEndpoint {
         422,
       );
     }
-    if (verdict.violations.length > 0 && this.conformance === "refuse") {
+    const refusable = verdict.refusable ?? verdict.violations;
+    if (refusable.length > 0 && this.conformance === "refuse") {
       throw new ValidationError(
-        `commit rejected: the change would violate the project metamodel (${verdict.violations.length} ` +
-          `violation(s)): ${verdict.violations.map(describeViolation).join("; ")}`,
+        `commit rejected: the change would violate the project metamodel (${refusable.length} ` +
+          `violation(s)): ${refusable.map(describeViolation).join("; ")}`,
         422,
       );
     }

@@ -50,6 +50,9 @@ See [`architecture-overview.svg`](diagrams/architecture-overview.svg) (§3) and
    **inside the critical section**, where it serializes other writers on the project. A validator that *throws*
    under `FLAG` is counted as `vellum_commit_conformance_validator_failures_total` and never propagated: the
    version already exists, and that failure otherwise reads exactly like a conformant fleet.
+   One rule is refused more narrowly: under `REJECT`, a duplicate `eKeys` key is refused only when the commit
+   introduces it. One that was there before is recorded as `FLAG` records it, and the version is not marked proven
+   ([ekeys-support.md](design/ekeys-support.md)).
 4. **Which of those two validations a paying posture runs — full or incremental — is the conformance
    watermark's answer** ([ADR 0019](adr/0019-optional-per-writer-metamodel-conformance.md) slice 4). A clean
    validation records `projects.conformant_version` plus a `conformant_proof` naming what proved it — the

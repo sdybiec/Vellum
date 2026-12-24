@@ -1602,6 +1602,10 @@ validates and another's does not, they diverge or a client wedges — and this c
 enough for every replica to refuse identically, which in practice means the metamodel vintage is pinned, and the
 skew check above is what pins it.
 
+`REJECT` has one exception. A list whose reference declares `eKeys` may hold two elements with the same key from
+before the server checked for it, so a duplicate key is refused only when the commit **introduces** it; one that was
+already there is recorded, as under `FLAG` ([ekeys-support.md](design/ekeys-support.md)).
+
 Three consequences worth stating at the boundary itself. **Flagging removes the refusal, not the cost**: a flagged
 commit resolves and validates exactly as a rejected one would. **A validator that throws is counted, never
 propagated** — the commit has already landed, and that failure otherwise reads as a conformant fleet, which is why

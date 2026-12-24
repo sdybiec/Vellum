@@ -6,6 +6,7 @@ import com.humanfactor.emf.repository.conflict.ConflictResult;
 import com.humanfactor.emf.repository.conflict.FineGrainedConflictStrategy;
 import com.humanfactor.emf.repository.conflict.Severity;
 import com.humanfactor.emf.repository.model.ContainmentFacts;
+import com.humanfactor.emf.repository.model.KeyFacts;
 import com.humanfactor.emf.repository.model.InMemoryProject;
 import com.humanfactor.emf.repository.model.MapValue;
 import com.humanfactor.emf.repository.model.FeatureMapEntry;
@@ -82,18 +83,20 @@ public final class Merger {
     private final ConflictDetector detector;
     /** Which features contain, for a workspace that cannot say itself; see {@link #withContainment}. */
     private final ContainmentFacts containment;
+    private final KeyFacts keys;
 
     public Merger() {
         this(new ConflictDetector(new FineGrainedConflictStrategy()));
     }
 
     public Merger(ConflictDetector detector) {
-        this(detector, ContainmentFacts.NONE);
+        this(detector, ContainmentFacts.NONE, KeyFacts.NONE);
     }
 
-    private Merger(ConflictDetector detector, ContainmentFacts containment) {
+    private Merger(ConflictDetector detector, ContainmentFacts containment, KeyFacts keys) {
         this.detector = detector;
         this.containment = containment;
+        this.keys = keys;
     }
 
     /**
@@ -103,7 +106,16 @@ public final class Merger {
      * is already head, so the local one gives way. Pass the project's conformance schema.
      */
     public Merger withContainment(ContainmentFacts facts) {
-        return new Merger(detector, facts == null ? ContainmentFacts.NONE : facts);
+        return new Merger(detector, facts == null ? ContainmentFacts.NONE : facts, keys);
+    }
+
+    /**
+     * This merger, told which lists have keys. A merge that would leave two elements of one list with the same key, when
+     * neither side had them so, then asks about it as a conflict ({@link DuplicatesOfTheMerge}). A live EMF model says
+     * so itself and needs no telling; pass the project's conformance schema for a plain one.
+     */
+    public Merger withKeys(KeyFacts facts) {
+        return new Merger(detector, containment, facts == null ? KeyFacts.NONE : facts);
     }
 
     public MergeResult merge(Project workspace, List<AbstractOperation> local,
@@ -141,7 +153,7 @@ public final class Merger {
         // (design note metamodel-aware-merging.md, step 2). So an abort or a failure leaves the workspace exactly as
         // it was, and a live EMF model never sees the merge's intermediate states — which is what let the merge drop
         // its live-model compensations.
-        OverlayProject overlay = new OverlayProject(workspace, containment);
+        OverlayProject overlay = new OverlayProject(workspace, containment, keys);
         MergeResult result = mergeOn(overlay, local, incoming, incomingApply, policy, localCommitTime,
                 incomingCommitTime);
         if (!result.isAborted()) {
@@ -163,7 +175,8 @@ public final class Merger {
                 .<HeadlessMergePolicy>map(j -> new JoinMergePolicy(featureJoins(j), policy))
                 .orElse(policy);
 
-        ConflictResult conflicts = detector.detect(incoming, local);
+        ConflictResult conflicts = withDuplicatesOfTheMerge(detector.detect(incoming, local), workspace, local,
+                incoming, incomingApply);
         List<Decision> decisions = buildDecisions(conflicts, local, localCommitTime, incomingCommitTime);
 
         // Phase 1: resolve decisions (may abort without touching the workspace).
@@ -207,27 +220,10 @@ public final class Merger {
         // Which elements exist before and after the incoming span is read from the overlay, which knows what it has
         // changed, rather than by listing every element twice: on a large model those two lists were a third of the
         // merge's own time and did not depend on the size of the edit (design ledger, 2026-12-10).
-        rewind(local, workspace);
-        OverlayProject.Presence beforeIncoming = workspace.presence();
-        for (AbstractOperation op : incomingApply) {
-            op.apply(workspace);
-        }
-        OverlayProject.Presence afterIncoming = workspace.presence(); // the state the kept local ops replay onto
-        Set<ModelElementId> deletedByIncoming = beforeIncoming.goneBy(afterIncoming); // net of any it re-created
-        // Re-record the kept local ops well-formed against the rebased state (spec §9.3): the same forward effect,
-        // but with old values / indices corrected to what the workspace now holds, so the committed merge package is
-        // cleanly invertible (design note finding #3). Uncontended ops rebuild to themselves.
-        Map<ModelElementId, ReparentOperation> movedByIncoming = reparentsByChild(incomingApply);
-        List<AbstractOperation> rerecorded = new ArrayList<>(kept.size());
-        for (AbstractOperation op : kept) {
-            AbstractOperation rebased = rebaseOntoIncomingReparent(op, movedByIncoming);
-            AbstractOperation applied = MergeRerecord.normalizeAndApply(rebased, workspace);
-            rerecorded.add(applied);
-            AbstractOperation release = releaseOfAnOverwrittenPartner(rebased, applied, workspace, incomingApply, local);
-            if (release != null) {
-                rerecorded.add(MergeRerecord.normalizeAndApply(release, workspace));
-            }
-        }
+        Replay replay = replay(workspace, local, kept, incomingApply);
+        OverlayProject.Presence afterIncoming = replay.afterIncoming();
+        Set<ModelElementId> deletedByIncoming = replay.deletedByIncoming();
+        List<AbstractOperation> rerecorded = replay.rerecorded();
         for (AbstractOperation op : synthesized) {
             op.apply(workspace);
         }
@@ -269,6 +265,65 @@ public final class Merger {
         mergedPending.addAll(synthesized);
         mergedPending.addAll(reconciliation);
         return MergeResult.merged(decisions, mergedPending);
+    }
+
+    /**
+     * What replaying the kept edits over the incoming span produced: the edits as re-recorded, which elements were present
+     * when they were replayed, and which the incoming span had deleted, net of any it re-created.
+     */
+    private record Replay(List<AbstractOperation> rerecorded, OverlayProject.Presence afterIncoming,
+                          Set<ModelElementId> deletedByIncoming) {}
+
+    /** Rewinds {@code local} on {@code workspace}, applies the raw incoming span and re-applies {@code kept} over it. */
+    private static Replay replay(OverlayProject workspace, List<AbstractOperation> local, List<AbstractOperation> kept,
+                                 List<AbstractOperation> incomingApply) {
+        rewind(local, workspace);
+        OverlayProject.Presence beforeIncoming = workspace.presence();
+        for (AbstractOperation op : incomingApply) {
+            op.apply(workspace);
+        }
+        OverlayProject.Presence afterIncoming = workspace.presence(); // the state the kept local ops replay onto
+        // Re-record the kept local ops well-formed against the rebased state (spec §9.3): the same forward effect,
+        // but with old values / indices corrected to what the workspace now holds, so the committed merge package is
+        // cleanly invertible (design note finding #3). Uncontended ops rebuild to themselves.
+        Map<ModelElementId, ReparentOperation> movedByIncoming = reparentsByChild(incomingApply);
+        List<AbstractOperation> rerecorded = new ArrayList<>(kept.size());
+        for (AbstractOperation op : kept) {
+            AbstractOperation rebased = rebaseOntoIncomingReparent(op, movedByIncoming);
+            AbstractOperation applied = MergeRerecord.normalizeAndApply(rebased, workspace);
+            rerecorded.add(applied);
+            AbstractOperation release = releaseOfAnOverwrittenPartner(rebased, applied, workspace, incomingApply, local);
+            if (release != null) {
+                rerecorded.add(MergeRerecord.normalizeAndApply(release, workspace));
+            }
+        }
+        return new Replay(rerecorded, afterIncoming, beforeIncoming.goneBy(afterIncoming));
+    }
+
+    /**
+     * {@code conflicts}, and those that only the merged state shows: two elements of one list left with the same key.
+     * They have to be known before anything is decided, because a person is asked once and about everything, so the
+     * merge is tried on overlays of the workspace first; {@code workspace} itself is not written.
+     */
+    private static ConflictResult withDuplicatesOfTheMerge(ConflictResult conflicts, OverlayProject workspace,
+                                                           List<AbstractOperation> local,
+                                                           List<AbstractOperation> incoming,
+                                                           List<AbstractOperation> incomingApply) {
+        List<Conflict> duplicates = DuplicatesOfTheMerge.between(local, incoming, workspace.keyFacts(), workspace, () -> {
+            OverlayProject merged = new OverlayProject(workspace);
+            replay(merged, local, local, incomingApply);
+            return merged;
+        }, () -> {
+            OverlayProject head = new OverlayProject(workspace);
+            replay(head, local, List.of(), incomingApply);
+            return head;
+        });
+        if (duplicates.isEmpty()) {
+            return conflicts;
+        }
+        List<Conflict> all = new ArrayList<>(conflicts.conflicts());
+        all.addAll(duplicates);
+        return new ConflictResult(all);
     }
 
     /**
