@@ -1,6 +1,6 @@
 {
   "name": "@emf-vellum/vue",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "Thin Vue bindings for the Vellum browser client (ADR 0015 phase 4) — composables over the framework-neutral @emf-vellum/client.",
   "type": "module",
   "license": "EPL-2.0",

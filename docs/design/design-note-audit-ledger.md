@@ -49481,3 +49481,20 @@ against. The two go in one pull request, after one sweep.
 project merged without its schema knows no keys.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 39 ledger entries ago.
+
+## 2026-12-24 — Vellum 1.4.0 prepared: `eKeys`, and an application's own conflict rules
+
+`mvn -Pbump -Dnewversion=1.4.0 validate` moved 99 files from 1.3.1 to 1.4.0, and
+`java tools/ReleaseGate.java --tag v1.4.0` agrees on every stated version.
+
+**Why a minor.** `published-api.txt` gains methods and types since `v1.3.1` and loses none: `withReservations` and
+`EmfWorkspace.reserving`, `KeyFacts`, `Merger.withKeys`, `DuplicateKeys`, `EmfKeys`, and `eKeys` on the conformance schema.
+There is no database change, so 1.3.x and 1.4.0 servers can open each other's stores.
+
+**What an upgrade changes without being asked**, which the release notes say first: a server starts checking `eKeys` on
+every project whose stored metamodel declares them, and a project that refuses violations starts refusing new duplicates.
+
+**What it cannot say.** The full sweep was not run for a commit that only moves version numbers; the one on `08311003`,
+whose content this is, passed all 65 checks, and the pull request's CI is the check on the bump, as it was for 1.3.1.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 40 ledger entries ago.

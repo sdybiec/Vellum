@@ -236,7 +236,7 @@ class ChildProcessLauncherTest {
     /** Creates {@code dir} and drops a plausible {@code repository-server-*.jar} into it, returning the directory. */
     private static Path seededServerDist(Path dir) throws IOException {
         Files.createDirectories(dir);
-        Files.writeString(dir.resolve("repository-server-1.3.1.jar"), "not really a jar");
+        Files.writeString(dir.resolve("repository-server-1.4.0.jar"), "not really a jar");
         return dir;
     }
 }

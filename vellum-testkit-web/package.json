@@ -1,6 +1,6 @@
 {
   "name": "@emf-vellum/testkit",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "license": "EPL-2.0",
   "description": "Test doubles and a conformance contract for apps built on @emf-vellum/client — an offline workspace with no worker, no engine bundle and no server.",
   "type": "module",
