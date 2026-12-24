@@ -4,6 +4,7 @@ import com.humanfactor.emf.repository.conflict.Conflict;
 import com.humanfactor.emf.repository.conflict.ConflictDetector;
 import com.humanfactor.emf.repository.conflict.FeatureConflictPolicy;
 import com.humanfactor.emf.repository.conflict.FineGrainedConflictStrategy;
+import com.humanfactor.emf.repository.conflict.ReservationContributor;
 import com.humanfactor.emf.repository.integrity.ContainmentAcyclicConstraint;
 import com.humanfactor.emf.repository.integrity.IntegrityChecker;
 import com.humanfactor.emf.repository.integrity.IntegrityViolation;
@@ -58,16 +59,20 @@ public final class ConflictSurface {
     private final ContainmentPolicy containment;
     private final Set<String> opposites;
     private final IntegrityChecker integrity;
+    private final List<ReservationContributor> reservations;
 
     public ConflictSurface() {
-        this(null, Set.of());
+        this(null, Set.of(), List.of());
     }
 
-    private ConflictSurface(ContainmentPolicy containment, Set<String> opposites) {
+    private ConflictSurface(ContainmentPolicy containment, Set<String> opposites,
+                            List<ReservationContributor> reservations) {
         this.containment = containment;
         this.opposites = Set.copyOf(opposites);
         this.detector = new ConflictDetector(
-                new FineGrainedConflictStrategy(FeatureConflictPolicy.defaults(), this.opposites));
+                new FineGrainedConflictStrategy(FeatureConflictPolicy.defaults(), this.opposites))
+                .withReservations(reservations.toArray(new ReservationContributor[0]));
+        this.reservations = reservations;
         this.integrity = new IntegrityChecker(new SiblingUniquenessConstraint(), new ReferentialIntegrityConstraint());
         if (containment != null) {
             // Built here rather than by mutating a shared checker: IntegrityChecker.add mutates in place, so a
@@ -89,7 +94,7 @@ public final class ConflictSurface {
      *                    {@code EcoreContainmentPolicy.of(ePackages)}
      */
     public ConflictSurface withContainment(ContainmentPolicy containment) {
-        return new ConflictSurface(Objects.requireNonNull(containment, "containment"), opposites);
+        return new ConflictSurface(Objects.requireNonNull(containment, "containment"), opposites, reservations);
     }
 
     /**
@@ -111,7 +116,19 @@ public final class ConflictSurface {
      */
     public ConflictSurface withOpposites(Set<String> singleValuedOpposites) {
         return new ConflictSurface(containment,
-                Objects.requireNonNull(singleValuedOpposites, "singleValuedOpposites"));
+                Objects.requireNonNull(singleValuedOpposites, "singleValuedOpposites"), reservations);
+    }
+
+    /**
+     * A copy of this surface whose inbox and previews also grade by an application's own conflict rules
+     * ({@link ConflictDetector#withReservations}). Pass the rules the sync was given with
+     * {@code SynchronizationController.withReservations}, or the inbox and the merge disagree. Rules already added are
+     * kept.
+     */
+    public ConflictSurface withReservations(ReservationContributor... rules) {
+        List<ReservationContributor> next = new ArrayList<>(reservations);
+        next.addAll(List.of(rules));
+        return new ConflictSurface(containment, opposites, List.copyOf(next));
     }
 
     /** The single-valued opposite feature names installed on this surface; empty when the overlay is off. */

@@ -234,6 +234,7 @@ Optional&lt;String&gt; uniqueKey(String feature); <span class="cm">// default em
         <li><b>Annotation override</b> — an <span class="mono">EAnnotation</span> (<span class="mono">order=ignore|significant</span>, <span class="mono">key=&lt;attr&gt;</span>) overrides either.</li>
       </ul>
       <p style="margin-top:1rem">Because the policy is name-keyed, homonyms are merged <strong>conservatively</strong>: a name is unordered only when <em>every</em> many-reference with that name is unordered (never silently relax), and a key registers only when all keyed homonyms agree. The derivation lives in the <span class="mono">emf</span> layer; the value it returns stays metamodel-agnostic, so the core stays Eclipse-free.</p>
+      <p><strong>Nothing applies the metamodel-derived policy by itself.</strong> <span class="mono">EmfWorkspace</span>, <span class="mono">WorkspaceSdk</span> and the workbench build their detectors over the default policy; a derived one reaches a sync only through the controller constructor below. The policy source every client does read is the project's own settings.</p>
     </section>
 
     <section>
@@ -245,6 +246,7 @@ Optional&lt;String&gt; uniqueKey(String feature); <span class="cm">// default em
 ConflictDetector      detector = <span class="kw">new</span> ConflictDetector(<span class="kw">new</span> FineGrainedConflictStrategy(policy));
 <span class="kw">var</span> controller = <span class="kw">new</span> SynchronizationController(server, projectSpace, branch, detector, clientId);</pre>
       </div>
+      <p><strong>Rules the policy cannot express.</strong> A policy knows order and keys. Any other rule, such as one published document per project, is a <span class="mono">Reservation</span> and a <span class="mono">ReservationContributor</span>, added with <span class="mono">EmfWorkspace.reserving</span> or <span class="mono">SynchronizationController.withReservations</span>; see <a href="reservation-conflict-detection.html">reservation-based conflict detection</a>.</p>
     </section>
 
     <section>

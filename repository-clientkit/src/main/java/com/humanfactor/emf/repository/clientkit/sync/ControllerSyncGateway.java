@@ -18,6 +18,7 @@ import com.humanfactor.emf.repository.merge.InteractiveMergePolicy;
 import com.humanfactor.emf.repository.operation.AbstractOperation;
 import com.humanfactor.emf.repository.operation.Canonization;
 import com.humanfactor.emf.repository.api.RepositoryEndpoint;
+import com.humanfactor.emf.repository.conflict.ReservationContributor;
 import com.humanfactor.emf.repository.transport.VersionSummary;
 import com.humanfactor.emf.repository.transport.http.client.RepositoryHttpClient;
 import com.humanfactor.emf.repository.version.Branch;
@@ -53,6 +54,7 @@ public final class ControllerSyncGateway implements SyncGateway {
     private final SynchronizationController controller;
     private final String projectId;
     private ConflictSurface surface = new ConflictSurface();
+    private ReservationContributor[] reservations = {};
 
     /** Over the JSON client, whose {@code history} supplies the topology. */
     public ControllerSyncGateway(RepositoryHttpClient client, ProjectSpace projectSpace) {
@@ -178,7 +180,22 @@ public final class ControllerSyncGateway implements SyncGateway {
      * rather than a flag.
      */
     public ControllerSyncGateway withContainment(ContainmentPolicy containment) {
-        surface = containment == null ? new ConflictSurface() : surface.withContainment(containment);
+        surface = containment == null ? new ConflictSurface().withReservations(reservations)
+                : surface.withContainment(containment);
+        return this;
+    }
+
+    /**
+     * Adds an application's own conflict rules to this gateway: to its syncs and to {@link #conflicts()}, which must
+     * agree. Returns {@code this} for chaining; see {@link SynchronizationController#withReservations} for what a rule
+     * can do and which clients it holds for.
+     */
+    public ControllerSyncGateway withReservations(ReservationContributor... rules) {
+        controller.withReservations(rules);
+        surface = surface.withReservations(rules);
+        java.util.List<ReservationContributor> all = new java.util.ArrayList<>(java.util.List.of(reservations));
+        all.addAll(java.util.List.of(rules));
+        reservations = all.toArray(new ReservationContributor[0]);
         return this;
     }
 

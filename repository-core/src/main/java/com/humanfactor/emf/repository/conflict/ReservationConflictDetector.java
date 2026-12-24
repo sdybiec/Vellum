@@ -137,11 +137,7 @@ public final class ReservationConflictDetector {
         if (cached != null) {
             return cached;
         }
-        List<AbstractOperation> primitives = ReservationIndex.flatten(op);
-        List<Reservation> reservations = new ArrayList<>();
-        for (ReservationContributor contributor : contributors) {
-            contributor.contribute(primitives, reservations);
-        }
+        List<Reservation> reservations = ReservationIndex.claimsOf(op, contributors);
         footprints.put(op, reservations);
         return reservations;
     }

@@ -101,6 +101,11 @@ declared once, checked concurrently at merge time and globally in the integrity 
   *every* many-reference with that name is unordered (never silently relax — §8.2), and a key is registered only
   when all keyed homonyms agree (an ambiguous key is dropped rather than guessed).
 
+**Nothing applies the metamodel-derived policy by itself.** `EmfWorkspace`, `WorkspaceSdk` and the workbench build their
+detectors over `FeatureConflictPolicy.defaults()`; the derived policy reaches a sync only through the controller
+constructor below. The policy source every client does read is the project's own settings
+([reserved-settings-model.md](reserved-settings-model.md)).
+
 The derivation lives in the `emf` binding layer; the `FeatureConflictPolicy` it returns stays metamodel-agnostic,
 so the core stays Eclipse-free and the strategy never sees EMF.
 
@@ -117,6 +122,13 @@ FeatureConflictPolicy policy = mapper.conflictPolicy(library);
 ConflictDetector detector = new ConflictDetector(new FineGrainedConflictStrategy(policy));
 var controller = new SynchronizationController(server, projectSpace, branch, detector, clientId);
 ```
+
+## Rules the policy cannot express
+
+A policy knows order and keys. Any other rule — one published document per project, a status nobody else may touch — is
+a `Reservation` and a `ReservationContributor`, added with `EmfWorkspace.reserving` or
+`SynchronizationController.withReservations`:
+[reservation-conflict-detection.md](reservation-conflict-detection.md#getting-a-rule-into-a-sync).
 
 ## Correctness — the contract is asymmetric (§8.2)
 

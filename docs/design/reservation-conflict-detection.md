@@ -3,7 +3,8 @@
 **Status:** built, **wired in**, and **open** — `ConflictDetector.reservationBacked(policy)` drives the real sync
 seams (the update gate and the `Merger`) through the reservation index, verified equivalent to the pairwise
 strategy; the reservation vocabulary is an open `Reservation` + `ReservationContributor` SPI, not a fixed struct,
-so developers add whole new conflict rules without touching the core. · **Scope:** an alternative
+so developers add whole new conflict rules without touching the core, and `EmfWorkspace.reserving` or
+`SynchronizationController.withReservations` puts them into real syncs. · **Scope:** an alternative
 conflict-detection *engine* that finds conflicts by intersecting operation footprints (EMFStore's reservation-map
 idea) instead of the pairwise `conflicts(a, b)` dispatch — why it's more ergonomic, how it stays a bit-identical
 drop-in, how the two domain rules become reservation *granularity*, and how the vocabulary is extended. ·
@@ -185,8 +186,8 @@ same shared logic), extending the equivalence into the opposite-aware mode.
 
 The opposite and container reservations are *built-in* opt-in claims, but they are not privileged: they use the
 exact mechanism a developer has. A new conflict rule is a `Reservation` (carrying its own `conflictsWith` and
-`keys`) plus a `ReservationContributor` that emits it, registered with `withContributor`. Nothing in the resolver,
-the index, or the sync wiring changes — the new claim grades itself, and its `keys()` make it a candidate.
+`keys`) plus a `ReservationContributor` that emits it. Nothing in the resolver or the index changes — the new claim
+grades itself, and its `keys()` make it a candidate. [Getting it into a sync](#getting-a-rule-into-a-sync) is one call.
 
 `example/GeneralizedReservationTest` writes exactly this from **outside** the conflict package, on the public API
 only. A domain rule — *any two concurrent edits to a document's `status` conflict, even to the same value* —
@@ -214,6 +215,40 @@ concurrent reparent (the same child added under two parents) going **hard**, whe
 dimension and the pairwise strategy see nothing. This is the answer to "does Vellum cover EMFStore's full
 reservation range?": the fixed dimensions cover the common cases, and the open `Reservation` SPI covers the rest —
 including rules EMFStore never enumerated — because the vocabulary is a contribution point, not a closed struct.
+
+### Getting a rule into a sync
+
+`ReservationConflictDetector` is the engine on its own: useful to ask about two operations, and not what a sync takes.
+Until 2026-12-24 this note said that a custom contributor needed no change to the sync wiring, which was wrong. A
+sync takes a `ConflictDetector`, there was no way from one to the other but an adapter of the developer's own, and an
+adapter lost the project's settings, since those overlay a `FineGrainedConflictStrategy` only. Now the rules go onto
+the detector a sync already has:
+
+| Where | Call |
+|---|---|
+| A whole-project EMF handle | `EmfWorkspace.of(conn).reserving(rule)`, for every handle taken from it |
+| The neutral SDK | `WorkspaceSdk.withReservations(rule)` |
+| The client kit's gateway | `ControllerSyncGateway.withReservations(rule)`, its inbox included |
+| A controller | `SynchronizationController.withReservations(rule)` |
+| A detector | `ConflictDetector.withReservations(rule)` |
+
+What holds for all of them:
+
+- **A rule can raise a verdict and never lower one.** The detector takes the worse of the strategy's verdict and the
+  rules', so a rule cannot break the conservative approximation (spec §8.2). This is narrower than EMFStore, whose
+  modifier may also take reservations away. Relaxing is what the feature policy's order rule and the project's
+  settings are for.
+- **The project's settings still apply**, over the strategy underneath.
+- **The rules go on the merge, whatever the update gate.** A gate that lets an update through with edits pending does
+  not apply it: the merge integrates it, and a conflict a rule finds there is `CONFLICT` with nothing applied.
+- **Verdicts are the standalone detector's.** `AddedReservationsReachTheDetectorTest` compares the two over every pair
+  of a set of operations, by index and pairwise.
+- **A rule says that two edits conflict, not what the model should become.** Keeping mine puts my edits back on top of
+  the head; it does not undo theirs when the two are on different elements.
+- **Rules are code, so they hold for the clients that install them.** Another client of the project, a browser
+  included, merges without them, and the server does not check them. A rule the settings can express belongs there.
+
+`AWorkspacesOwnConflictRulesReachEverySyncTest` runs a rule through every sync verb of a handle against a server.
 
 **`MapKey` — EMFStore's `MapKeyReservation`, now built.** This was the one EMFStore reservation Vellum lacked,
 because the model and operation algebra had no EMF `EMap` at all — no map feature, so nothing for a map-key claim

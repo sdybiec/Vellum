@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -21,23 +22,28 @@ import java.util.Set;
  * {@link #reservationBacked}: candidate pairs are found in O(n) by footprint intersection and only those are
  * graded by the strategy. {@code conflicts}/{@code requires} are unchanged, so a reservation-backed detector is
  * a transparent drop-in wherever a {@code ConflictDetector} is used (the sync gate and the {@code Merger}).
+ *
+ * <p>{@link #withReservations} adds an application's own conflict rules to whatever the strategy finds.
  */
 public final class ConflictDetector {
 
     private final ConflictDetectionConfig config;
     private final FeatureConflictPolicy candidatePolicy; // non-null → detect() uses the reservation index
+    private final List<ReservationContributor> reservations; // the application's own rules, on top of the strategy
 
     public ConflictDetector(ConflictDetectionStrategy strategy) {
         this(new ConflictDetectionConfig(strategy));
     }
 
     public ConflictDetector(ConflictDetectionConfig config) {
-        this(config, null);
+        this(config, null, List.of());
     }
 
-    private ConflictDetector(ConflictDetectionConfig config, FeatureConflictPolicy candidatePolicy) {
+    private ConflictDetector(ConflictDetectionConfig config, FeatureConflictPolicy candidatePolicy,
+                             List<ReservationContributor> reservations) {
         this.config = config;
         this.candidatePolicy = candidatePolicy;
+        this.reservations = reservations;
     }
 
     /**
@@ -63,7 +69,28 @@ public final class ConflictDetector {
     public static ConflictDetector reservationBacked(FeatureConflictPolicy policy,
                                                      java.util.Set<String> singleValuedOpposites) {
         return new ConflictDetector(
-                new ConflictDetectionConfig(new FineGrainedConflictStrategy(policy, singleValuedOpposites)), policy);
+                new ConflictDetectionConfig(new FineGrainedConflictStrategy(policy, singleValuedOpposites)), policy,
+                List.of());
+    }
+
+    /**
+     * This detector with an application's own conflict rules added: each contributor maps an operation to the
+     * {@link Reservation}s it claims, and two operations conflict where a claim of one conflicts with a claim of the
+     * other. Rules already added are kept, and the receiver is unchanged.
+     *
+     * <p>A rule can only <b>raise</b> a verdict. The result is the worse of what the strategy says and what the
+     * reservations say, so a rule cannot hide a conflict the strategy found (spec §8.2). To relax ordering for a
+     * feature, use a {@link FeatureConflictPolicy} or the project's settings.
+     *
+     * <p>Two operations are compared only when their reservations share a {@linkplain Reservation#keys() key}, so a
+     * rule whose claims conflict must give them one. {@link Reservation#conflictsWith} must be symmetric. It is asked
+     * about claims of every kind, the built-in ones included, and answers {@link Severity#NONE} for a kind it does not
+     * know.
+     */
+    public ConflictDetector withReservations(ReservationContributor... rules) {
+        List<ReservationContributor> next = new ArrayList<>(reservations);
+        next.addAll(List.of(rules));
+        return new ConflictDetector(config, candidatePolicy, List.copyOf(next));
     }
 
     public ConflictDetectionConfig config() {
@@ -76,7 +103,8 @@ public final class ConflictDetector {
      *
      * <p>Only a {@link FineGrainedConflictStrategy} has a per-feature policy. Any other strategy is returned as it
      * is, and that is the safe direction: the one that ships besides it, {@link AlwaysTrueConflictStrategy}, already
-     * conflicts on everything, which no rule could raise and no relaxation should lower.
+     * conflicts on everything, which no rule could raise and no relaxation should lower. Rules added with
+     * {@link #withReservations} are kept either way.
      */
     public ConflictDetector withFeaturePolicy(java.util.function.UnaryOperator<FeatureConflictPolicy> overlay) {
         if (!(config.strategy() instanceof FineGrainedConflictStrategy fineGrained)) {
@@ -84,11 +112,72 @@ public final class ConflictDetector {
         }
         FineGrainedConflictStrategy overlaid = fineGrained.withPolicy(overlay.apply(fineGrained.policy()));
         return new ConflictDetector(new ConflictDetectionConfig(overlaid),
-                candidatePolicy == null ? null : overlay.apply(candidatePolicy));
+                candidatePolicy == null ? null : overlay.apply(candidatePolicy), reservations);
     }
 
     public Severity conflicts(AbstractOperation a, AbstractOperation b) {
-        return config.strategy().conflicts(a, b);
+        return grade(a, b, new Footprints());
+    }
+
+    /** The strategy's verdict, raised to the added reservations' where theirs is worse. */
+    private Severity grade(AbstractOperation a, AbstractOperation b, Footprints footprints) {
+        Severity worst = config.strategy().conflicts(a, b);
+        return reservations.isEmpty() || worst == Severity.HARD ? worst : Severity.max(worst, footprints.severity(a, b));
+    }
+
+    /** The per-feature policy the built-in claims are made under, so that they agree with the strategy's grading. */
+    private FeatureConflictPolicy policy() {
+        if (candidatePolicy != null) {
+            return candidatePolicy;
+        }
+        return config.strategy() instanceof FineGrainedConflictStrategy fineGrained
+                ? fineGrained.policy() : FeatureConflictPolicy.defaults();
+    }
+
+    /**
+     * The claims of the operations one comparison run looks at, compiled once each. Held by the run rather than by the
+     * detector, which outlives it: a detector lives as long as its controller, and must not keep every operation.
+     */
+    private final class Footprints {
+
+        private final List<ReservationContributor> standard =
+                reservations.isEmpty() ? List.of() : ReservationContributors.standard(policy());
+        private final Map<AbstractOperation, List<Reservation>> own = new IdentityHashMap<>();
+        private final Map<AbstractOperation, List<Reservation>> builtIn = new IdentityHashMap<>();
+
+        /** The worst verdict of a comparison with an added claim on at least one side. */
+        Severity severity(AbstractOperation a, AbstractOperation b) {
+            List<Reservation> ownA = claims(a, own, reservations);
+            List<Reservation> ownB = claims(b, own, reservations);
+            Severity worst = worst(ownA, ownB);
+            if (!ownA.isEmpty() && worst != Severity.HARD) {
+                worst = Severity.max(worst, worst(ownA, claims(b, builtIn, standard)));
+            }
+            if (!ownB.isEmpty() && worst != Severity.HARD) {
+                worst = Severity.max(worst, worst(ownB, claims(a, builtIn, standard)));
+            }
+            return worst;
+        }
+
+        private Severity worst(List<Reservation> asked, List<Reservation> others) {
+            Severity worst = Severity.NONE;
+            for (Reservation reservation : asked) {
+                for (Reservation other : others) {
+                    worst = Severity.max(worst, reservation.conflictsWith(other));
+                }
+            }
+            return worst;
+        }
+
+        private List<Reservation> claims(AbstractOperation op, Map<AbstractOperation, List<Reservation>> compiled,
+                                         List<ReservationContributor> contributors) {
+            List<Reservation> claims = compiled.get(op);
+            if (claims == null) {
+                claims = ReservationIndex.claimsOf(op, contributors);
+                compiled.put(op, claims);
+            }
+            return claims;
+        }
     }
 
     public boolean requires(AbstractOperation a, AbstractOperation b) {
@@ -102,11 +191,12 @@ public final class ConflictDetector {
      */
     public ConflictResult detect(List<AbstractOperation> incoming, List<AbstractOperation> local) {
         List<Conflict> conflicts = new ArrayList<>();
+        Footprints footprints = new Footprints();
         if (candidatePolicy != null) {
-            ReservationIndex index = new ReservationIndex(incoming, candidatePolicy);
+            ReservationIndex index = new ReservationIndex(incoming, candidatePolicy, reservations);
             for (AbstractOperation l : local) {
                 for (AbstractOperation i : index.candidatesFor(l)) {
-                    Severity s = conflicts(l, i);
+                    Severity s = grade(l, i, footprints);
                     if (s.isConflict()) {
                         conflicts.add(new Conflict(l, i, s));
                     }
@@ -116,7 +206,7 @@ public final class ConflictDetector {
         }
         for (AbstractOperation l : local) {
             for (AbstractOperation i : incoming) {
-                Severity s = conflicts(l, i);
+                Severity s = grade(l, i, footprints);
                 if (s.isConflict()) {
                     conflicts.add(new Conflict(l, i, s));
                 }

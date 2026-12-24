@@ -7,6 +7,7 @@ import java.util.concurrent.Executors;
 import com.humanfactor.emf.repository.client.progress.ProgressSink;
 import java.util.Objects;
 import java.time.Duration;
+import java.util.ArrayList;
 import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.change.LogMessage;
 import com.humanfactor.emf.repository.model.ModelElementId;
@@ -42,6 +43,8 @@ import com.humanfactor.emf.repository.api.CommitRejectedException;
 import com.humanfactor.emf.repository.api.UpdateSpan;
 import com.humanfactor.emf.repository.api.LockToken;
 import com.humanfactor.emf.repository.api.RepositoryEndpoint;
+import com.humanfactor.emf.repository.conflict.FineGrainedConflictStrategy;
+import com.humanfactor.emf.repository.conflict.ReservationContributor;
 import com.humanfactor.emf.repository.version.Branch;
 import com.humanfactor.emf.repository.version.Version;
 import com.humanfactor.emf.repository.version.VersionId;
@@ -70,6 +73,9 @@ public final class SynchronizationController {
     private final ConflictDetection conflictDetection;
     private final String clientId;
     private Merger merger;
+    /** What {@link #merger} grades with. */
+    private ConflictDetector detector;
+    private ReservationContributor[] reservations = {};
     private ModelValidator preCommitValidator; // null = no gate (ADR 0013 step 3)
     private String declaredMetamodelId;        // null = this client declares nothing (see withDeclaredMetamodel)
     private DriftPolicy driftPolicy;           // null = not looking (see withDriftDetection)
@@ -136,7 +142,8 @@ public final class SynchronizationController {
         this.branch = branch;
         this.conflictDetection = conflictDetection;
         this.clientId = clientId;
-        this.merger = new Merger();
+        this.detector = new ConflictDetector(new FineGrainedConflictStrategy());
+        this.merger = new Merger(detector);
     }
 
     /**
@@ -155,6 +162,7 @@ public final class SynchronizationController {
         this.branch = branch;
         this.conflictDetection = new FineGrainedConflictDetection(detector);
         this.clientId = clientId;
+        this.detector = detector;
         this.merger = new Merger(detector);
     }
 
@@ -195,8 +203,38 @@ public final class SynchronizationController {
                             + conflictDetection.getClass().getSimpleName() + ", so the gate and the merger must "
                             + "share one detector: build it with the ConflictDetector constructor instead.");
         }
-        this.merger = new Merger(ConflictDetector.reservationBacked(
-                FeatureConflictPolicy.defaults(), java.util.Set.copyOf(singleValuedOpposites)));
+        this.detector = ConflictDetector.reservationBacked(
+                FeatureConflictPolicy.defaults(), java.util.Set.copyOf(singleValuedOpposites))
+                .withReservations(reservations);
+        this.merger = new Merger(detector);
+        return this;
+    }
+
+    /**
+     * Adds an application's own conflict rules to every sync through this controller: what an update stops for, what
+     * a merge asks about, and what {@link #previewConflicts()} lists. Returns {@code this} for chaining; rules already
+     * added are kept. A rule can raise a conflict and never hide one, and the project's own settings still apply
+     * ({@link ConflictDetector#withReservations}).
+     *
+     * <p>Rules are code, so they hold only for the clients that install them. Another client of the same project, a
+     * browser included, merges without them, and the server does not check them. A rule the project's settings can
+     * express, such as a unique key, is better kept there, where every client reads it.
+     *
+     * <p>The rules go on the merge, and the update gate need not know them. A gate that lets an update through with
+     * edits pending does not apply it: the merge integrates it, and where a rule finds a conflict the update is
+     * {@code CONFLICT} with nothing applied, exactly as if the gate had stopped it.
+     *
+     * <p>Install them before the first sync.
+     */
+    public SynchronizationController withReservations(ReservationContributor... rules) {
+        if (rules.length == 0) {
+            return this;
+        }
+        List<ReservationContributor> all = new ArrayList<>(List.of(reservations));
+        all.addAll(List.of(rules));
+        this.reservations = all.toArray(new ReservationContributor[0]);
+        this.detector = detector.withReservations(rules);
+        this.merger = new Merger(detector);
         return this;
     }
 
