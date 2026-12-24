@@ -6433,6 +6433,8 @@ public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWor
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject checkout(java.lang.String, org.eclipse.emf.ecore.EPackage, java.lang.String);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.Resumed resume(java.lang.String, org.eclipse.emf.ecore.EPackage, com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCopy);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.Resumed resume(java.lang.String, org.eclipse.emf.ecore.EPackage, com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCopy, java.lang.String);
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject openKept(java.lang.String, org.eclipse.emf.ecore.EPackage, com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCopy);
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject openKept(java.lang.String, org.eclipse.emf.ecore.EPackage, com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCopy, java.lang.String);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject createLocal(java.lang.String, com.humanfactor.emf.repository.model.Project, org.eclipse.emf.ecore.EPackage);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject createLocal(java.lang.String, com.humanfactor.emf.repository.model.Project, org.eclipse.emf.ecore.EPackage, java.lang.String);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject share(java.lang.String, com.humanfactor.emf.repository.model.Project, org.eclipse.emf.ecore.EPackage, java.lang.String);

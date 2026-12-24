@@ -49499,6 +49499,22 @@ whose content this is, passed all 65 checks, and the pull request's CI is the ch
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 40 ledger entries ago.
 
+## 2026-12-24 — A kept copy opens when its project is gone: `EmfWorkspace.openKept`
+
+Asked for by Bindery's Vellum engine. A user saves uncommitted work, closes the document, and someone deletes the project.
+`resume` then finds that the server cannot name the copy's history, falls back to a checkout, and fails, so the work is on
+disk and nothing opens it, except with the server unreachable, when the same copy opens. `openKept` opens it on request:
+`resume`'s offline path, with no checkout behind it, its history unconfirmed, so its first sync still asks the server and
+sends nothing unless the server holds that history.
+
+**A new verb, not a new case in `resume`.** The first design had `resume` detect the missing project. Nothing on
+`RepositoryEndpoint` says a project is missing: `listProjects` is on `ProjectManagementEndpoint`, which an in-process
+connection does not offer, and it lists only what the caller may read. So the caller, who knows why it cannot resume,
+decides. `resume` behaves as before, on the code both now share (`fromCopy`).
+
+**What it cannot say.** The tests delete the project from an in-process service; no test here does it over HTTP. A copy
+without a lineage is refused rather than opened, because no server could ever confirm it.
+
 ## 2026-12-24 — An element I added was reported as deleted by them
 
 Found on the day 1.4.0 was released, by the first test in Bindery with a keyed metamodel. Two users each add a person with
@@ -49518,4 +49534,18 @@ watched to fail first.
 **Why the tests here missed it.** Every conflict in `TwoUsersAreAskedAboutADuplicateKeyTest` was a rename, and
 `AMergeAsksAboutADuplicateKeyItWouldMakeTest` covers two additions, but below the layer that lists conflicts for a person.
 
-**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 41 ledger entries ago.
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 42 ledger entries ago.
+
+## 2026-12-24 — Vellum 1.5.0 prepared: opening a kept copy without the server, and a fix to 1.4.0
+
+`mvn -Pbump -Dnewversion=1.5.0 validate` moved every stated version from 1.4.0 to 1.5.0, and
+`java tools/ReleaseGate.java --tag v1.5.0` agrees.
+
+**Why a minor, on the day of 1.4.0.** The fix above was to go out as 1.4.1. Pull request #85 reached `main` first with
+`EmfWorkspace.openKept`, two new public methods, and new public API makes a minor here, as it did for 1.2.0. There is no
+database change.
+
+**Checked on the merged code**, which neither change had been: the two touch the same class. The full sweep runs on the
+commit this entry is in, beside the pull request's CI, and the release waits for both.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 43 ledger entries ago.
