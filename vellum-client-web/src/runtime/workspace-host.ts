@@ -577,11 +577,12 @@ export class WorkspaceHost {
     const session = this.require();
     await this.tellSchema(session);
     const base = session.baseVersion();
-    const head = await this.deps.endpoint.headOf(this.deps.projectId, this.branch);
+    // The update's own call, not `getChanges`: the server refuses an update across a model upgrade, and a preview of one
+    // would otherwise be computed from changes that do not join up.
+    const { version: head, operations: incoming } = await this.fetchUpdate(base);
     if (head === base) {
       return { status: "UP_TO_DATE", version: base, decisionCount: 0, conflicts: [] };
     }
-    const incoming = await this.deps.endpoint.getChanges(this.deps.projectId, base, head);
     const preview = JSON.parse(session.previewIncoming(JSON.stringify(incoming), policy)) as Omit<
       Extract<PreviewOutcome, { mergedProject: unknown }>,
       "version"

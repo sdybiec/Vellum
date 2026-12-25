@@ -161,7 +161,9 @@ maintenance mode records that an operator believes the project is quiet; it does
 > the snapshot it carries was migrated from the state *before* it. The log says the migration was built on that
 > commit; the state says it was not. The two disagree, and nothing reconciles them.
 
-**It does not reconcile a client that was offline across the cut.** Pending operations carry the old
+**It does not reconcile a client that was offline across the cut.** *(Since 2026-12-25 such a client's update is refused,
+with nothing changed on it, and [clients-across-a-model-upgrade.md](clients-across-a-model-upgrade.md) plans the rest. What
+follows is what happened before.)* Pending operations carry the old
 `featureName`. The neutral `Project` is metamodel-agnostic — `setAttribute(String, Object)` — so applying them
 does not throw; it reintroduces the old feature. The trust-boundary validator checks package size and
 referential integrity (create-before-use, delete-of-existing) and explicitly defers metamodel-type validity to

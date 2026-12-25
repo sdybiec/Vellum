@@ -2,6 +2,7 @@ package com.humanfactor.emf.repository.client.workspace;
 
 import com.humanfactor.emf.repository.api.CommitRejectedException;
 import com.humanfactor.emf.repository.api.LockUnavailableException;
+import com.humanfactor.emf.repository.api.ModelUpgradedException;
 import com.humanfactor.emf.repository.client.SyncLeaseExpiredException;
 import com.humanfactor.emf.repository.client.SyncResults.CommitResult;
 import com.humanfactor.emf.repository.validate.Violation;
@@ -81,6 +82,12 @@ public record SyncRefusal(Kind kind, String detail, Optional<Duration> retryAfte
          */
         METAMODEL_SKEW,
 
+        /**
+         * The project's metamodel was upgraded after the version this workspace is based on, so there are no changes to
+         * bring it forward with. <b>Check the project out again.</b> The workspace and its pending edits are untouched.
+         */
+        MODEL_UPGRADED,
+
         /** The refusal crossed a transport that did not carry its reason. Update, and if still refused, wait. */
         UNKNOWN
     }
@@ -136,6 +143,11 @@ public record SyncRefusal(Kind kind, String detail, Optional<Duration> retryAfte
                             ? Optional.of(Duration.ofMillis(busy.remainingLeaseMillis()))
                             : Optional.empty(),
                     List.of()));
+        }
+        if (failure instanceof ModelUpgradedException) {
+            return Optional.of(new SyncRefusal(Kind.MODEL_UPGRADED,
+                    "the project was upgraded to a new version of its model; check it out again",
+                    Optional.empty(), List.of()));
         }
         if (failure instanceof CommitRejectedException refused) {
             return Optional.of(switch (refused.reason()) {

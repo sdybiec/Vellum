@@ -1167,6 +1167,41 @@ describe("WorkspaceHost — the optimistic push waits between attempts", () => {
   });
 
   /**
+   * After a model upgrade no changes lead from an old version to the head, and the server says so. The replica stays
+   * where it was, with its edits: the update, the preview and the commit loop all report it, and none of them retries.
+   */
+  it("reports a model upgrade once, from every path that catches up, and keeps the replica and its edits", async () => {
+    class UpgradedEndpoint extends FakeEndpoint {
+      updates = 0;
+      async update(): Promise<{ version: string; operations: unknown }> {
+        this.updates += 1;
+        throw new ConflictError("the project was upgraded; check it out again", 409, "model-upgraded");
+      }
+    }
+    const sleeper = recordingSleeper();
+    const endpoint = new UpgradedEndpoint();
+    endpoint.failNext = 99; // a commit from the old version is a stale base, which sends the loop to update
+    const host = hostWith(endpoint, SyncRetry.defaults({ sleep: sleeper.sleep }));
+    await host.open({ elements: [] }, "v0");
+    await host.record([{ op: "add" }]);
+
+    for (const attempt of [
+      () => host.update("PreferLocal"),
+      () => host.previewUpdate("PreferLocal"),
+      () => host.commitWithRebase("push"),
+    ]) {
+      const thrown = await attempt().catch((error: unknown) => error);
+      expect(thrown).toBeInstanceOf(ConflictError);
+      expect((thrown as ConflictError).reason).toBe("model-upgraded");
+    }
+    expect(endpoint.updates).toBe(3); // one each: asking again gives the same answer
+    expect(sleeper.waits).toEqual([]);
+    expect(endpoint.calls).not.toContain("getChanges"); // the raw changes would not join up
+    expect(await host.baseVersion()).toBe("v0");
+    expect(await host.hasPending()).toBe(true);
+  });
+
+  /**
    * The budget is a duration, not a count — the second finding behind the Java `SyncRetry`.
    *
    * An attempt cap is calibrated against how long an attempt takes, which is a property of the datastore rather than

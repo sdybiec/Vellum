@@ -9,6 +9,7 @@ import com.humanfactor.emf.repository.change.LogMessage;
 import com.humanfactor.emf.repository.operation.AbstractOperation;
 import com.humanfactor.emf.repository.protocol.CommitToken;
 import com.humanfactor.emf.repository.api.AlreadyExistsException;
+import com.humanfactor.emf.repository.api.ModelUpgradedException;
 import com.humanfactor.emf.repository.api.CommitRejectedException;
 import com.humanfactor.emf.repository.api.LockToken;
 import com.humanfactor.emf.repository.api.LockUnavailableException;
@@ -218,6 +219,7 @@ public final class RemoteRepositoryService implements RepositoryEndpoint {
                     message, CommitRejectedException.Reason.METAMODEL_SKEW, null, null);
             case "lock-unavailable" -> new LockUnavailableException(message);
             case "already-exists" -> new AlreadyExistsException(message);
+            case "model-upgraded" -> new ModelUpgradedException(message);
             case "validation" -> new ValidationException(message);
             case "illegal-argument" -> new IllegalArgumentException(message);
             default -> new TransportException("remote error: " + message);

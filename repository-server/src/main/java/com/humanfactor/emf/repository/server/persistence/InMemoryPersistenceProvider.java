@@ -148,6 +148,11 @@ public final class InMemoryPersistenceProvider implements PersistenceProvider {
     }
 
     @Override
+    public java.util.Optional<String> versionMetamodel(String projectId, VersionId id) {
+        return java.util.Optional.ofNullable(store(projectId).versionMetamodels.get(id.value()));
+    }
+
+    @Override
     public Map<String, String> versionMetamodels(String projectId) {
         Map<String, String> recorded = store(projectId).versionMetamodels;
         synchronized (recorded) { // a synchronizedMap's copy iterates, so it must hold the map's own monitor

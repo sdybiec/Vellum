@@ -357,6 +357,11 @@ public final class CachingPersistenceProvider
     }
 
     @Override
+    public java.util.Optional<String> versionMetamodel(String projectId, VersionId id) {
+        return delegate.versionMetamodel(projectId, id);
+    }
+
+    @Override
     public java.util.Map<String, String> versionMetamodels(String projectId) {
         return delegate.versionMetamodels(projectId);
     }

@@ -330,6 +330,10 @@
           <p>The conformance schema carries <code>eKeys</code>; commit validation reports two elements of one owner's list with the same key, and a project that refuses violations refuses only the duplicates a commit introduces; and a merge asks about a duplicate that two users' edits make only together, which no comparison of their operations shows. Vellum's older key rule and EMF's validator, run side by side, part on the owner's scope, composite keys and renames.</p>
         </div>
         <div class="note">
+          <div class="top"><span class="name"><a href="../clients-across-a-model-upgrade.md">Clients across a model upgrade</a></span><span class="src">clients-across-a-model-upgrade.md</span> <span class="v prop">partly built</span></div>
+          <p><strong>Step 1 of 5 built.</strong> An upgrade adds a version with a new state and no operations, so a client's update used to replay changes that do not join up and show old data as current. The server now refuses that update with a type of its own. Plans the rest: a clean copy checked out again, uncommitted edits carried across by upgrading two states and recording their difference, and the operator's half.</p>
+        </div>
+        <div class="note">
           <div class="top"><span class="name"><a href="../server-metamodel-understanding.md">How far the server should understand the metamodel</a></span><span class="src">server-metamodel-understanding.md</span> <span class="v prop">not built</span></div>
           <p><strong>Not built.</strong> A proposal. The server already understands metamodels at its edges and through a neutral projection it validates against; this weighs six ways to go further and recommends keeping EMF off the commit path and doing metamodel evolution first: a versioned schema, recorded on every change, and uploads checked for compatibility. Since written, the server can run a migration an embedder registers (model-evolution &sect;6).</p>
         </div>
