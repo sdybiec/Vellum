@@ -20,6 +20,7 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -166,6 +167,34 @@ class ContainerBuildTest {
         String body = next > 0 ? workflow.substring(step, next) : workflow.substring(step);
         assertTrue(body.contains("--build-context m2=\"$HOME/.m2/repository\""),
                 "ci.yml's `Build image` step must pass the job's Maven repository as the `m2` build context");
+    }
+
+    /**
+     * No job of the gate depends on a registry answering. Public registries refuse GitHub's runners in turn, and a job
+     * that pulls for itself, or has the runner pull for it through {@code services:}, then fails whatever the code did.
+     */
+    @Test void theGatesImagesComeThroughTheCachedLoad() {
+        String workflow = read(repoRoot().resolve(".github/workflows/ci.yml")).replaceAll("(?m)^\\s*#.*$", "");
+        assertFalse(Pattern.compile("(?m)^    (services|container):").matcher(workflow).find(),
+                "a job's `services:` or `container:` is pulled before any step can supply it from the cache; load it "
+                        + "with deploy/base-images.sh and start it in a step");
+
+        List<String> jobs = List.of(workflow.substring(workflow.indexOf("\njobs:")).split("(?m)^(?=  [\\w-]+:$)"));
+        List<String> using = jobs.stream().filter(job -> job.contains("docker build") || job.contains("docker run")).toList();
+        assertEquals(2, using.size(), "the java and postgres jobs are the ones known to use Docker: "
+                + "teach this test about another");
+        for (String job : using) {
+            int load = job.indexOf("bash deploy/base-images.sh");
+            int build = job.indexOf("docker build");
+            int use = build >= 0 ? build : job.indexOf("docker run");
+            assertTrue(load >= 0 && load < use, "this job uses Docker without loading its images first:\n" + job);
+        }
+        assertTrue(using.stream().anyMatch(job -> job.contains("\"$MODE\" deploy/Dockerfile")),
+                "the image build's base images must be read from the Dockerfile that names them");
+        Matcher pulled = Pattern.compile("public\\.ecr\\.aws/docker/library/postgres:\\S+").matcher(workflow);
+        List<String> postgres = pulled.results().map(r -> r.group()).toList();
+        assertEquals(2, postgres.size(), "loaded once and run once: " + postgres);
+        assertEquals(postgres.get(0), postgres.get(1), "the PostgreSQL started is not the one loaded");
     }
 
     /** The trap this nearly shipped with: a blanket `**&#47;dist` rule eats the launcher scripts. */

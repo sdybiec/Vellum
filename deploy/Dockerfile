@@ -23,6 +23,8 @@
 
 # Both base images are Docker Hub's official images through the public.ecr.aws mirror, which serves the same
 # images without Docker Hub's anonymous-pull limits: on 2026-12-16 Docker Hub refused CI's pulls for over an hour.
+# The mirror has refused them too, so CI loads both from its own cache first (deploy/base-images.sh); if a plain
+# `docker build` is refused, `bash deploy/base-images.sh base-images.tar cached deploy/Dockerfile` tries other registries.
 
 # ---- an optional Maven repository to resolve from first ----
 # Empty unless the build supplies one as a named context, which replaces this stage:
