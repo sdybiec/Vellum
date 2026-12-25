@@ -3,12 +3,12 @@
 *For anyone changing how a Vellum client, or a tool built on one, behaves after an operator upgrades a project's
 metamodel.*
 
-**Status:** step 1 built, 2026-12-25; the rest is the plan (§5). [Model evolution](model-evolution.md) covers the server's
+**Status:** steps 1 and 2 built, 2026-12-25, and step 3 in Vellum the same day (§5, §7). [Model evolution](model-evolution.md) covers the server's
 half. This is the clients' half, which its §7 named as missing.
 
 The short version: an upgrade adds a version whose content changed and which lists no operations, so no client can reach it
 by replaying changes. The server now says so instead of sending changes that do not join up. A client then takes the project
-again, and in a later step brings its uncommitted edits with it.
+again, and can bring its uncommitted edits with it.
 
 ---
 
@@ -71,15 +71,15 @@ an edit to something the new model dropped is lost, which the user must be told.
 
 ## 5. The plan
 
-| step | what | where | evidence it needs |
+| step | what | where | evidence it needs, or has |
 | --- | --- | --- | --- |
 | 1 | the server refuses an update across an upgrade; the type crosses HTTP, Hessian and the browser client | Vellum | an old replica is told and left untouched, over each transport; an ordinary update costs one more indexed read at most |
 | 2 | a clean copy of an upgraded project is checked out again on Open; Update on an old copy says what to do | Bindery | the three rows of §1 as tests, the first two now ending in an editable document |
-| 3 | uncommitted edits carried, as §4 | Vellum's EMF workspace, then Bindery's Open | the third row as a test; a property test over random edits; a mismatched upgrader refused with the copy unharmed |
+| 3 | uncommitted edits carried, as §4 | **built** in Vellum's EMF workspace (§7); Bindery's Open uses it once it is released | the third row as a test; a property test over random edits; a mismatched upgrader refused with the copy unharmed |
 | 4 | the browser: a clean replica reloads itself; pending edits are kept and reported, since it has no upgrader | Vellum | the reload in a real browser |
 | 5 | the operator's half: a maintenance mode that stops commits, a dry run, every branch of every project, a backup first, reachable over HTTP, and upgraders a packaged server can load | Vellum | separate note |
 
-Until step 3, the advice to operators is: have everyone commit and close before the upgrade.
+Until an application uses step 3, the advice to operators is: have everyone commit and close before the upgrade.
 
 ## 6. What this does not cover
 
@@ -90,3 +90,28 @@ Until step 3, the advice to operators is: have everyone commit and close before 
 - **Versions upgraded before Vellum 1.3.0** record one metamodel for both sides.
 - **`StructuredEmfRepository.incrementalCheckout`** asks for the raw changes to decide which files to rewrite, so across an
   upgrade it can call a file unchanged whose features were renamed. The checkout in memory is right; write every file.
+
+## 7. Step 3 as built
+
+`EmfWorkspace.carryAcrossUpgrade(projectId, oldMetamodel, metamodel, keptCopy, upgrade, policy)` does what §4 says and
+returns the project at the upgraded version with the edits pending, and the elements whose edits made no difference in the
+new model. What the building settled:
+
+- **The upgrade is a function from one neutral state to another**, the shape of the server's `MigrationStrategy`, so one
+  Cambium upgrader can serve both. It is given the model alone: attachments' `File` nodes and the project's settings are
+  set aside and put back (`BesideTheModel`).
+- **Conflicts from before the upgrade are the merge policy's.** Bringing the copy to the last version before the upgrade is
+  an ordinary merge in the old model. With `AbortOnHardConflictPolicy` a conflict carries nothing and says so. Conflicts
+  with changes made after the upgrade come from the next `update`, as usual.
+- **Five reasons for refusing are told apart** (`UpgradeNotCarriedException.Reason`), and each leaves the copy as it was.
+- **The recorded edits are replayed on the upgraded version before anything is returned**, and must make exactly the model
+  the user is shown.
+
+**It cannot carry edits across two upgrades at once.** The client's upgrader would need every version in between; the
+caller is told, and an application that has them could call it once for each when the versions between are still served.
+
+**An upgrade that creates elements must give them the same ids each time.** One that splits a class and lets EMF choose the
+new objects' ids makes another state on every run, so the check in §4 refuses it. That is safe and not helpful. Matching
+such elements by their place in the model would lift it.
+
+**Settings are kept word for word.** A rule that names a feature the upgrade renamed no longer applies to anything.
