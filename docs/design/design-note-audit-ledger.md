@@ -49591,7 +49591,8 @@ release's notes. After the merge, two rows that are later given the same key are
 any rename into a duplicate always was under this rule.
 
 **Checked.** New cases in `FeatureConflictPolicyTest`, `ReservationBackedDetectorTest` and `ReservationConflictDetectorTest`
-fail without the change; undoing either half alone fails the last two, which hold the detectors equal.
+fail without the change. Undoing the strategy's half alone fails the last two; undoing the contributor's fails the last,
+which is the one that asks the contributor for a verdict of its own.
 
 **What this cannot say.** The browser engine is transpiled from the same source, and no browser check adds two elements
 with unset keys, so there it rests on the Java tests and the parity harnesses.
