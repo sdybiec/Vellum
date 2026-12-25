@@ -1344,9 +1344,9 @@ graph TD
   (`targetMetamodelId`, the target package's `nsURI` for Cambium), the project then
   records it (ADR 0008), so clients declaring the new metamodel can commit and clients
   still on the old one are refused as metamodel skew; the stored metamodel file is
-  replaced by the strategy's, or cleared. Maintenance mode does not stop commits, so the
-  re-baseline is refused, with nothing written, if the branch moved while the strategy
-  ran. Each version keeps the metamodel it was stored under (`versions.metamodel`,
+  replaced by the strategy's, or cleared. The re-baseline is refused, with nothing written,
+  if the branch moved while the strategy ran, for an embedder whose maintenance mode is
+  not wired to its repository service. Each version keeps the metamodel it was stored under (`versions.metamodel`,
   schema V17): a commit records the project's metamodel id at the time it lands, the
   re-baseline records the target, and the migration first records the metamodel it
   migrates *from* on every version that has none recorded — versions a server older
@@ -1359,6 +1359,20 @@ graph TD
   the node's `admin()` with `withMigration(name, strategy)`, because a strategy is code
   built from metamodels the server holds only as opaque bytes. The call enters
   maintenance mode for the run unless the project is already in it.
+- **Upgrading whole projects (as built).** `AdminControlApi.startUpgrade` upgrades every
+  branch of the projects that need it, in the background: it closes them, backs the store
+  up and reads the backup back, tries each project on all its branches before writing to
+  it, and opens it. A branch counts as upgraded when its head was stored under the target
+  metamodel, so running it again finishes one that stopped, and until then a half-upgraded
+  project stays closed. `previewUpgrade` reports what it would do and writes nothing. A
+  packaged server takes its strategies from `MigrationProvider`s on its class path.
+- **Maintenance mode (as built).** A project closed with `enterMaintenance` refuses
+  commits, new branches and replacing its metamodel file or containment declaration, with
+  `ProjectInMaintenanceException` (HTTP 503, `X-Vellum-Unavailable: maintenance`). Reads,
+  tags and deletion go on. The state is a row in `project_maintenance` (schema V19), so
+  every node over one database refuses, and a restart does not open the project. The check
+  runs inside the commit's critical section and entering takes the same section, so when
+  entering returns no commit is still being written.
 
 #### What to migrate — two options
 

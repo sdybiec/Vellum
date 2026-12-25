@@ -330,8 +330,8 @@
           <p>The conformance schema carries <code>eKeys</code>; commit validation reports two elements of one owner's list with the same key, and a project that refuses violations refuses only the duplicates a commit introduces; and a merge asks about a duplicate that two users' edits make only together, which no comparison of their operations shows. Vellum's older key rule and EMF's validator, run side by side, part on the owner's scope, composite keys and renames.</p>
         </div>
         <div class="note">
-          <div class="top"><span class="name"><a href="../clients-across-a-model-upgrade.md">Clients across a model upgrade</a></span><span class="src">clients-across-a-model-upgrade.md</span> <span class="v prop">partly built</span></div>
-          <p><strong>Steps 1 to 4 of 5 built.</strong> An upgrade adds a version with a new state and no operations, so a client's update used to replay changes that do not join up and show old data as current. The server now refuses that update with a type of its own, and an EMF workspace can carry uncommitted edits across: it upgrades two states, with the edits and without, and records their difference. A browser workspace without edits reloads itself. Plans the operator's part.</p>
+          <div class="top"><span class="name"><a href="../clients-across-a-model-upgrade.md">Clients across a model upgrade</a></span><span class="src">clients-across-a-model-upgrade.md</span></div>
+          <p>An upgrade adds a version with a new state and no operations, so a client's update used to replay changes that do not join up and show old data as current. The server now refuses that update with a type of its own, and an EMF workspace can carry uncommitted edits across: it upgrades two states, with the edits and without, and records their difference. A browser workspace without edits reloads itself. An operator can close projects, try an upgrade, and run it over every branch behind a checked backup.</p>
         </div>
         <div class="note">
           <div class="top"><span class="name"><a href="../server-metamodel-understanding.md">How far the server should understand the metamodel</a></span><span class="src">server-metamodel-understanding.md</span> <span class="v prop">not built</span></div>
@@ -370,7 +370,7 @@
         </div>
         <div class="note spot">
           <div class="top"><span class="name"><a href="../the-durability-setting.md">The durability setting</a></span><span class="src">the-durability-setting.md</span> <span class="v built">built</span></div>
-          <p>One boolean out of 77, and why it behaves unlike the rest: <strong>it changes a guarantee rather
+          <p>One boolean out of 78, and why it behaves unlike the rest: <strong>it changes a guarantee rather
           than a behaviour</strong>, so a node with it on and one with it off are indistinguishable &mdash; same
           throughput, metrics and tests &mdash; until a machine loses power. Every choice follows from
           having to make an invisible setting legible by other means: why the key stays binary while the answer

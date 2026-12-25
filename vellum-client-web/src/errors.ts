@@ -58,12 +58,25 @@ export class QuotaError extends VellumError {
   }
 }
 
-/** 429 / 503 — rate-limited or overloaded/draining. {@link retryAfterSeconds} is the server's `Retry-After`, if given. */
+/**
+ * 429 / 503 — rate-limited, overloaded, draining, or the project is closed for maintenance. {@link retryAfterSeconds} is the
+ * server's `Retry-After`, if given. {@link kind} says which 503 it was, from `X-Vellum-Unavailable`: `"maintenance"` means
+ * an operator closed this one project for a while, so tell the user their edits are kept and try again later.
+ */
 export class UnavailableError extends VellumError {
-  constructor(message: string, status: number, readonly retryAfterSeconds?: number, correlationId?: string) {
+  constructor(
+    message: string,
+    status: number,
+    readonly retryAfterSeconds?: number,
+    correlationId?: string,
+    readonly kind?: UnavailableKind,
+  ) {
     super(message, status, correlationId);
   }
 }
+
+/** The values `X-Vellum-Unavailable` carries; see {@link UnavailableError.kind}. */
+export type UnavailableKind = "draining" | "overloaded" | "event-stream-capacity" | "maintenance";
 
 /**
  * 451 — refused on jurisdictional grounds: this node may not serve the tenant that owns the project
@@ -225,9 +238,15 @@ const WIRE_TYPES: Record<
     revive: (w) => new QuotaError(w.message, w.status ?? 402, w.extra?.scope as string | undefined, w.correlationId),
   },
   UnavailableError: {
-    extra: (e) => ({ retryAfterSeconds: (e as UnavailableError).retryAfterSeconds }),
+    extra: (e) => ({ retryAfterSeconds: (e as UnavailableError).retryAfterSeconds, kind: (e as UnavailableError).kind }),
     revive: (w) =>
-      new UnavailableError(w.message, w.status ?? 503, w.extra?.retryAfterSeconds as number | undefined, w.correlationId),
+      new UnavailableError(
+        w.message,
+        w.status ?? 503,
+        w.extra?.retryAfterSeconds as number | undefined,
+        w.correlationId,
+        w.extra?.kind as UnavailableKind | undefined,
+      ),
   },
   ResidencyError: {
     // All three, because the point of the type is that a caller can route on them: a residency refusal that

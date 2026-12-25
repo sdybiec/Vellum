@@ -96,6 +96,21 @@ describe("VellumTransport", () => {
     expect(err.correlationId).toBe("srv-abc");
   });
 
+  it("says which 503 it was, here and across the worker boundary", async () => {
+    const mf = mockFetch({
+      status: 503,
+      json: { error: "project library is closed for maintenance (back at noon)." },
+      headers: { "X-Vellum-Unavailable": "maintenance" },
+    });
+    const err = await transport(mf).request("GET", "/x").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(UnavailableError);
+    expect((err as UnavailableError).kind).toBe("maintenance");
+    const crossed = fromWireError(toWireError(err));
+    expect(crossed).toBeInstanceOf(UnavailableError);
+    expect((crossed as UnavailableError).kind).toBe("maintenance");
+    expect((crossed as UnavailableError).message).toContain("back at noon");
+  });
+
   it("carries the three residency facts on a 451, and stays typed without them", async () => {
     // The remedy for this refusal is to call another fleet, and its address is one of the headers -- so a
     // caller that has to parse the message to find it is the state these were added to end.

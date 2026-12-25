@@ -49739,3 +49739,26 @@ splits it, so it finds no route and says so. That is an error and not a grant to
 Nothing here looks for grants or projects already stored under a wrong name; an operator can see both in the lists.
 
 **Windows is unchanged** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 50 ledger entries ago.
+
+## 2026-12-25 — The operator's half of a model upgrade
+
+**Step 5 of `clients-across-a-model-upgrade.md` is built**, and with it the plan: closing a project, trying an upgrade,
+running it over every branch behind a checked backup, all of it over the admin port, and strategies a packaged server can
+load. §9 of the note says what the building settled, and `docs/upgrading-a-model.md` is the operator's guide.
+
+**Maintenance mode did not do what its name said.** It was a set of project ids in one node's memory, and its only reader was
+the migration, checking that somebody had written to it. `model-evolution.md` §7 had said so and left it. Commits refuse in a
+closed project now, on every node over one database, and closing it waits for the one being written.
+
+**Checked.** Every change to a closed project refused and every read answered; over four transports and in process, the edit
+kept and the same commit landing once the project opens; two nodes and a restart over one database; a commit held inside
+its critical section while another node closes the project. The upgrade over several projects and branches; the backup
+restored and found to be from before; a failure on one branch that leaves the others alone; a run stopped between two
+branches, which keeps the project closed until the next one finishes it. The whole flow over HTTP on a launched node, whose
+strategy came from its class path.
+
+**What this cannot say.** Nothing here ran a Cambium upgrade. A fleet with nodes older than this has nodes that do not look
+whether a project is closed. The dry run over HTTP answers when it is done, and no large store was tried. The half-way stop
+is an exception between two branches, not a killed process, though what it leaves in the database is the same.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 51 ledger entries ago.

@@ -48,6 +48,14 @@ public final class AdminCli {
                 case "campaign-run" -> campaignRun(arg(t, 1));
                 case "migrations" -> migrations();
                 case "migrate" -> migrate(arg(t, 1), arg(t, 2), arg(t, 3));
+                case "upgrade-preview" -> upgradePreview(arg(t, 1), projects(t));
+                case "upgrade" -> upgrade(t);
+                case "maintenance" -> maintenance();
+                case "maintenance-enter" -> api.enterMaintenance(require(), arg(t, 1),
+                        String.join(" ", java.util.Arrays.asList(t).subList(2, t.length)))
+                        ? "closed " + t[1] + " to changes" : t[1] + " was closed already";
+                case "maintenance-exit" -> api.exitMaintenance(require(), arg(t, 1))
+                        ? "opened " + t[1] : t[1] + " was not closed";
                 case "audit-verify" -> auditVerify();
                 case "digest" -> api.stateDigest(require(), arg(t, 1), VersionId.of(arg(t, 2)));
                 case "canonical" -> canonical(arg(t, 1), arg(t, 2), t.length > 3 ? t[3] : null);
@@ -243,7 +251,8 @@ public final class AdminCli {
         StringBuilder b = new StringBuilder();
         for (Job j : api.listJobs(require())) {
             b.append(j.id()).append(' ').append(j.type()).append(' ').append(j.status())
-                    .append(' ').append(j.completed()).append('/').append(j.total()).append('\n');
+                    .append(' ').append(j.completed()).append('/').append(j.total())
+                    .append(j.detail() == null || j.detail().isEmpty() ? "" : " (" + j.detail() + ")").append('\n');
         }
         return b.length() == 0 ? "(no jobs)" : b.toString().stripTrailing();
     }
@@ -254,13 +263,72 @@ public final class AdminCli {
     }
 
     private String migrations() {
-        var names = api.migrationNames(require());
-        return names.isEmpty() ? "(no migrations registered)" : String.join(" ", names);
+        var known = api.migrations(require());
+        return known.isEmpty() ? "(no migrations registered)" : String.join("\n", known.stream()
+                .map(m -> m.targetMetamodel() == null ? m.name() : m.name() + "  " + (m.sourceMetamodel() == null ? "?" : m.sourceMetamodel()) + " -> "
+                        + m.targetMetamodel()).toList());
     }
 
     private String migrate(String project, String branch, String name) {
         var version = api.migrate(require(), project, branch, name);
         return "migrated " + project + " " + branch + " with " + name + ": now at " + version.id();
+    }
+
+    /** The projects a command names after the migration, or null for {@code all}. */
+    private static java.util.List<String> projects(String[] t) {
+        java.util.List<String> named = java.util.Arrays.stream(t).skip(2).filter(a -> !a.startsWith("--")).toList();
+        if (named.isEmpty()) {
+            throw new IllegalArgumentException("name the projects, or say all");
+        }
+        return named.equals(java.util.List.of("all")) ? null : named;
+    }
+
+    private String upgradePreview(String name, java.util.List<String> projects) {
+        StringBuilder b = new StringBuilder();
+        for (var project : api.previewUpgrade(require(), name, projects)) {
+            for (var branch : project.branches()) {
+                b.append(project.projectId()).append(' ').append(branch.branch()).append(" at ").append(branch.head()).append(": ");
+                switch (branch.state()) {
+                    case UPGRADED -> b.append("upgraded already");
+                    case FAILS -> b.append("FAILS: ").append(branch.problem());
+                    case READY -> {
+                        b.append(branch.elementsBefore()).append(" -> ").append(branch.elementsAfter()).append(" elements");
+                        branch.valuesGone().forEach((f, n) -> b.append("\n    gone  ").append(f).append(" (").append(n).append(')'));
+                        branch.valuesNew().forEach((f, n) -> b.append("\n    new   ").append(f).append(" (").append(n).append(')'));
+                        if (!branch.repeatable()) {
+                            b.append("\n    note  not the same twice, so clients cannot carry uncommitted edits across");
+                        }
+                        if (branch.violations() == null) {
+                            b.append("\n    note  not checked against the target metamodel, which this node cannot read");
+                        } else {
+                            branch.violations().forEach(v -> b.append("\n    WRONG ").append(v));
+                        }
+                    }
+                }
+                b.append('\n');
+            }
+        }
+        return b.length() == 0 ? "(no project needs it)" : b.toString().stripTrailing();
+    }
+
+    private String upgrade(String[] t) {
+        boolean backup = true;
+        for (String option : java.util.Arrays.stream(t).filter(a -> a.startsWith("--")).toList()) {
+            if (!option.equals("--no-backup")) {
+                throw new IllegalArgumentException("unknown option " + option);
+            }
+            backup = false;
+        }
+        Job j = api.startUpgrade(require(), arg(t, 1), projects(t), backup);
+        return "started " + j.id() + " over " + j.total() + " project(s)" + (backup ? "" : ", without a backup")
+                + "; see jobs";
+    }
+
+    private String maintenance() {
+        var closed = api.maintenance(require());
+        return closed.isEmpty() ? "(no project is closed)" : String.join("\n", closed.stream()
+                .map(m -> m.projectId() + " since " + java.time.Instant.ofEpochMilli(m.enteredAt()) + " by " + m.enteredBy()
+                        + (m.reason().isEmpty() ? "" : ": " + m.reason())).toList());
     }
 
     private String campaignRun(String type) {
@@ -311,6 +379,8 @@ public final class AdminCli {
     private static String help() {
         return "commands: login <u> <pw> | status | drain | jobs | job-cancel <id> |\n"
                 + "  campaigns | campaign-run <type> | migrations | migrate <project> <branch> <migration> |\n"
+                + "  upgrade-preview <migration> <project...|all> | upgrade <migration> <project...|all> [--no-backup] |\n"
+                + "  maintenance | maintenance-enter <project> [reason] | maintenance-exit <project> |\n"
                 + "  audit-verify |\n"
                 + "  tenant-status <t> | suspend <t> | resume <t> | delete <t> <confirm=t> |\n"
                 + "  hold <t> | release <t> | quotas | quota-usage <quota> <subject> |\n"

@@ -1,6 +1,6 @@
 ---
 drawn_from:
-  docs/Vellum-Specification.md: 44ce1643c2875d70
+  docs/Vellum-Specification.md: e28bcace5c580174
   docs/design/the-pending-log.md: a88c634406c26263
   docs/design/vellum-offline-client.md: 91049f769b98a577
   docs/design/sync-and-rebase.md: e85b3918a3700de1
@@ -80,6 +80,13 @@ A push ends in one of four ways:
 
 A login that expired while you were offline is renewed when the workspace first needs the server, not before:
 editing never waits on it.
+
+## When a project is closed for maintenance
+
+An operator can close a project to changes for a while. You can go on reading, updating and editing. A commit is refused
+with the operator's reason, as a `ProjectInMaintenanceException` in Java (`SyncRefusal.Kind.MAINTENANCE`) and an
+`UnavailableError` whose `kind` is `"maintenance"` in the browser, and your edits stay pending. Show the message and let the
+user try later rather than retrying in a loop: it can last minutes.
 
 ## When the model itself is upgraded
 

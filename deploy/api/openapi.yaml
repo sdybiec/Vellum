@@ -62,11 +62,13 @@ components:
         "draining" means this node is leaving rotation, so retry against another node; "overloaded" (the edge
         load-shedder) and "event-stream-capacity" (the follower budget) mean this node is at capacity right now,
         so wait out Retry-After and come back rather than moving the load to a peer that is usually just as busy.
+        "maintenance" means an operator has closed this one project to changes, on every node: reads still work, nothing
+        was changed, and it can last minutes, so tell the user and do not retry in a loop.
         A client that cannot read the header should treat the response as draining, which is what one predating
         the header does.
       headers:
         X-Vellum-Unavailable:
-          schema: { type: string, enum: [draining, overloaded, event-stream-capacity] }
+          schema: { type: string, enum: [draining, overloaded, event-stream-capacity, maintenance] }
         Retry-After: { schema: { type: integer } }
 
 security:

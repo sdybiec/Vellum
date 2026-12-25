@@ -116,12 +116,6 @@ class CompositionSetterReachabilityTest {
     private static final Map<String, Exclusion> EXPECTED = new LinkedHashMap<>();
 
     static {
-        EXPECTED.put("AdminControlApi.withMigration", new Exclusion(Kind.BY_DESIGN,
-                "an embedding seam, and the only possible one: a migration strategy is code built from two "
-                        + "metamodel versions, and the server holds metamodels only as opaque bytes (ADR 0008), "
-                        + "so no configuration key could name one. The launcher wires the half it can -- "
-                        + "withMigrations, the service and its maintenance mode -- on every node, and an "
-                        + "embedder registers its strategies on the launched node's admin()"));
         EXPECTED.put("AuditEvent.withTraceId", new Exclusion(Kind.BY_DESIGN,
                 "redundant rather than dead: every request-driven record site (AdminService, AdminControlApi, "
                         + "RepositoryHttpServer's login trail) passes the trace through the six-arg "

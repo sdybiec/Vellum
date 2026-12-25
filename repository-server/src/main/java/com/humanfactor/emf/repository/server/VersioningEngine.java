@@ -1231,7 +1231,7 @@ public final class VersioningEngine {
      * As {@link #reBaseline(String, String, Project, LogMessage)}, but refuses when the branch head is no longer
      * {@code migratedFrom}, the version the migrated state was computed from. Without this check a commit that
      * lands while a migration runs is silently dropped: the migrated copy of the older head is appended on top of
-     * it. Maintenance mode does not stop commits, so this is the check that does. {@code null} skips it.
+     * it. This engine knows nothing of maintenance mode, so this is its own check. {@code null} skips it.
      *
      * @throws IllegalStateException when the branch moved after {@code migratedFrom}; nothing is written
      */

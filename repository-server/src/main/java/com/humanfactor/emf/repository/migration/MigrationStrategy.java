@@ -25,6 +25,14 @@ public interface MigrationStrategy {
     }
 
     /**
+     * The id of the metamodel this upgrades from. It is what lets an operator run the upgrade on every project that needs
+     * it without naming them. Empty means they must be named.
+     */
+    default java.util.Optional<String> sourceMetamodelId() {
+        return java.util.Optional.empty();
+    }
+
+    /**
      * The {@code .ecore} bytes of the target metamodel, stored with the new id so clients lacking the metamodel can
      * fetch it. Empty clears the stored file. Read only when {@link #targetMetamodelId()} is present.
      */

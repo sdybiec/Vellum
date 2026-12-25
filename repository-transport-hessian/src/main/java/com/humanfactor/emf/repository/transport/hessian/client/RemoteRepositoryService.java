@@ -10,6 +10,7 @@ import com.humanfactor.emf.repository.operation.AbstractOperation;
 import com.humanfactor.emf.repository.protocol.CommitToken;
 import com.humanfactor.emf.repository.api.AlreadyExistsException;
 import com.humanfactor.emf.repository.api.ModelUpgradedException;
+import com.humanfactor.emf.repository.api.ProjectInMaintenanceException;
 import com.humanfactor.emf.repository.api.CommitRejectedException;
 import com.humanfactor.emf.repository.api.LockToken;
 import com.humanfactor.emf.repository.api.LockUnavailableException;
@@ -220,6 +221,7 @@ public final class RemoteRepositoryService implements RepositoryEndpoint {
             case "lock-unavailable" -> new LockUnavailableException(message);
             case "already-exists" -> new AlreadyExistsException(message);
             case "model-upgraded" -> new ModelUpgradedException(message);
+            case "maintenance" -> new ProjectInMaintenanceException(message);
             case "validation" -> new ValidationException(message);
             case "illegal-argument" -> new IllegalArgumentException(message);
             default -> new TransportException("remote error: " + message);

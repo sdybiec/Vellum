@@ -3,6 +3,7 @@ package com.humanfactor.emf.repository.client.workspace;
 import com.humanfactor.emf.repository.api.CommitRejectedException;
 import com.humanfactor.emf.repository.api.LockUnavailableException;
 import com.humanfactor.emf.repository.api.ModelUpgradedException;
+import com.humanfactor.emf.repository.api.ProjectInMaintenanceException;
 import com.humanfactor.emf.repository.client.SyncLeaseExpiredException;
 import com.humanfactor.emf.repository.client.SyncResults.CommitResult;
 import com.humanfactor.emf.repository.validate.Violation;
@@ -88,6 +89,12 @@ public record SyncRefusal(Kind kind, String detail, Optional<Duration> retryAfte
          */
         MODEL_UPGRADED,
 
+        /**
+         * An operator has closed the project for maintenance. <b>Wait, and say so</b>: it can be minutes, so a retry loop
+         * is the wrong wait. The workspace and its pending edits are untouched.
+         */
+        MAINTENANCE,
+
         /** The refusal crossed a transport that did not carry its reason. Update, and if still refused, wait. */
         UNKNOWN
     }
@@ -144,6 +151,9 @@ public record SyncRefusal(Kind kind, String detail, Optional<Duration> retryAfte
                             : Optional.empty(),
                     List.of()));
         }
+        if (failure instanceof ProjectInMaintenanceException closed) {
+            return Optional.of(new SyncRefusal(Kind.MAINTENANCE, closed.getMessage(), Optional.empty(), List.of()));
+        }
         if (failure instanceof ModelUpgradedException) {
             return Optional.of(new SyncRefusal(Kind.MODEL_UPGRADED,
                     "the project was upgraded to a new version of its model; check it out again",
@@ -165,7 +175,10 @@ public record SyncRefusal(Kind kind, String detail, Optional<Duration> retryAfte
         return Optional.empty();
     }
 
-    /** Whether waiting alone could clear this — true for a held lock, false for everything a wait cannot fix. */
+    /**
+     * Whether a short wait alone could clear this — true for a held lock, false for everything such a wait cannot fix,
+     * {@link Kind#MAINTENANCE} included.
+     */
     public boolean clearsOnItsOwn() {
         return kind == Kind.LOCKED;
     }

@@ -11,7 +11,7 @@ part an operator actually touches, and the only part most of them will ever see.
 
 ## 1. A durability key is unlike the other seventy-two
 
-Vellum's config surface is 77 keys. Almost all of them change something an operator can observe: a port opens, a
+Vellum's config surface is 78 keys. Almost all of them change something an operator can observe: a port opens, a
 budget binds, a cache holds more, a campaign runs faster. Get one wrong and the system tells you, usually
 immediately and usually loudly.
 

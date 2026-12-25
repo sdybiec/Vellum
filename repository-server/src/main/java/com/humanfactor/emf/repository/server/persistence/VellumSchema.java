@@ -192,6 +192,9 @@ public final class VellumSchema {
         ddl.put("tenant_status", List.of(
                 "CREATE TABLE IF NOT EXISTS tenant_status ("
                         + "tenant VARCHAR PRIMARY KEY, status VARCHAR, updated_at BIGINT)"));
+        ddl.put("project_maintenance", List.of(
+                "CREATE TABLE IF NOT EXISTS project_maintenance ("
+                        + "project VARCHAR PRIMARY KEY, reason VARCHAR, entered_by VARCHAR, entered_at BIGINT)"));
         // A tag is (project, name) → version, and the name is unique within the project because re-tagging a
         // name MOVES it. That uniqueness is the primary key rather than something the store enforces in Java,
         // so two nodes racing to tag the same name cannot both succeed.
@@ -414,7 +417,12 @@ public final class VellumSchema {
             // and nullable: an older node ignores the column and its rows read as unknown, and nothing is
             // backfilled, because nothing the server kept says which session wrote an old row.
             Migration.sql(18, "add versions.committed_by, the authenticated principal that committed each version",
-                    "ALTER TABLE versions ADD COLUMN IF NOT EXISTS committed_by VARCHAR"));
+                    "ALTER TABLE versions ADD COLUMN IF NOT EXISTS committed_by VARCHAR"),
+            // V19: which projects are closed for maintenance. A row, so that every node refuses changes to a project
+            // one of them closed, and a restart in the middle of an upgrade does not open it. A node older than this
+            // does not look: finish rolling a fleet forward before relying on it.
+            Migration.sql(19, "add project_maintenance, the projects closed to changes",
+                    TABLE_DDL.get("project_maintenance").toArray(new String[0])));
 
     private static Migration baselineV1() {
         List<String> stmts = new ArrayList<>();

@@ -1,6 +1,9 @@
 package com.humanfactor.emf.repository.admin;
 
 import com.humanfactor.emf.repository.admin.tenant.TenantLifecycle;
+import com.humanfactor.emf.repository.api.admin.MigrationInfo;
+import com.humanfactor.emf.repository.api.admin.ProjectMaintenance;
+import com.humanfactor.emf.repository.api.admin.UpgradePreview;
 import com.humanfactor.emf.repository.api.admin.TenantStatus;
 import com.humanfactor.emf.repository.api.admin.Job;
 import com.humanfactor.emf.repository.admin.job.CampaignRunner;
@@ -84,6 +87,7 @@ public final class AdminControlApi {
     private com.humanfactor.emf.repository.server.SoftConflictService softConflicts; // null ⇒ §8.5 unreachable
     private com.humanfactor.emf.repository.migration.MigrationService migration; // null ⇒ no metamodel migration
     private com.humanfactor.emf.repository.admin.health.MaintenanceMode maintenance; // the one migration checks
+    private com.humanfactor.emf.repository.migration.UpgradeRunner upgrades; // null ⇒ only `migrate`, branch by branch
     private final Map<String, com.humanfactor.emf.repository.migration.MigrationStrategy> migrations =
             new ConcurrentHashMap<>(); // the migrations this node can run, by name
 
@@ -657,15 +661,11 @@ public final class AdminControlApi {
                                                                     String name) {
         Session s = requireOperator(sid);
         var service = require(migration, "migration");
-        var strategy = migrations.get(name);
-        if (strategy == null) {
-            throw new IllegalArgumentException("no migration named '" + name + "' (known: "
-                    + migrations.keySet().stream().sorted().toList() + ")");
-        }
-        boolean entered = !maintenance.isInMaintenance(projectId);
-        if (entered) {
-            maintenance.enter(projectId);
-        }
+        var strategy = strategy(name);
+        // Through the repository when there is one, which waits for a commit that is being written.
+        boolean entered = repository != null
+                ? repository.enterMaintenance(projectId, "migrate " + name + " by " + s.username(), "its model is being upgraded")
+                : maintenance.enter(projectId, "migrate " + name + " by " + s.username(), "its model is being upgraded");
         try {
             var version = service.migrate(projectId, branch, strategy,
                     new com.humanfactor.emf.repository.change.LogMessage(s.username(),
@@ -679,6 +679,89 @@ public final class AdminControlApi {
                 maintenance.exit(projectId);
             }
         }
+    }
+
+    private com.humanfactor.emf.repository.migration.MigrationStrategy strategy(String name) {
+        var strategy = migrations.get(name);
+        if (strategy == null) {
+            throw new IllegalArgumentException("no migration named '" + name + "' (known: "
+                    + migrations.keySet().stream().sorted().toList() + ")");
+        }
+        return strategy;
+    }
+
+    /** Attaches whole-project upgrades: {@link #previewUpgrade} and {@link #startUpgrade}. The launcher does. */
+    public AdminControlApi withUpgrades(com.humanfactor.emf.repository.migration.UpgradeRunner upgrades) {
+        this.upgrades = upgrades;
+        return this;
+    }
+
+    /** The upgrades this node can run, with what each is from and to, by name (operator only). */
+    public List<MigrationInfo> migrations(SessionId sid) {
+        requireOperator(sid);
+        return new java.util.TreeMap<>(migrations).entrySet().stream()
+                .map(e -> new MigrationInfo(e.getKey(), e.getValue().sourceMetamodelId().orElse(null),
+                        e.getValue().targetMetamodelId().orElse(null)))
+                .toList();
+    }
+
+    /**
+     * What upgrading {@code projects} with the migration registered as {@code name} would do, every branch of them, writing
+     * nothing and closing nothing (operator only). Null means every project under the metamodel it upgrades from.
+     */
+    public List<UpgradePreview> previewUpgrade(SessionId sid, String name, List<String> projects) {
+        Session s = requireOperator(sid);
+        List<UpgradePreview> previews = require(upgrades, "upgrades").preview(strategy(name), projects);
+        record(s, "upgrade-preview", "<store>", "migration=" + name + " projects=" + previews.size());
+        return previews;
+    }
+
+    /**
+     * Starts upgrading {@code projects}, every branch of them, in the background: closes them to changes, backs the store up
+     * and checks the backup unless {@code withBackup} is false, upgrades each and opens it again. Returns the job at once;
+     * {@link #listJobs} says how it is doing and {@link #cancelJob} stops it between two projects (operator only).
+     */
+    public Job startUpgrade(SessionId sid, String name, List<String> projects, boolean withBackup) {
+        Session s = requireOperator(sid);
+        Job job = require(upgrades, "upgrades").start(name, strategy(name), projects, withBackup, s.username());
+        record(s, "upgrade-start", "job:" + job.id(), "migration=" + name + " projects=" + job.total()
+                + " backup=" + withBackup);
+        emit("job", "start", job.id());
+        return job;
+    }
+
+    /** The projects closed to changes, and who closed each and why (operator only). */
+    public List<ProjectMaintenance> maintenance(SessionId sid) {
+        requireOperator(sid);
+        return require(maintenance, "maintenance").list();
+    }
+
+    /**
+     * Closes a project to changes (operator only): commits, new branches and metamodel uploads are refused, on every node,
+     * until {@link #exitMaintenance}. Reading goes on working. When this returns no commit is still being written.
+     *
+     * @param reason what its users are told; may be empty
+     * @return whether this call closed it, and false when it was closed already
+     */
+    public boolean enterMaintenance(SessionId sid, String projectId, String reason) {
+        Session s = requireOperator(sid);
+        boolean entered = require(repository, "maintenance").enterMaintenance(projectId, s.username(), reason);
+        if (entered) {
+            record(s, "maintenance-enter", projectId, reason);
+            emit("project", "maintenance-enter", projectId);
+        }
+        return entered;
+    }
+
+    /** Opens a project to changes again; returns whether it was closed (operator only). */
+    public boolean exitMaintenance(SessionId sid, String projectId) {
+        Session s = requireOperator(sid);
+        boolean exited = require(repository, "maintenance").exitMaintenance(projectId);
+        if (exited) {
+            record(s, "maintenance-exit", projectId, "");
+            emit("project", "maintenance-exit", projectId);
+        }
+        return exited;
     }
 
     /** The campaign types this node can run, sorted — what an operator may start (operator only). */

@@ -123,6 +123,7 @@ but it should be chosen knowing that its silence is not evidence of a clean upgr
 | `CambiumMigrationStrategy`, the `ModelUpgrader` SPI | **Built** — the adapter and the seam |
 | A production `ModelUpgrader` | **Not present.** Every test here injects a hand-written rename in its place. An embedder supplies one through the migrations it registers |
 | `OperationMigrator`, the commute verifier, partial fidelity (§13.5) | **Designed, not built** — and the specification says so itself, in the section |
+| Maintenance mode that stops commits; a dry run; every branch of every project; a backup first; all of it over HTTP | **Built** (2026-12-25). See [clients-across-a-model-upgrade.md](clients-across-a-model-upgrade.md) §9 and the operator's guide, [Upgrade a model](../upgrading-a-model.md) |
 | An admin verb, CLI command or endpoint that runs a migration | **Built** (2026-12-13). `ServerLauncher` wires `MigrationService` on every node (`AdminControlApi.withMigrations`); an embedder registers migrations by name with `withMigration`; `AdminControlApi.migrate` and the console's `migrations` and `migrate <project> <branch> <migration>` run one, operator only and audited |
 
 Two of those deserve to be stated rather than left in a table.
@@ -143,7 +144,8 @@ needs — and its own documentation names *migration/rebaseline* as an example. 
 Consequences of the shape as it was, found by reading it and recorded here rather than fixed in this note. The
 first two were since addressed (2026-12-13; see the ledger): a migration whose strategy names its target metamodel
 now records it and replaces or clears the stored `.ecore`, and the re-baseline now refuses, writing nothing, when a
-commit landed while the migration ran. Maintenance mode still does not stop commits, and the third item stands.
+commit landed while the migration ran. On 2026-12-25 maintenance mode became one that stops commits, and the third item was
+addressed for clients.
 
 **It does not update the project's recorded metamodel.** `setMetamodel` and `setMetamodelContent` are written at
 share and at restore. The migration path resolves the head, migrates it, and re-baselines; it never touches
@@ -181,9 +183,10 @@ operator surface would have had to close, and they are worth having written down
    old-version diffing is a requirement, that is a §13.5 problem and it is not built.
 3. **Expect the history to split.** Old versions keep resolving under the old schema. Tell your users that,
    because they will find it themselves otherwise.
-4. **Count your branches.** One migration per branch head, and a mixed-era window in between.
+4. **Count your branches.** `upgrade` takes them all, and keeps the project closed while some are across and some are not.
+   `migrate` takes one, and leaves that window to you.
 5. **Update the stored metamodel in the same window** as the state, or a governed project will be validated
    against a schema its own head no longer satisfies.
-6. **Quiesce for real.** Maintenance mode does not stop writers today; stop them at the layer that can.
+6. **Quiesce for real.** Maintenance mode does, since 2026-12-25, on every node over one database.
 7. **Do not read a clean migration as a verified one.** The default strategy has nothing to verify against.
    Whatever assurance you want, you have to arrange separately.

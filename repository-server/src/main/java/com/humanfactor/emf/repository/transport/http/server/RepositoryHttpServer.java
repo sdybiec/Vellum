@@ -34,6 +34,7 @@ import com.humanfactor.emf.repository.security.SessionManager;
 import com.humanfactor.emf.repository.api.quota.BranchQuotaExceededException;
 import com.humanfactor.emf.repository.api.AlreadyExistsException;
 import com.humanfactor.emf.repository.api.ModelUpgradedException;
+import com.humanfactor.emf.repository.api.ProjectInMaintenanceException;
 import com.humanfactor.emf.repository.api.LockToken;
 import com.humanfactor.emf.repository.api.LockUnavailableException;
 import com.humanfactor.emf.repository.api.CommitRejectedException;
@@ -920,6 +921,9 @@ public final class RepositoryHttpServer {
                 // Says WHICH 503 this is, so a client can tell "leave this node" from "wait and retry here".
                 exchange.setResponseHeader(UNAVAILABLE_KIND_HEADER, "draining");
             }
+            if (e instanceof ProjectInMaintenanceException) {
+                exchange.setResponseHeader(UNAVAILABLE_KIND_HEADER, "maintenance"); // every node says the same
+            }
             if (e instanceof LockUnavailableException refused && refused.hasRemainingLease()) {
                 // Retry-After is seconds by RFC, and this value is seconds-scale (a lease), so the unit fits.
                 // Rounded UP: rounding down guarantees the client wakes before the lease expires and spends one
@@ -950,6 +954,9 @@ public final class RepositoryHttpServer {
         }
         if (e instanceof NodeDrainingException) {
             return 503; // Service Unavailable — node draining; retry elsewhere
+        }
+        if (e instanceof ProjectInMaintenanceException) {
+            return 503; // the project is, not the node: X-Vellum-Unavailable says which
         }
         if (e instanceof com.humanfactor.emf.repository.security.ResidencyViolationException) {
             // 451 Unavailable For Legal Reasons is the one status that means exactly this: the node can serve the

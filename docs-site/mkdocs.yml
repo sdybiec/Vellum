@@ -45,6 +45,7 @@ extra:
     operate/user-lifecycle.md: docs/user-lifecycle.md
     operate/tenant-lifecycle.md: docs/tenant-lifecycle.md
     operate/campaigns.md: docs/campaigns.md
+    operate/upgrading-a-model.md: docs/upgrading-a-model.md
     operate/governance.md: docs/governance.md
   # Where a page may take a file from outside pages/. A matching file is served at its repository path, so a page
   # links it the way it would on GitHub, and only if a page links it: the site is public, the repository is not.
@@ -166,4 +167,5 @@ nav:
           - User lifecycle: operate/user-lifecycle.md
           - Tenant lifecycle: operate/tenant-lifecycle.md
           - Campaigns: operate/campaigns.md
+          - Upgrade a model: operate/upgrading-a-model.md
           - Governance: operate/governance.md

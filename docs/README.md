@@ -109,6 +109,7 @@ the Java and browser SDKs and operations in a single Word file.
 | [admin-control.md](admin-control.md) | The audited admin control surface — API, CLI, UI |
 | [user-lifecycle.md](user-lifecycle.md) | Runbook: provision, disable/enable, and deprovision users & passwords (per provider) |
 | [campaigns.md](campaigns.md) | Fleet-wide administrative job orchestration |
+| [upgrading-a-model.md](upgrading-a-model.md) | Moving projects to a new metamodel version: dry run, backup, closing projects |
 | [tenant-lifecycle.md](tenant-lifecycle.md) | Provision, suspend/resume, and deprovision tenants |
 | [governance.md](governance.md) | Audit WORM/retention, data residency, legal hold |
 | [supply-chain.md](supply-chain.md) | Release bill-of-materials, signatures, provenance |

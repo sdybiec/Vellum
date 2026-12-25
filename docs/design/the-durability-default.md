@@ -61,7 +61,7 @@ changing the call site, and changing the schema so the documentation still tells
 
 ## 3. What this surface actually defaults to
 
-The config surface is **77 keys** (the schema's own count, not the reference doc's tables — see §7). Of
+The config surface is **78 keys** (the schema's own count, not the reference doc's tables — see §7). Of
 those, 37 carry a stated default and 38 have none;
 three are required and seven are runtime-mutable. Eight are booleans, and the split is the interesting part:
 

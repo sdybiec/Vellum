@@ -5,6 +5,9 @@ import com.humanfactor.emf.repository.transport.TransportException;
 import com.humanfactor.emf.repository.admin.AdminControlApi;
 import com.humanfactor.emf.repository.admin.event.AdminEvent;
 import com.humanfactor.emf.repository.admin.event.AdminEventBus;
+import com.humanfactor.emf.repository.api.admin.MigrationInfo;
+import com.humanfactor.emf.repository.api.admin.ProjectMaintenance;
+import com.humanfactor.emf.repository.api.admin.UpgradePreview;
 import com.humanfactor.emf.repository.api.admin.AdminNotConfiguredException;
 import com.humanfactor.emf.repository.api.admin.Job;
 import com.humanfactor.emf.repository.api.admin.TenantStatus;
@@ -296,6 +299,42 @@ public final class AdminHttpServer {
                     if (method.equals("POST") && p.length == 4 && p[3].equals("cancel")) {
                         api.cancelJob(sid, p[2]);
                         return Json.obj("ok", true, "action", "job-cancel", "job", p[2]);
+                    }
+                    break;
+                case "maintenance":
+                    if (method.equals("GET") && p.length == 2) {
+                        List<Object> closed = new ArrayList<>();
+                        for (ProjectMaintenance m : api.maintenance(sid)) {
+                            closed.add(Json.obj("project", m.projectId(), "reason", m.reason(), "enteredBy", m.enteredBy(),
+                                    "enteredAt", m.enteredAt()));
+                        }
+                        return Json.obj("projects", closed);
+                    }
+                    if (method.equals("POST") && p.length == 4 && p[3].equals("enter")) {
+                        Object reason = body(ex).get("reason");
+                        return Json.obj("ok", true, "action", "maintenance-enter", "project", p[2],
+                                "changed", api.enterMaintenance(sid, p[2], reason == null ? "" : String.valueOf(reason)));
+                    }
+                    if (method.equals("POST") && p.length == 4 && p[3].equals("exit")) {
+                        return Json.obj("ok", true, "action", "maintenance-exit", "project", p[2],
+                                "changed", api.exitMaintenance(sid, p[2]));
+                    }
+                    break;
+                case "migrations":
+                    if (method.equals("GET") && p.length == 2) {
+                        List<Object> known = new ArrayList<>();
+                        for (MigrationInfo m : api.migrations(sid)) {
+                            known.add(Json.obj("name", m.name(), "source", m.sourceMetamodel(), "target", m.targetMetamodel()));
+                        }
+                        return Json.obj("migrations", known);
+                    }
+                    if (method.equals("POST") && p.length == 4 && p[3].equals("preview")) {
+                        return renderPreviews(api.previewUpgrade(sid, p[2], projectsField(body(ex))));
+                    }
+                    if (method.equals("POST") && p.length == 4 && p[3].equals("upgrade")) {
+                        Map<String, Object> body = body(ex);
+                        Job job = api.startUpgrade(sid, p[2], projectsField(body), boolField(body, "backup"));
+                        return Json.obj("ok", true, "action", "upgrade-start", "job", job.id(), "projects", (long) job.total());
                     }
                     break;
                 case "tenants":
@@ -624,9 +663,43 @@ public final class AdminHttpServer {
         for (Job j : jobs) {
             rows.add(Json.obj("id", j.id(), "type", j.type(), "target", j.target(), "status", j.status().name(),
                     "total", (long) j.total(), "completed", (long) j.completed(),
-                    "cancelRequested", j.cancelRequested()));
+                    "cancelRequested", j.cancelRequested(), "detail", j.detail()));
         }
         return Json.obj("jobs", rows);
+    }
+
+    /** The projects a body names, or null when it leaves them out, which means every one that needs the upgrade. */
+    private static List<String> projectsField(Map<String, Object> body) {
+        Object v = body.get("projects");
+        if (v == null) {
+            return null;
+        }
+        if (!(v instanceof List<?> named) || named.isEmpty() || !named.stream().allMatch(String.class::isInstance)) {
+            throw new IllegalArgumentException("'projects' must be a list of project ids; leave it out for all of them");
+        }
+        return named.stream().map(String.class::cast).toList();
+    }
+
+    private static Object renderPreviews(List<UpgradePreview> previews) {
+        List<Object> projects = new ArrayList<>();
+        for (UpgradePreview preview : previews) {
+            List<Object> branches = new ArrayList<>();
+            for (UpgradePreview.BranchPreview b : preview.branches()) {
+                branches.add(Json.obj("branch", b.branch(), "head", b.head(), "state", b.state().name(),
+                        "problem", b.problem(), "elementsBefore", (long) b.elementsBefore(),
+                        "elementsAfter", (long) b.elementsAfter(), "valuesGone", counts(b.valuesGone()),
+                        "valuesNew", counts(b.valuesNew()), "repeatable", b.repeatable(),
+                        "violations", b.violations() == null ? null : List.<Object>copyOf(b.violations())));
+            }
+            projects.add(Json.obj("project", preview.projectId(), "branches", branches));
+        }
+        return Json.obj("projects", projects);
+    }
+
+    private static Map<String, Object> counts(Map<String, Integer> counts) {
+        Map<String, Object> rendered = new java.util.LinkedHashMap<>();
+        counts.forEach((feature, n) -> rendered.put(feature, (long) n));
+        return rendered;
     }
 
     /** Maps a domain exception to its HTTP status (mirrors {@code RepositoryHttpServer.statusFor}). */

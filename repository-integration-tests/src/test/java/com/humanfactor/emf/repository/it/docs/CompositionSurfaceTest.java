@@ -81,10 +81,6 @@ class CompositionSurfaceTest {
 
     static {
         // --- BY_DESIGN: not things a config key should drive. -----------------------------------------------
-        put("AdminControlApi#withMigration", Kind.BY_DESIGN,
-                "registers a migration strategy, which is code built from metamodels the server holds only as "
-                        + "opaque bytes (ADR 0008): no key could name one. The launcher wires withMigrations "
-                        + "on every node; an embedder registers its strategies on the launched node's admin()");
         put("RepositoryHttpServer#withExecutor", Kind.BY_DESIGN,
                 "alternative to withWorkerThreads, which the launcher does call; an embedder supplying its own "
                         + "pool is choosing to own the lifecycle");

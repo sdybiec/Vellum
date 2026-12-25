@@ -21,7 +21,7 @@ import com.humanfactor.emf.repository.version.VersionId;
  * every version before it that had none recorded is recorded under the metamodel being migrated from, so a history
  * row can tell a client which metamodel an older version needs ({@code VersionSummary#metamodel}).
  *
- * <p>Maintenance mode does not stop commits. A commit that lands between reading the head and re-baselining
+ * <p>Maintenance mode stops commits only when the repository service was given it. A commit that lands between reading the head and re-baselining
  * makes the migration fail with nothing written, rather than being dropped; run it again.
  */
 public final class MigrationService {
