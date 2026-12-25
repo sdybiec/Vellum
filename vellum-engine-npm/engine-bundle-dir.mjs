@@ -7,5 +7,5 @@ import { fileURLToPath } from "node:url";
  * `prepack.mjs`). The version in the directory name is a release surface: `mvn -Pbump` rewrites it.
  */
 export const REPOSITORY_BUNDLE_DIR = fileURLToPath(
-  new URL("../vellum-engine-mergecore/target/vellum-engine-mergecore-1.5.0/", import.meta.url),
+  new URL("../vellum-engine-mergecore/target/vellum-engine-mergecore-1.6.0/", import.meta.url),
 );

@@ -22,7 +22,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const CLIENT = resolve(HERE, "..");
 const REPO = resolve(CLIENT, "..");
 const SERVER_DIST = join(REPO, "repository-dist/target/vellum-server");
-const BUNDLE_DIR = join(REPO, "vellum-engine-mergecore/target/vellum-engine-mergecore-1.5.0");
+const BUNDLE_DIR = join(REPO, "vellum-engine-mergecore/target/vellum-engine-mergecore-1.6.0");
 
 export const SKIP = 2;
 

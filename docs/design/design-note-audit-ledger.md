@@ -49762,3 +49762,26 @@ whether a project is closed. The dry run over HTTP answers when it is done, and 
 is an exception between two branches, not a killed process, though what it leaves in the database is the same.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 51 ledger entries ago.
+
+## 2026-12-25 — Vellum 1.6.0 prepared: upgrading a model, from the server to the clients
+
+`mvn -Pbump -Dnewversion=1.6.0 validate` moved every stated version from 1.5.0 to 1.6.0, and
+`java tools/ReleaseGate.java --tag v1.6.0` agrees.
+
+**A minor**: new public API in the client kit, the core, the browser client, its testkit and the Sapwood binding, and nothing
+removed. It carries the whole of `clients-across-a-model-upgrade.md`, and the database gains one table (V19).
+
+**What the numbers do not say, and the release notes do.** A server older than this does not start on a database 1.6.0 has
+opened, and one that was already running over it does not look whether a project is closed. And a client from before an
+upgrade, of any version, now has its update refused by a 1.6.0 server where a 1.5.0 one let it go wrong in silence.
+
+**One of its fixes changes a name.** PR #93 sends a space in a path as itself, so a project shared from Java as `Spring Plan`
+by an older client is `Spring+Plan` to this one. The release notes say so.
+
+**Checked.** The sweep ran on `7d1d9b53` and 65 of its 66 checks passed. The docs-site build refused two pages drawn from the
+specification, which the operator tools had changed without re-reading them; `4b88e395` records that they were read, and
+that check passes on it. The other 65 were not run again. PR #93 was merged in after that (`538f0caf`), and 115 related
+tests pass on the result. This commit changes version strings only. The pull request's CI builds and tests them, and a
+rehearsal of the release workflow runs before the release is started.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 52 ledger entries ago.
