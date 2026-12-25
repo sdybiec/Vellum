@@ -49600,3 +49600,32 @@ which is the one that asks the contributor for a verdict of its own.
 with unset keys, so there it rests on the Java tests and the parity harnesses.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 45 ledger entries ago.
+
+## 2026-12-25 — An update across a model upgrade is refused
+
+**Found by asking how clients cross an upgrade.** EMFStore 2.1.0 upgrades a local copy with its uncommitted edits, so the same
+three cases were run through Bindery on a launched Vellum node. An old application's Update reported success, moved its base
+to the head and went on showing the old state, without a change another user had committed; a new application's existing copy
+stayed read-only for good; and its uncommitted edits could be seen and not committed. `clients-across-a-model-upgrade.md` has
+the table, the options and a plan of five steps. `model-evolution.md` §7 had named the gap without having run it, and said
+the operations "reintroduce the old feature"; that is what a replica did, silently.
+
+**Step 1 is built.** An upgrade is a version with a new state and no operations, so no changes lead across it. `update` now
+compares the metamodel recorded for the base with the one for the head, and refuses with `ModelUpgradedException` when they
+differ. Only sharing, importing and migrating set that record, so a difference always means an upgrade. It is in the server and
+not in `getChanges`, which history views ask for one version at a time, nor in the clients, which would leave every released
+one wrong. Those now get a 409 with a message. The type crosses HTTP, both Hessian dialects and the hybrid; the browser reads
+it as a `ConflictError` with the reason `model-upgraded`.
+
+**The browser's preview did not go through `update`.** It asked for the head and the raw changes, so it would have
+previewed the very merge the server refuses. It uses the update's own call now.
+
+**Checked.** The rule on all four storage providers; the refusal over all four transports and in process, each time asserting
+that the replica's base, content and pending edit did not move; the browser's update, preview and commit loop, each of which
+asks once. The cost is two single-row reads on an update that has something to fetch, and none on one that does not.
+
+**What this cannot say.** Nothing is carried across yet: the client is told the truth and has to check out again, and edits
+that were not committed are still only readable. A project with no recorded metamodel is not covered, nor merging between a
+branch that was upgraded and one that was not.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 46 ledger entries ago.

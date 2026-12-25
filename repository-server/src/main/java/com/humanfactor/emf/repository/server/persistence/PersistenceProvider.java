@@ -181,6 +181,14 @@ public interface PersistenceProvider {
     }
 
     /**
+     * The metamodel recorded for one version, or empty when none is: {@link #versionMetamodels} for a caller that asks
+     * on every update and must not read a row per version to do it. Default: looks it up in that map.
+     */
+    default java.util.Optional<String> versionMetamodel(String projectId, VersionId id) {
+        return java.util.Optional.ofNullable(versionMetamodels(projectId).get(id.value()));
+    }
+
+    /**
      * Records {@code metamodelId} for every version of the project that has none recorded, leaving every
      * recorded one as it is, and returns how many it recorded. A migration calls it with the metamodel it is
      * migrating <em>from</em>, just before it re-baselines, so versions written before per-version metamodels

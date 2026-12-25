@@ -237,6 +237,21 @@ public final class JdbcPersistenceProvider
     }
 
     @Override
+    public java.util.Optional<String> versionMetamodel(String projectId, VersionId id) {
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT metamodel FROM versions WHERE project = ? AND id = ?")) {
+            ps.setString(1, projectId);
+            ps.setString(2, id.value());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? java.util.Optional.ofNullable(rs.getString(1)) : java.util.Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw fail("versionMetamodel", e);
+        }
+    }
+
+    @Override
     public java.util.Map<String, String> versionMetamodels(String projectId) {
         try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement(

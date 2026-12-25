@@ -1,8 +1,10 @@
 package com.humanfactor.emf.repository.server;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.humanfactor.emf.repository.api.ModelUpgradedException;
 import com.humanfactor.emf.repository.admin.health.MaintenanceMode;
 import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.change.LogMessage;
@@ -230,6 +232,47 @@ class EachVersionKeepsTheMetamodelItWasStoredUnderTest {
                     f.provider.getClass().getSimpleName());
             assertTrue(backup.verify(new ByteArrayInputStream(archive.toByteArray())).problems().isEmpty(),
                     "verify reads the archive's trailer as well as restore does");
+        }
+    }
+
+    /**
+     * Changes do not join up across an upgrade, so an update from before it is refused, and one that stays on either side
+     * of it is answered as always.
+     */
+    @Test
+    void anUpdateAcrossAMigrationIsRefusedAndOneOnEitherSideIsNot() {
+        for (Supplier<PersistenceProvider> supplier : shippedProviders()) {
+            Fixture f = new Fixture(supplier.get());
+            String where = f.provider.getClass().getSimpleName();
+            List<Version> before = f.engine.history(P, Branch.DEFAULT);
+            VersionId root = before.get(0).id();
+            assertEquals(2, f.service.update(P, Branch.DEFAULT, root).operations().size(), where + ": before it");
+
+            Version rebaseline = f.migrate(toB());
+            Version after = f.commit(rebaseline.id(), "name", "EMF 3", B);
+
+            for (Version old : before) {
+                ModelUpgradedException refused = assertThrows(ModelUpgradedException.class,
+                        () -> f.service.update(P, Branch.DEFAULT, old.id()), where + ": from " + old.id());
+                assertTrue(refused.getMessage().contains(A) && refused.getMessage().contains(B),
+                        "the message names both metamodels: " + refused.getMessage());
+            }
+            assertEquals(1, f.service.update(P, Branch.DEFAULT, rebaseline.id()).operations().size(), where + ": after it");
+            assertTrue(f.service.update(P, Branch.DEFAULT, after.id()).operations().isEmpty(), where + ": at the head");
+            // A history view asks for one version's changes, the upgrade's included, and gets its empty list.
+            assertTrue(f.service.getChanges(P, before.get(2).id(), rebaseline.id()).isEmpty(), where);
+        }
+    }
+
+    /** A version with no metamodel recorded proves no upgrade, so an update from it is answered as before. */
+    @Test
+    void anUpdateFromAVersionWithNoRecordedMetamodelIsNotRefused() {
+        for (Supplier<PersistenceProvider> supplier : shippedProviders()) {
+            Fixture f = new Fixture(supplier.get());
+            VersionId root = f.engine.history(P, Branch.DEFAULT).get(0).id();
+            f.provider.setVersionMetamodel(P, root, null);
+            assertEquals(2, f.service.update(P, Branch.DEFAULT, root).operations().size(),
+                    f.provider.getClass().getSimpleName());
         }
     }
 }

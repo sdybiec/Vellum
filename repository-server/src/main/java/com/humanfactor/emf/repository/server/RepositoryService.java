@@ -28,6 +28,7 @@ import com.humanfactor.emf.repository.event.VersionEvent;
 import com.humanfactor.emf.repository.operation.AbstractOperation;
 import com.humanfactor.emf.repository.protocol.CommitToken;
 import com.humanfactor.emf.repository.api.LockToken;
+import com.humanfactor.emf.repository.api.ModelUpgradedException;
 import com.humanfactor.emf.repository.api.ValidationException;
 import com.humanfactor.emf.repository.validate.ConformanceDryRun;
 import com.humanfactor.emf.repository.validate.ConformanceSchema;
@@ -1473,6 +1474,9 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
      *
      * <p>Traced as one operation rather than two, because that is now what it is: a diagnostic that showed
      * {@code headOf} and {@code getChanges} as separate spans would describe the old protocol.
+     *
+     * @throws ModelUpgradedException when the project's metamodel was upgraded between {@code base} and the head, so no
+     *                                changes lead from one to the other
      */
     public UpdateSpan update(String projectId, String branchName, VersionId base) {
         try (Span span = tracer.start("update")) {
@@ -1480,6 +1484,7 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
                     .attribute("base", base.value());
             VersionId head = engine.requireBranch(projectId, branchName).head();
             span.attribute("head", head.value());
+            refuseAcrossAnUpgrade(projectId, base, head);
 
             // The head's stored digest rides along when there is one. A field read on a version the server has
             // just looked up — free exactly when option B already paid for it, null otherwise — and it turns the
@@ -1497,6 +1502,26 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
             return head.equals(base)
                     ? new UpdateSpan(head, List.of(), headDigest, headChain)
                     : new UpdateSpan(head, engine.getChanges(projectId, base, head), headDigest, headChain);
+        }
+    }
+
+    /**
+     * Refuses to describe the way from {@code base} to {@code head} as changes when an upgrade of the metamodel lies
+     * between them (design note {@code clients-across-a-model-upgrade.md}). Only sharing, importing and migrating a
+     * project set a version's metamodel, so two recorded ones that differ mean exactly that. A version with none
+     * recorded proves nothing and is let through, as before.
+     */
+    private void refuseAcrossAnUpgrade(String projectId, VersionId base, VersionId head) {
+        if (head.equals(base)) {
+            return;
+        }
+        Optional<String> to = engine.provider().versionMetamodel(projectId, head);
+        if (to.isEmpty()) {
+            return;
+        }
+        Optional<String> from = engine.provider().versionMetamodel(projectId, base);
+        if (from.isPresent() && !from.get().equals(to.get())) {
+            throw ModelUpgradedException.of(projectId, base.value(), from.get(), to.get());
         }
     }
 

@@ -32,6 +32,8 @@ export class NotFoundError extends VellumError {}
  * - `"stale-base"` — the head moved. Update, then retry; re-sending the same base is refused again, forever.
  * - `"locked"` — another client holds the sync lock. **Wait**; updating cannot release someone else's lock.
  * - `"already-exists"` — a create collided with an existing id. Neither retrying nor updating helps.
+ * - `"model-upgraded"` — an update was refused because the project's metamodel was upgraded after this client's version, so
+ *   no changes lead to the head. Check the project out again; updating again is refused again.
  * - `"last-admin"` — an ACL change would strand the project. Not contention at all.
  *
  * `undefined` on a server too old to tag its 409s: treat it as `"stale-base"`, whose remedy is merely wasteful rather
@@ -45,7 +47,7 @@ export class ConflictError extends VellumError {
 }
 
 /** The values `X-Vellum-Conflict` carries; see {@link ConflictError.reason}. */
-export type ConflictReason = "stale-base" | "locked" | "already-exists" | "last-admin";
+export type ConflictReason = "stale-base" | "locked" | "already-exists" | "last-admin" | "model-upgraded";
 
 /** 402 — a quota was exhausted. {@link scope} names which budget (identity/tenant), from `X-Quota-Scope`. */
 export class QuotaError extends VellumError {

@@ -33,6 +33,7 @@ import com.humanfactor.emf.repository.security.SessionId;
 import com.humanfactor.emf.repository.security.SessionManager;
 import com.humanfactor.emf.repository.api.quota.BranchQuotaExceededException;
 import com.humanfactor.emf.repository.api.AlreadyExistsException;
+import com.humanfactor.emf.repository.api.ModelUpgradedException;
 import com.humanfactor.emf.repository.api.LockToken;
 import com.humanfactor.emf.repository.api.LockUnavailableException;
 import com.humanfactor.emf.repository.api.CommitRejectedException;
@@ -965,8 +966,8 @@ public final class RepositoryHttpServer {
             return 402; // Payment Required — a commit quota (subject / window / op-type / metamodel-type) is exhausted
         }
         if (e instanceof CommitRejectedException || e instanceof LastAdminException
-                || e instanceof AlreadyExistsException) {
-            // Both are genuine 409 Conflict: the caller's request is well-formed and permitted, and the server's
+                || e instanceof AlreadyExistsException || e instanceof ModelUpgradedException) {
+            // All are genuine 409 Conflict: the caller's request is well-formed and permitted, and the server's
             // current state refuses it. They are told apart by the X-Vellum-Conflict header, because the client
             // cannot reconstruct two types from one status — see conflictKind.
             return 409;
@@ -1016,6 +1017,9 @@ public final class RepositoryHttpServer {
         }
         if (e instanceof AlreadyExistsException) {
             return "already-exists";
+        }
+        if (e instanceof ModelUpgradedException) {
+            return "model-upgraded";
         }
         if (e instanceof CommitRejectedException rejected) {
             // The reason, not just the family: a stale base and a held lock are both "commit rejected" and need
