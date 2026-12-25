@@ -49574,3 +49574,29 @@ where its failure would have read as nothing left to publish; no test would have
 has and 404 for one it lacks; a rehearsal now asks it, and is run from this branch before the pull request.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 44 ledger entries ago.
+
+## 2026-12-24 — Two elements with no key yet are not a duplicate key
+
+**The owner decided the open question in `ekeys-support.md` §5:** `keyedBy` no longer conflicts on unset keys. Two people
+who each added a blank row to a keyed list were stopped by a hard conflict over a key neither had typed. It came from
+comparing the two values with `Objects.equals`, which finds two missing ones equal; nothing said it was intended. The
+server's sweep always skipped an unset key, and the merge's `eKeys` check does not ask about a wholly unset one.
+
+**Two places, one rule.** The pairwise strategy and the reservation contributor each read the key, and both now leave an
+unset one out. An empty string is still a value. A missing key also stood in for one the rule could not read: `getAttribute`
+answers nothing for a many-valued attribute, so a feature keyed by one conflicted on every pair of adds. That stops too.
+
+**This changes what conflicts**, for every client that uses the policy or a project's settings, so it belongs in the next
+release's notes. After the merge, two rows that are later given the same key are found by the sweep, not by a merge, as
+any rename into a duplicate always was under this rule.
+EMF also reports an attribute left at its default value as unset (unless it is `unsettable`), so on the desktop two
+elements keyed by, say, an integer still at 0 no longer conflict either.
+
+**Checked.** New cases in `FeatureConflictPolicyTest`, `ReservationBackedDetectorTest` and `ReservationConflictDetectorTest`
+fail without the change. Undoing the strategy's half alone fails the last two; undoing the contributor's fails the last,
+which is the one that asks the contributor for a verdict of its own.
+
+**What this cannot say.** The browser engine is transpiled from the same source, and no browser check adds two elements
+with unset keys, so there it rests on the Java tests and the parity harnesses.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 45 ledger entries ago.

@@ -79,6 +79,11 @@ class ReservationConflictDetectorTest {
                 addBook("b1", "978-X"), addBook("b2", "978-X"));
         assertSame(FeatureConflictPolicy.builder().keyedBy("books", "isbn").build(),
                 addBook("b1", "978-X"), addBook("b2", "978-Y"));
+        // Neither has a key yet, so neither shares one: what is left is the ordering of two inserts.
+        FeatureConflictPolicy keyed = FeatureConflictPolicy.builder().keyedBy("books", "isbn").build();
+        assertSame(keyed, addBook("b1", null), addBook("b2", null));
+        assertEquals(Severity.SOFT,
+                new ReservationConflictDetector(keyed).severity(addBook("b1", null), addBook("b2", null)));
     }
 
     // ---- detect() produces the identical ConflictResult ----

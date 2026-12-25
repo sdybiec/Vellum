@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -90,6 +91,29 @@ class FeatureConflictPolicyTest {
         AbstractOperation incoming = addBook("b2", "978-1-23-456789-7");
         assertNotEquals(Severity.HARD, strategy.conflicts(local, incoming),
                 "distinct keys are no uniqueness violation — only the structural (soft) verdict remains");
+    }
+
+    @Test
+    void twoElementsWithNoKeyYetAreNotADuplicate() {
+        FeatureConflictPolicy policy = FeatureConflictPolicy.builder().keyedBy("books", "isbn").build();
+        List<AbstractOperation> local = List.of(addBook("b1", null));
+        List<AbstractOperation> incoming = List.of(addBook("b2", null)); // two blank rows, no ISBN typed in either
+        for (ConflictDetector detector : List.of(
+                new ConflictDetector(new FineGrainedConflictStrategy(policy)),
+                ConflictDetector.reservationBacked(policy))) {
+            assertFalse(new FineGrainedConflictDetection(detector).hasConflict(incoming, local),
+                    "nobody has chosen a key yet, so nobody has chosen the same one");
+            assertFalse(new Merger(detector)
+                            .merge(new InMemoryProject(), local, incoming, new AbortOnHardConflictPolicy()).isAborted(),
+                    "the merge keeps both without asking");
+        }
+    }
+
+    @Test
+    void anUnsetKeyDoesNotMatchASetOne() {
+        FeatureConflictPolicy policy = FeatureConflictPolicy.builder().keyedBy("books", "isbn").build();
+        assertNotEquals(Severity.HARD, new FineGrainedConflictStrategy(policy)
+                .conflicts(addBook("b1", null), addBook("b2", "978-0-16-148410-0")));
     }
 
     @Test

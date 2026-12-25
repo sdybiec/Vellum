@@ -326,7 +326,10 @@ public final class FineGrainedConflictStrategy implements ConflictDetectionStrat
                 if (created == null) {
                     continue; // pre-existing element — its key is not in this op; integrity check covers it
                 }
-                adds.add(new KeyedAdd(m.featureName(), created.getAttribute(keyAttribute.get()), value));
+                Object key = created.getAttribute(keyAttribute.get());
+                if (key != null) { // an unset key is a missing key, not a shared one
+                    adds.add(new KeyedAdd(m.featureName(), key, value));
+                }
             }
         }
         return adds;
