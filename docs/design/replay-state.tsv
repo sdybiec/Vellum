@@ -15,7 +15,7 @@
 #
 # id	commit	row-fingerprint
 already-exists-has-its-own-type	4567d21f17d5ce896a19eda19b02ef53b43b9669	c694c8c42aeb0c3d
-already-exists-is-a-conflict-not-a-fault	4567d21f17d5ce896a19eda19b02ef53b43b9669	92e083390d270892
+already-exists-is-a-conflict-not-a-fault	777fe55cc65a4917433aef350f4caa1d5cc0d8cb	266342ebefbd8319
 an-accepted-reparent-survives-the-incoming-move	880a6dc378281da7db2e320cb74d1d729d64aeb1	10589dc5bb1d491d
 anonymous-endpoint-covers-every-surface	77eb08bc0b95dd8d1affddd49bfc2e4527009c1f	6a30f9f489b7251b
 archive-is-not-a-shred-bypass	d6066790b24a54552eaefef479423ee3c3f4a872	24ce797934a53da9
@@ -197,7 +197,7 @@ history-export-is-guarded	4567d21f17d5ce896a19eda19b02ef53b43b9669	301fac93eb6a3
 history-import-is-the-real-one	4567d21f17d5ce896a19eda19b02ef53b43b9669	6529e80fdf5b72c3
 history-over-hessian	4567d21f17d5ce896a19eda19b02ef53b43b9669	931b0494fe9b38ae
 http-409-names-its-conflict	4567d21f17d5ce896a19eda19b02ef53b43b9669	e0b511ce9118081a
-http-409-not-a-catchall	4567d21f17d5ce896a19eda19b02ef53b43b9669	714e14b01c3b9ad9
+http-409-not-a-catchall	777fe55cc65a4917433aef350f4caa1d5cc0d8cb	3f0f5d247891e840
 import-is-charged	4567d21f17d5ce896a19eda19b02ef53b43b9669	ed24a6c9ef39dd98
 inbound-binding-for	d6066790b24a54552eaefef479423ee3c3f4a872	2e14b91efb89999d
 inbound-cli-gate	d6066790b24a54552eaefef479423ee3c3f4a872	73ab3e763ec8e62b
