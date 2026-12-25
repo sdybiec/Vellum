@@ -2116,8 +2116,9 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
         }
     }
 
+    /** Encodes a path segment. In a path "+" is a plus; only a query reads it as a space. */
     private static String seg(String pathSegment) {
-        return q(pathSegment);
+        return q(pathSegment).replace("+", "%20");
     }
 
     private static String q(String value) {
