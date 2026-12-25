@@ -49659,3 +49659,36 @@ made for a resource's top level; an element moved in from another resource is st
 resource is not part of the project. No Bindery build uses this yet: it needs a release first.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 47 ledger entries ago.
+
+## 2026-12-25 — A browser workspace reloads itself across a model upgrade
+
+**Step 4 of `clients-across-a-model-upgrade.md` is built.** A browser workspace with nothing uncommitted takes the project
+again when its update is refused for an upgrade, and says `reloaded`. One with an edit is refused, as in step 1, and keeps
+it. The Sapwood binding stops instead of following: its metamodel is the old one, and writing the new project into it would
+have dropped every renamed value without a word. §8 of the note says what the building settled.
+
+**Two defects it found, neither about upgrades, both fixed.**
+
+- **A save that failed made the next one wrong.** The host moves in memory and then saves. If the save failed, for want of
+  space say, the next sync journaled its own step from the last saved version, so the step in between was in no file, and
+  a reopen rebuilt a base no version ever had. An edit made in between wrote the new version onto the old base. A failed
+  save is now owed, and made whole before anything else is written.
+- **This machine's browser tiers were testing server 1.1.2.** Packaging added to `lib/` and never cleared it, so seven
+  releases' jars lay side by side, and `lib/*` started the server from 1.1.2 with a core from 1.3.0. The freshness check
+  compares dates, and every date was in order. The new tier showed it at once, because 1.1.2 does not refuse the update.
+  Packaging clears `lib/` now, and the check refuses a dist with two versions of one jar.
+
+**What that takes back.** Every local sweep recorded here from 1.1.1 on, 2026-12-20, up to the entry before this one says
+nothing about the server through its browser tiers, though it says "all pass". GitHub's runners build from an empty
+checkout, so the pull requests' own runs did test the right server, and they passed.
+
+**Checked.** `run-model-upgrade.mjs`, the 66th check: the packaged server upgrades two projects under two workspaces in
+Chromium, 14 checks, a worker restart on each side. The host's unit tests add a checkout that fails, an edit made while the
+project is being fetched, and the failed save. Seven injections, six caught; the seventh removed a check a later one repeats,
+costing only a wasted download, and is now asserted.
+
+**What this cannot say.** An app that writes old names after a reload is not stopped by the client, only reported or refused
+by the project's metamodel. The packaged server is run with a migration registered in twenty lines of Java, because it still
+has no way to load one itself; that is step 5.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 48 ledger entries ago.

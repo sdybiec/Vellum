@@ -167,18 +167,36 @@ export function serverDistSourceDirs(dist = SERVER_DIST, root = REPO_ROOT) {
  * artifact that is not there is the sibling rule's documented convention, and callers report a missing dist
  * themselves.
  *
- * @returns {{what: string, source: string, hint: string} | null}
+ * <p><b>Two versions of one jar is stale too, whatever their dates.</b> The server runs on `lib/*`, whose order Java
+ * leaves to the file system, so it may start the old one. Packaging used to add to `lib/` and never clear it; a checkout
+ * that had seen seven releases held seven servers and ran whichever came first, with every date in order.
+ *
+ * @returns {{what: string, source?: string, problem?: string, hint: string} | null}
  */
 export function serverDistStaleness(dist = SERVER_DIST, root = REPO_ROOT) {
   const libDir = join(dist, "lib");
   if (!existsSync(libDir)) return null;
+  const twice = packagedTwice(libDir);
+  if (twice) return { what: "the server dist", problem: twice, hint: DIST_REBUILD };
   const source = newestOf(serverDistSourceDirs(dist, root));
   if (source.at <= newestUnder(libDir).at) return null;
   return { what: "the server dist", source: source.path, hint: DIST_REBUILD };
 }
 
+/** What is wrong when `libDir` holds one artifact in two versions, or null. */
+function packagedTwice(libDir) {
+  const versions = new Map();
+  for (const jar of readdirSync(libDir).filter((name) => name.endsWith(".jar")).sort()) {
+    const module = moduleOfJar(jar);
+    versions.set(module, [...(versions.get(module) ?? []), jar]);
+  }
+  const twice = [...versions.values()].filter((jars) => jars.length > 1);
+  return twice.length === 0 ? null : `holds more than one version of a jar: ${twice.map((jars) => jars.join(", ")).join("; ")}`;
+}
+
 /** Renders one staleness for a console, paths relative to the repo root. */
-export function describe({ what, source, hint }, label = "STALE") {
+export function describe({ what, source, problem, hint }, label = "STALE") {
+  if (problem) return `${label}: ${what} ${problem}\n       rebuild: ${hint}`;
   return `${label}: ${what} is older than its sources\n`
     // `relative` and not a string replace: on Windows the paths are `\`-separated, so a `/`-spelled literal
     // never matches and the refusal prints an absolute path. Cosmetic -- the verdict is unaffected -- but it

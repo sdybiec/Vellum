@@ -180,8 +180,18 @@ export type DriftCheck = {
  * nothing that called `update` read it. Ask for it, or read `project()`, when you need the state.
  */
 export type UpdateOutcome =
-  | { status: "UP_TO_DATE"; version: string; mergedProject?: unknown; changes?: ElementChanges }
-  | ({ version: string } & Omit<MergeOutput, "mergedProject"> & { mergedProject?: unknown; changes?: ElementChanges });
+  | { status: "UP_TO_DATE"; version: string; mergedProject?: unknown; changes?: ElementChanges; reloaded?: true }
+  | ({ version: string } & Omit<MergeOutput, "mergedProject"> & {
+        mergedProject?: unknown;
+        changes?: ElementChanges;
+        /**
+         * Set when the project's metamodel was upgraded since this replica's version, and the replica, having no
+         * uncommitted edits, took the project again instead of merging into it. The status is then `MERGED` and
+         * nothing was decided. Everything may have changed, the names of features included: an app written for the
+         * old metamodel should stop here and have its user load a newer build.
+         */
+        reloaded?: true;
+      });
 
 /**
  * What an {@link WorkspaceHost.update} or {@link WorkspaceHost.resolve} changed in the working project, asked for with
@@ -213,6 +223,8 @@ export type PreviewOutcome =
       conflicts: Array<{ local: unknown[]; incoming: unknown[] }>;
       mergedProject: unknown;
       mergedPending: unknown;
+      /** Set when the update would take the project again after a model upgrade; see {@link UpdateOutcome}. */
+      reloaded?: true;
     };
 
 /** The local-storage accounting for one workspace ({@link WorkspaceHost.usage}, ADR 0016 `WorkspaceAdmin.usage`). */
@@ -325,7 +337,10 @@ export class WorkspaceHost {
   /** The durable idempotency token for the current uncommitted batch (spec §14.3), or `null` when none is in flight —
    *  created write-ahead on the first commit attempt, reused across retries + restarts, cleared on a confirmed commit. */
   private commitToken: string | null = null;
-  /** The base version the durable state names: where the next journal entry starts. */
+  /**
+   * The base version the durable state names: where the next journal entry starts. `null` while a {@link flush} runs,
+   * and after one that failed, when the durable state is behind the session: see {@link saveIfOwed}.
+   */
   private persistedVersion: string | null = null;
   /** Entries beside the checkpoint, and their bytes: where the next one goes, and when a reopen should fold. */
   private journalLength = 0;
@@ -480,6 +495,7 @@ export class WorkspaceHost {
   /** Records local edits: applies + logs them in the engine, then appends each durably to the pending log. */
   async record(ops: unknown[]): Promise<void> {
     const session = this.require();
+    await this.saveIfOwed();
     session.recordAll(JSON.stringify(ops));
     for (const op of ops) {
       this.deps.pendingLog.append(encoder.encode(JSON.stringify(op)));
@@ -491,12 +507,23 @@ export class WorkspaceHost {
    * Pulls the server's changes and reconciles them against local pending edits (spec §7.2). Fetches the head and the
    * incoming span in one request, reconciles in the session under `policy`, and — on a successful merge — flushes the new base-state
    * snapshot and rewrites the pending log to the rebased edits. An abort leaves the persisted state untouched.
+   *
+   * After a model upgrade the server refuses the update, since no changes lead to the head. A replica with no uncommitted
+   * edits then takes the project again, and the outcome says `reloaded`. One that has edits is left exactly as it was
+   * and the refusal is thrown (a `ConflictError` whose reason is `model-upgraded`), because a browser has no upgrader
+   * to bring them along: the app shows them to its user, who may {@link revert} them and update again.
    */
   async update(policy: string, options: UpdateOptions = {}): Promise<UpdateOutcome> {
     const session = this.require();
+    await this.saveIfOwed();
     await this.tellSchema(session);
     const base = session.baseVersion();
-    const span = await this.fetchUpdate(base);
+    let span: { version: string; operations: unknown };
+    try {
+      span = await this.fetchUpdate(base);
+    } catch (error) {
+      return this.reload(await this.upgradedProject(session, error), options);
+    }
     const head = span.version;
     if (head === base) {
       return { status: "UP_TO_DATE", version: base, ...(options.withChanges ? { changes: { elements: [], absent: [] } } : {}) };
@@ -514,6 +541,41 @@ export class WorkspaceHost {
       ...this.withProjectIfAsked(session, out, options),
       ...this.changesIfAsked(session, options, [span.operations as unknown[], before, out]),
     };
+  }
+
+  /**
+   * The project as the server now holds it, when `refusal` says its model was upgraded and `session` has no edits to
+   * lose; otherwise throws `refusal`. The edits are looked for again after the fetch, because an app that drives a host
+   * without its write lock can record one meanwhile.
+   */
+  private async upgradedProject(session: WorkspaceSession, refusal: unknown): Promise<{ project: unknown; version: string }> {
+    const upgraded = refusal instanceof ConflictError && refusal.reason === "model-upgraded";
+    if (!upgraded || session.hasPending()) throw refusal;
+    const head = await this.deps.endpoint.checkout(this.deps.projectId, this.branch);
+    if (session.hasPending()) throw refusal;
+    return head;
+  }
+
+  /**
+   * Replaces the replica with `head`. Saved as a whole new checkpoint, by the staged writes of {@link flush}: a crash
+   * leaves the old replica or the new one, and the old one reloads again on its next update.
+   */
+  private async reload(head: { project: unknown; version: string }, options: UpdateOptions): Promise<UpdateOutcome> {
+    const before = options.withChanges ? heldIds(this.require()) : [];
+    const session = this.deps.bundle.openSession(JSON.stringify(head.project), this.deps.projectId, head.version);
+    session.omitProjectFromReplies?.();
+    this.session = session;
+    this.commitToken = null; // nothing was pending, so no batch is owed an answer
+    this.abortedSpan = null;
+    await this.flush(head.version);
+    const outcome: UpdateOutcome = { status: "MERGED", version: head.version, decisionCount: 0, mergedPending: [], reloaded: true };
+    if (options.withProject) outcome.mergedProject = JSON.parse(session.project());
+    if (options.withChanges) {
+      const elements = (JSON.parse(session.project()) as { elements: Array<{ id: string }> }).elements;
+      const held = new Set(elements.map((e) => e.id));
+      outcome.changes = { elements, absent: before.filter((id) => !held.has(id)) };
+    }
+    return outcome;
   }
 
   /**
@@ -579,7 +641,14 @@ export class WorkspaceHost {
     const base = session.baseVersion();
     // The update's own call, not `getChanges`: the server refuses an update across a model upgrade, and a preview of one
     // would otherwise be computed from changes that do not join up.
-    const { version: head, operations: incoming } = await this.fetchUpdate(base);
+    let span: { version: string; operations: unknown };
+    try {
+      span = await this.fetchUpdate(base);
+    } catch (error) {
+      const { version, project } = await this.upgradedProject(session, error);
+      return { version, status: "MERGED", decisionCount: 0, conflicts: [], mergedProject: project, mergedPending: [], reloaded: true };
+    }
+    const { version: head, operations: incoming } = span;
     if (head === base) {
       return { status: "UP_TO_DATE", version: base, decisionCount: 0, conflicts: [] };
     }
@@ -798,6 +867,7 @@ export class WorkspaceHost {
    */
   async commit(message: string, options: WorkspaceCommitOptions = {}): Promise<CommitOutcome> {
     const session = this.require();
+    await this.saveIfOwed();
     const base = session.baseVersion();
     if (!session.hasPending()) {
       return { status: "NOTHING_TO_COMMIT", version: base, ...(options.withChanges ? { changes: { elements: [], absent: [] } } : {}) };
@@ -1092,6 +1162,7 @@ export class WorkspaceHost {
     const session = this.require();
     if (this.commitToken === null) return false;
     this.commitToken = null;
+    await this.saveIfOwed();
     this.deps.pendingLog.writeHeader(this.header(session.baseVersion())); // durable: the token is gone before any retry
     return true;
   }
@@ -1130,9 +1201,11 @@ export class WorkspaceHost {
     const session = this.require();
     const records = (JSON.parse(session.pending()) as unknown[]).map((op) => encoder.encode(JSON.stringify(op)));
     const from = this.persistedVersion;
+    this.persistedVersion = null; // until this succeeds, nobody may add to what is stored
     if (delta !== undefined && from === baseVersion && delta.length === 0) {
       // The base did not move (a revert): only the log changes, and its replace is the whole step.
       this.deps.pendingLog.replace(records, this.header(baseVersion));
+      this.persistedVersion = baseVersion;
       return;
     }
     if (delta !== undefined && from !== null && from !== baseVersion && session.advanceBase) {
@@ -1155,6 +1228,15 @@ export class WorkspaceHost {
     await this.deps.store.deleteProject(this.stagedSlot());
     this.journalLength = 0;
     this.persistedVersion = baseVersion;
+  }
+
+  /**
+   * Saves the whole workspace if the last {@link flush} failed. The session had already moved, so what is stored is an
+   * older base with its own edits: whole, and what a reopen should find until this succeeds. Writing an edit or a
+   * journal entry onto it would label it with a version it does not hold.
+   */
+  private async saveIfOwed(): Promise<void> {
+    if (this.persistedVersion === null) await this.flush(this.require().baseVersion());
   }
 
   /**
@@ -1250,6 +1332,11 @@ export class WorkspaceHost {
     if (!this.session) throw new Error("workspace not opened — call open() first");
     return this.session;
   }
+}
+
+/** The ids of the elements `session`'s working project holds. */
+function heldIds(session: WorkspaceSession): string[] {
+  return (JSON.parse(session.project()) as { elements: Array<{ id: string }> }).elements.map((e) => e.id);
 }
 
 /** The host verbs that mutate the workspace / touch the server and must run under the write lock (see {@link createWorkspaceHostEngine}). */

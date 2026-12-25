@@ -33,7 +33,9 @@ export class NotFoundError extends VellumError {}
  * - `"locked"` — another client holds the sync lock. **Wait**; updating cannot release someone else's lock.
  * - `"already-exists"` — a create collided with an existing id. Neither retrying nor updating helps.
  * - `"model-upgraded"` — an update was refused because the project's metamodel was upgraded after this client's version, so
- *   no changes lead to the head. Check the project out again; updating again is refused again.
+ *   no changes lead to the head. A workspace without uncommitted edits takes the project again by itself, so from its
+ *   `update` this means that it has some, and they are still there. Show them to the user; `revert()` gives them up, and
+ *   the update after it reloads.
  * - `"last-admin"` — an ACL change would strand the project. Not contention at all.
  *
  * `undefined` on a server too old to tag its 409s: treat it as `"stale-base"`, whose remedy is merely wasteful rather

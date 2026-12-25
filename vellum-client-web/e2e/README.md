@@ -15,7 +15,9 @@ Chromium), in three families:
 
 - **Engine-direct** — drive the transpiled `WorkspaceHost`/facade straight: `run-live-loop.mjs` (the single-actor
   exercise, below), `run-project-settings.mjs` (a project's reserved settings model, docs/design/reserved-settings-model.md:
-  a settings conflict left to nobody but a revert, committed rules in force, the server's two settings rules), `run-wb.mjs` (**Tier WB** — multi-actor over OPFS/IndexedDB/workers, see
+  a settings conflict left to nobody but a revert, committed rules in force, the server's two settings rules), `run-model-upgrade.mjs` (the live server upgrades a project's metamodel under two
+  workspaces, docs/design/clients-across-a-model-upgrade.md: one reloads itself, one keeps its edit; its server is the
+  packaged one run through `UpgradableServer.java`, which registers a migration), `run-wb.mjs` (**Tier WB** — multi-actor over OPFS/IndexedDB/workers, see
   [Tier WB](#tier-wb--multi-actor-real-browser-torture)), and `run-wc.mjs` (**Tier WC** — separate Chromium processes).
 - **Example SPA (through its UI)** — `run-spa-live.mjs` (proxy) and `run-spa-server-ui.mjs` (server-serves-UI), plus the
   multi-client `run-spa-two-client.mjs` (live auto-update), `run-spa-conflict.mjs` (same-attribute conflict), and

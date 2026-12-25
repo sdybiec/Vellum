@@ -243,8 +243,12 @@ export async function buildAssets({ pages }) {
 /**
  * Launches the real Vellum server on a free loopback port; returns its url + a killer + a log-tail accessor.
  * `extraEnv` merges additional `VELLUM_*` env (e.g. `VELLUM_UI_DIR` to have the server serve a built SPA at `/`).
+ *
+ * `main` names a Java source file to run on the dist's class path in place of the packaged launcher, for a tier that
+ * needs a server embedded in a little code of its own. `ask(line, answer)` writes a line to that program's stdin and
+ * resolves to the first output matching `answer`.
  */
-export async function startServer(extraEnv = {}, ports = null) {
+export async function startServer(extraEnv = {}, ports = null, main = null) {
   // Both ports in one call, so they cannot coincide (see freePorts). A caller that has claimed a port of its own
   // before the server starts passes all of them from one freePorts call, for the same reason.
   const [serverPort, adminPort] = ports ?? (await freePorts(2));
@@ -255,8 +259,8 @@ export async function startServer(extraEnv = {}, ports = null) {
   const adminUrl = `http://127.0.0.1:${adminPort}`;
   const server = spawn(
     "java",
-    ["-cp", join(SERVER_DIST, "lib", "*"), "com.humanfactor.emf.repository.launch.ServerLauncher"],
-    { env: { ...process.env, VELLUM_REPOSITORY_PORT: String(serverPort), VELLUM_ADMIN_PORT: String(adminPort), VELLUM_USERS: "e2e:e2epass", ...extraEnv }, stdio: ["ignore", "pipe", "pipe"] },
+    ["-cp", join(SERVER_DIST, "lib", "*"), main ?? "com.humanfactor.emf.repository.launch.ServerLauncher"],
+    { env: { ...process.env, VELLUM_REPOSITORY_PORT: String(serverPort), VELLUM_ADMIN_PORT: String(adminPort), VELLUM_USERS: "e2e:e2epass", ...extraEnv }, stdio: [main ? "pipe" : "ignore", "pipe", "pipe"] },
   );
   let log = "";
   server.stdout.on("data", (d) => (log += d));
@@ -273,7 +277,17 @@ export async function startServer(extraEnv = {}, ports = null) {
       await sleep(500);
     }
   }
-  return { serverUrl, adminUrl, kill: () => server.kill("SIGKILL"), logTail: () => log.slice(-1500) };
+  const ask = async (line, answer) => {
+    const from = log.length;
+    server.stdin.write(line + "\n");
+    for (let i = 0; i < 300; i++) {
+      const found = answer.exec(log.slice(from));
+      if (found) return found;
+      await sleep(100);
+    }
+    throw new Error(`the server never answered '${line}':\n` + log.slice(-1500));
+  };
+  return { serverUrl, adminUrl, ask, kill: () => server.kill("SIGKILL"), logTail: () => log.slice(-1500) };
 }
 
 /**
@@ -353,9 +367,10 @@ export async function startProxy({ files, serverUrl, port }) {
  * tier, which is the only one that needs a second origin the proxy does not front.
  *
  * `serverEnv` merges into the launched server's environment — a harness that needs a second user (`VELLUM_USERS`) or
- * the realtime opt-ins says so here rather than standing up its own server.
+ * the realtime opt-ins says so here rather than standing up its own server. `serverMain` and the driver's `ask` are
+ * `startServer`'s `main` and `ask`.
  */
-export async function runHarness({ pages, drive, serverEnv = {} }) {
+export async function runHarness({ pages, drive, serverEnv = {}, serverMain = null }) {
   requirePrereqs();
   const { files, bundleNames } = await buildAssets({ pages });
   // The proxy's port is claimed *before* the server starts, because the server must be told to accept upgrades from
@@ -375,7 +390,7 @@ export async function runHarness({ pages, drive, serverEnv = {} }) {
     // Chromium socket straight at the server, bypassing the proxy entirely, is refused the same way.
     VELLUM_ALLOWED_ORIGINS: proxyOrigin,
     ...serverEnv,
-  }, [serverPort, adminPort]);
+  }, [serverPort, adminPort], serverMain);
   const proxy = await startProxy({ files, serverUrl: server.serverUrl, port: proxyPort });
   console.log(`origin ${proxy.origin}  → server ${server.serverUrl}\nserver ready`);
   const shell = resolveHeadlessShell();
@@ -390,7 +405,7 @@ export async function runHarness({ pages, drive, serverEnv = {} }) {
     return b;
   };
   try {
-    return await drive({ browser, launchBrowser, origin: proxy.origin, serverUrl: server.serverUrl, adminUrl: server.adminUrl, bundleNames });
+    return await drive({ browser, launchBrowser, origin: proxy.origin, serverUrl: server.serverUrl, adminUrl: server.adminUrl, ask: server.ask, bundleNames });
   } catch (e) {
     console.error("harness error:", e.message, "\nserver tail:\n" + server.logTail());
     throw e;

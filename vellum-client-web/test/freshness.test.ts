@@ -269,6 +269,16 @@ describe("serverDistStaleness, over a built dist", () => {
     });
   });
 
+  /** Every date is in order here; which server starts is not. */
+  it("refuses a dist that holds one jar in two versions, naming them", () => {
+    const t = tree({ jars: ["widget-9.9.8.jar", "widget-9.9.9.jar", "gadget-1.0.jar"], modules: ["widget"], srcAt: 1_000, distAt: 2_000 });
+    expect(serverDistStaleness(t.dist, t.root)).toEqual({
+      what: "the server dist",
+      problem: "holds more than one version of a jar: widget-9.9.8.jar, widget-9.9.9.jar",
+      hint: "mvn -pl repository-dist -am package -DskipTests",
+    });
+  });
+
   /**
    * The dist is mostly third-party jars — 38 of the 41 in this checkout — and a jar with no sibling module
    * contributes no source root. Asserted because the failure is in the quiet direction: were a stripped name to

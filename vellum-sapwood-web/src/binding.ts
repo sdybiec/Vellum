@@ -10,8 +10,20 @@ export interface BindableWorkspace {
   project(): Promise<unknown>;
   edit(operations: unknown[]): Promise<unknown>;
   hasPending(): Promise<boolean>;
-  update(policy: string, options: { withChanges: true }): Promise<{ status: string; changes?: unknown }>;
+  update(policy: string, options: { withChanges: true }): Promise<{ status: string; changes?: unknown; reloaded?: boolean }>;
   commit(message: string, options: { withChanges: true }): Promise<{ status: string; changes?: unknown }>;
+}
+
+/**
+ * The project's metamodel was upgraded, and the workspace, which had no uncommitted edits, now holds the upgraded
+ * project. The binding was opened with the old metamodel, so its resource cannot follow and keeps what it held. Nothing
+ * was lost: load the new metamodel and open a new binding over an empty resource.
+ */
+export class MetamodelUpgradedError extends Error {
+  override readonly name = "MetamodelUpgradedError";
+  constructor() {
+    super("the project was upgraded to another metamodel: load it, and open a new SapwoodBinding over an empty resource");
+  }
 }
 
 /** What {@link SapwoodBinding.sync} did. */
@@ -39,6 +51,9 @@ export interface SyncResult {
  * left as the workspace holds it); bundle itself for a browser (the app's bundler does that, see README.md).
  */
 export class SapwoodBinding {
+  /** Set once the workspace holds a project this binding's metamodel does not describe: nothing goes either way. */
+  private upgraded = false;
+
   private constructor(
     readonly resource: Resource,
     readonly pkg: EPackage,
@@ -60,6 +75,7 @@ export class SapwoodBinding {
    * for, rather than send an incomplete batch.
    */
   async record(): Promise<unknown[]> {
+    if (this.upgraded) throw new MetamodelUpgradedError();
     if (this.recorder.unhandled.length > 0) {
       const what = this.recorder.unhandled.splice(0);
       throw new Error(`the recorder met changes it cannot record, so nothing was sent: ${what.join("; ")}`);
@@ -69,10 +85,17 @@ export class SapwoodBinding {
     return operations;
   }
 
-  /** Records, then takes what others committed, and brings the resource up to date with only what changed. */
+  /**
+   * Records, then takes what others committed, and brings the resource up to date with only what changed. Throws
+   * {@link MetamodelUpgradedError} if the workspace reloaded across a model upgrade, and from then on.
+   */
   async update(policy = "PreferLocal"): Promise<string> {
     await this.record();
     const out = await this.workspace.update(policy, { withChanges: true });
+    if (out.reloaded) {
+      this.upgraded = true;
+      throw new MetamodelUpgradedError();
+    }
     this.apply(out.changes);
     return out.status;
   }
@@ -99,6 +122,7 @@ export class SapwoodBinding {
 
   /** Rebuilds the resource from the whole project: after a workspace reopens, or to recover from doubt. */
   async reload(): Promise<WriteBackReport> {
+    if (this.upgraded) throw new MetamodelUpgradedError();
     const project = (await this.workspace.project()) as Parameters<typeof writeBack>[2];
     return this.recorder.suspended(() => writeBack(this.resource, this.pkg, project));
   }

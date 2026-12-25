@@ -71,6 +71,30 @@
   <build>
     <finalName>vellum-server</finalName>
     <plugins>
+      <!-- Start lib/ empty. The copy below only adds, so a version bump, or a dependency's, left the old jar beside the
+           new one; the launchers run lib/*, whose order the file system decides, so the old server could start. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-clean-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>empty-the-dist</id>
+            <phase>prepare-package</phase>
+            <goals>
+              <goal>clean</goal>
+            </goals>
+            <configuration>
+              <excludeDefaultDirectories>true</excludeDefaultDirectories>
+              <filesets>
+                <fileset>
+                  <directory>${project.build.directory}/vellum-server</directory>
+                </fileset>
+              </filesets>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
       <!-- lib/: this distribution's full runtime closure — repository-server + repository-core + slf4j-api +
            slf4j-simple + h2 + the Jetty jars. includeScope=runtime pulls compile- and runtime-scoped artifacts
            (the Jetty deps above are compile-scoped here). -->

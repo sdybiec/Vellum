@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { create, type EClass, type EEnum, type EList, type EObject, type EPackage } from "@emf-sapwood/core";
-import { SapwoodBinding, differsFrom, projectOf } from "../src/index.js";
+import { MetamodelUpgradedError, SapwoodBinding, differsFrom, projectOf } from "../src/index.js";
 import { emptyResource, find, librarian, metamodel, seedProject, server } from "./support.js";
 
 /**
@@ -110,5 +110,29 @@ describe("SapwoodBinding", () => {
     const binding = await SapwoodBinding.open(emptyResource(pkg), pkg, reopened.facade);
     expect(find(binding, "i2").eGet(f(i2, "title"))).toBe("pending, not committed");
     expect(differsFrom(binding.resource, projectOf(ana.binding.resource) as Project)).toBeNull();
+  });
+
+  /** Old metamodel, new project: writing it in would drop what the old one has no name for, so nothing is written. */
+  it("stops, with the resource untouched, when the project is upgraded to another metamodel", async () => {
+    const backend = server(seedProject(pkg));
+    const ana = await librarian(pkg, backend);
+    const before = projectOf(ana.binding.resource) as Project;
+    const upgraded = backend.state("library");
+    for (const e of upgraded.elements) {
+      if (e.attributes["title"]) e.attributes["heading"] = e.attributes["title"];
+      delete e.attributes["title"];
+    }
+    backend.upgrade("library", "http://example.org/library/2.0", upgraded);
+
+    await expect(ana.binding.sync("after the upgrade")).rejects.toBeInstanceOf(MetamodelUpgradedError);
+
+    expect(await ana.ws.facade.project()).toEqual(upgraded); // the workspace itself reloaded
+    expect(differsFrom(ana.binding.resource, before)).toBeNull();
+    // an edit in the old model must not reach the upgraded project, however it is sent
+    find(ana.binding, "i0").eSet(f(find(ana.binding, "i0"), "title"), "old model");
+    for (const attempt of [() => ana.binding.record(), () => ana.binding.commit("x"), () => ana.binding.sync("x"), () => ana.binding.reload()]) {
+      await expect(attempt()).rejects.toBeInstanceOf(MetamodelUpgradedError);
+    }
+    expect(await ana.ws.facade.hasPending()).toBe(false);
   });
 });

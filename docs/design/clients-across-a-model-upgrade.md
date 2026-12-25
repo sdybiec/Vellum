@@ -3,7 +3,7 @@
 *For anyone changing how a Vellum client, or a tool built on one, behaves after an operator upgrades a project's
 metamodel.*
 
-**Status:** steps 1 and 2 built, 2026-12-25, and step 3 in Vellum the same day (§5, §7). [Model evolution](model-evolution.md) covers the server's
+**Status:** steps 1 and 2 built, 2026-12-25, and steps 3 and 4 in Vellum the same day (§5, §7, §8). Step 5 is not. [Model evolution](model-evolution.md) covers the server's
 half. This is the clients' half, which its §7 named as missing.
 
 The short version: an upgrade adds a version whose content changed and which lists no operations, so no client can reach it
@@ -76,7 +76,7 @@ an edit to something the new model dropped is lost, which the user must be told.
 | 1 | the server refuses an update across an upgrade; the type crosses HTTP, Hessian and the browser client | Vellum | an old replica is told and left untouched, over each transport; an ordinary update costs one more indexed read at most |
 | 2 | a clean copy of an upgraded project is checked out again on Open; Update on an old copy says what to do | Bindery | the three rows of §1 as tests, the first two now ending in an editable document |
 | 3 | uncommitted edits carried, as §4 | **built** in Vellum's EMF workspace (§7); Bindery's Open uses it once it is released | the third row as a test; a property test over random edits; a mismatched upgrader refused with the copy unharmed |
-| 4 | the browser: a clean replica reloads itself; pending edits are kept and reported, since it has no upgrader | Vellum | the reload in a real browser |
+| 4 | the browser: a clean replica reloads itself; pending edits are kept and reported, since it has no upgrader | **built** (§8) | the reload in a real browser, against a live server that upgrades the project |
 | 5 | the operator's half: a maintenance mode that stops commits, a dry run, every branch of every project, a backup first, reachable over HTTP, and upgraders a packaged server can load | Vellum | separate note |
 
 Until an application uses step 3, the advice to operators is: have everyone commit and close before the upgrade.
@@ -115,3 +115,19 @@ new objects' ids makes another state on every run, so the check in §4 refuses i
 such elements by their place in the model would lift it.
 
 **Settings are kept word for word.** A rule that names a feature the upgrade renamed no longer applies to anything.
+
+## 8. Step 4 as built
+
+`update` in the browser client takes the project again when the server refuses with `model-upgraded` and the workspace has
+no uncommitted edits. Its outcome is `MERGED` with `reloaded: true`. What the building settled:
+
+- **`MERGED`, not a new status.** Callers, ours included, read any status they do not know as a conflict to resolve. The flag
+  is there for the app that wants to know, and should: after a reload the names of features may have changed.
+- **An app written for the old metamodel is not stopped.** The browser client declares no metamodel, so nothing refuses an old
+  app that goes on writing `title`; the project's own metamodel then reports it, or refuses it where the project says to.
+  Such an app should look at `reloaded` and have its user load the new build. The Sapwood binding, which does know its
+  metamodel, stops by itself: it throws `MetamodelUpgradedError` and sends nothing more, because writing the new project
+  into the old model would silently drop what the old one has no name for.
+- **Edits are never discarded for the user.** `update`, `previewUpdate` and `commitWithRebase` throw the refusal and leave the
+  workspace as it was. `revert()`, then `update()`, is the way out.
+- **The reload is saved in the staged writes an update uses**, so a crash leaves the old copy or the new one.
