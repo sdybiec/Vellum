@@ -49589,6 +49589,8 @@ answers nothing for a many-valued attribute, so a feature keyed by one conflicte
 **This changes what conflicts**, for every client that uses the policy or a project's settings, so it belongs in the next
 release's notes. After the merge, two rows that are later given the same key are found by the sweep, not by a merge, as
 any rename into a duplicate always was under this rule.
+EMF also reports an attribute left at its default value as unset (unless it is `unsettable`), so on the desktop two
+elements keyed by, say, an integer still at 0 no longer conflict either.
 
 **Checked.** New cases in `FeatureConflictPolicyTest`, `ReservationBackedDetectorTest` and `ReservationConflictDetectorTest`
 fail without the change. Undoing the strategy's half alone fails the last two; undoing the contributor's fails the last,
