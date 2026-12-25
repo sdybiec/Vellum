@@ -241,6 +241,7 @@ class EachVersionKeepsTheMetamodelItWasStoredUnderTest {
      */
     @Test
     void anUpdateAcrossAMigrationIsRefusedAndOneOnEitherSideIsNot() {
+        // RETRY-POLICY: not a retry loop -- it runs the same scenario once per storage provider.
         for (Supplier<PersistenceProvider> supplier : shippedProviders()) {
             Fixture f = new Fixture(supplier.get());
             String where = f.provider.getClass().getSimpleName();
