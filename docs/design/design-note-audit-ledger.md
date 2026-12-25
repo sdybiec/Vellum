@@ -49713,3 +49713,29 @@ registry was refusing this machine too when the work began, so the first manifes
 registries to answer. Release tags pull every time by design.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 49 ledger entries ago.
+
+## 2026-12-25 — A name with a space in it reaches the server as itself
+
+Bindery found it while building access control on this client. `RepositoryHttpClient` put a path segment through
+`URLEncoder`, which writes a space as `+`. That is right in a query and wrong in a path, where the server reads `+` as a
+plus. So `grantRole("P", "Zoe Example", WRITER)` gave the role to a user named `Zoe+Example`, and reported success. The
+person had no access, and nobody was told.
+
+**The fix is the one its siblings had.** `AdminHttpClient` and `EditViewHttpClient` already replaced `+` with `%20`, and
+the browser client uses `encodeURIComponent`. Only this client was missed. Queries keep `+`, because the server decodes
+them as forms.
+
+**It changes project ids too.** Every project call goes through the same encoder. A project shared from Java as
+`Spring Plan` was stored as `Spring+Plan`, and every later call from Java made the same mistake, so it worked. The fixed
+client asks for `Spring Plan`, and a server that holds the old one answers that there is no such project. The project
+is whole, and is listed and opened as `Spring+Plan`. The browser and the admin port always saw it under that name.
+
+**Checked.** `ProjectAclOverHttpTest.aGrantReachesTheUserItNames` grants to six names with a space, a plus, a percent
+sign and a question mark among them, in a project whose id has the first three, reads each back and revokes it. It
+failed before the fix, on the first name.
+
+**What this cannot say.** A name with a slash still can't be sent, by any client: the server decodes the path before it
+splits it, so it finds no route and says so. That is an error and not a grant to someone else, and it is left as it was.
+Nothing here looks for grants or projects already stored under a wrong name; an operator can see both in the lists.
+
+**Windows is unchanged** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 50 ledger entries ago.
