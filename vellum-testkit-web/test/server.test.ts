@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ConflictError, VellumClient } from "@emf-vellum/client";
-import { MemoryVellumServer, mockFetch, vellumServerFetch, project } from "../src/index.js";
+import { MemoryVellumServer, mockFetch, vellumServerFetch, project, edit, openTestWorkspace } from "../src/index.js";
 import { DEFAULT_BRANCH } from "@emf-vellum/client";
 
 /**
@@ -20,6 +20,31 @@ describe("MemoryVellumServer", () => {
 
     await expect(server.commit("proj", DEFAULT_BRANCH, base, pkg([]), log)).rejects.toBeInstanceOf(ConflictError);
     await expect(server.commit("proj", DEFAULT_BRANCH, base, pkg([]), log)).rejects.toThrow(/stale base/);
+  });
+
+  it("upgrades a project: a clean workspace reloads, one with edits reports it, and no update leads across", async () => {
+    const server = new MemoryVellumServer();
+    server.seed("proj", { book: { title: "EMF" } });
+    const clean = await openTestWorkspace({ projectId: "proj", server });
+    const editing = await openTestWorkspace({ projectId: "proj", server });
+    await editing.facade.edit([edit(await editing.facade.project(), "book", "title", "mine")]);
+    const upgraded = project({ book: { name: "EMF" } });
+    const version = server.upgrade("proj", "http://example.org/2.0", upgraded);
+
+    expect(await clean.facade.update()).toMatchObject({ status: "MERGED", version, reloaded: true });
+    expect(await clean.facade.project()).toEqual(upgraded);
+    expect(server.metamodelOf("proj")).toBe("http://example.org/2.0");
+
+    await expect(editing.facade.update()).rejects.toMatchObject({ reason: "model-upgraded" });
+    expect(await editing.facade.pending()).toHaveLength(1);
+    await editing.facade.revert();
+    expect(await editing.facade.update()).toMatchObject({ reloaded: true });
+
+    // from the upgraded version on, updates are ordinary again
+    server.commitAs("proj", [edit(server.state("proj"), "book", "name", "theirs")]);
+    const next = await clean.facade.update();
+    expect(next).toMatchObject({ status: "MERGED" });
+    expect(next).not.toHaveProperty("reloaded");
   });
 
   it("de-duplicates a retry carrying the same idempotency key, without advancing the head", async () => {

@@ -21,6 +21,7 @@
     "test:adapters:online": "node run-adapters-online.mjs",
     "test:tags": "node run-tags.mjs",
     "test:project-settings": "node run-project-settings.mjs",
+    "test:model-upgrade": "node run-model-upgrade.mjs",
     "test:declaration": "node run-declaration.mjs",
     "test:endpoint-contract": "node run-endpoint-contract.mjs",
     "test:gateway-contract": "node run-gateway-contract.mjs",

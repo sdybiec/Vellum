@@ -317,10 +317,10 @@ same six-point structural contract (identity, type, features, containment, order
   and shows where they part (the owner's scope, composite keys, renames), and rejects treating equal keys as the same
   element.
 - **[clients-across-a-model-upgrade.md](clients-across-a-model-upgrade.md)** — *Clients across a model upgrade.* (**partly
-  built** — steps 1 to 3 of 5) An upgrade adds a version with a new state and no operations, so a client's update used to replay changes that
+  built** — steps 1 to 4 of 5) An upgrade adds a version with a new state and no operations, so a client's update used to replay changes that
   do not join up and show old data as current. The server now refuses that update with a type of its own, and an
   EMF workspace can carry uncommitted edits across: it upgrades two states, with the edits and without, and records their
-  difference. Plans the browser's part and the operator's.
+  difference. A browser workspace without edits reloads itself. Plans the operator's part.
 - **[server-metamodel-understanding.md](server-metamodel-understanding.md)** — *How far the server should understand
   the metamodel.* (**not built**) **A proposal, nothing built.** States what the server does with metamodels today —
   stores them as bytes, parses them only to project a neutral `ConformanceSchema` it validates against, and stamps

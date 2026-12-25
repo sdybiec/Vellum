@@ -643,6 +643,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm --prefix vellum-client-web/e2e run test:project-settings
 
+      - name: 'Live: a model upgrade in a real browser'
+        if: ${{ !cancelled() }}
+        run: npm --prefix vellum-client-web/e2e run test:model-upgrade
+
       - name: 'Adapters: Svelte + Vue bindings, offline edit → commit'
         if: ${{ !cancelled() }}
         run: npm --prefix vellum-client-web/e2e run test:adapters

@@ -87,7 +87,7 @@ name (`structuralProblems`). With an engine and a schema it also runs the server
 (`conformanceProblems`): types, bounds, containment, both ends of two-way references, uniqueness. These are the
 checks Vellum's own randomized tests assert after every sync; each has been broken by a real merge defect.
 
-## The three scenarios worth having a kit for
+## The scenarios worth having a kit for
 
 Each of these is reachable in a few lines, and effectively unreachable with a hand-rolled fake:
 
@@ -102,6 +102,9 @@ const reloaded = await ws.reopen();          // fresh host + facade, same durabl
 expect(await reloaded.facade.hasPending()).toBe(true);
 
 // 3. A lost acknowledgement. The server de-duplicates on the idempotency key, so a retry cannot double-apply.
+
+// 4. A model upgrade. The next update reloads a workspace without edits, and is refused to one that has some.
+server.upgrade("proj", "http://example.org/2.0", upgradedProject);
 ```
 
 ## The online surface

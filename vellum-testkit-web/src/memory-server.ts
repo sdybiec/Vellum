@@ -127,6 +127,8 @@ export class MemoryVellumServer implements SyncEndpoint {
   private readonly metamodelContent = new Map<string, Uint8Array>();
   /** nsURI → catalog metamodel content (ADR 0008 Option B(ii)). Server-wide, so not keyed by project. */
   private readonly catalog = new Map<string, Uint8Array>();
+  /** The versions an {@link upgrade} made. No changes lead across one. */
+  private readonly upgrades = new Set<MemoryVersion>();
   private lockCounter = 0;
   /** Each governed project's conformance schema, as JSON text. */
   private readonly schemas = new Map<string, string>();
@@ -331,6 +333,33 @@ export class MemoryVellumServer implements SyncEndpoint {
     branch = DEFAULT_BRANCH,
   ): string {
     return this.append(projectId, branch, operations, log(message, author), null).version;
+  }
+
+  /**
+   * Upgrades the project to another metamodel, as an operator's `migrate` does: a new version of `branch` whose content
+   * is `state` and which lists no operations. From then on an update from any earlier version is refused with the
+   * reason `model-upgraded`, so a workspace without uncommitted edits reloads itself and one with them reports it.
+   * The project's stored metamodel content and conformance schema were the old metamodel's and are dropped; upload or
+   * {@link govern} by the new ones. Returns the new version.
+   */
+  upgrade(projectId: string, metamodel: string, state: TestProject, branch = DEFAULT_BRANCH): string {
+    const history = this.versionsOf(projectId);
+    const entry: MemoryVersion = {
+      version: this.versionFor(history.length + 1),
+      state: copy(state),
+      operations: [],
+      log: log(`migrate to ${metamodel}`),
+      branch,
+      previous: this.head(projectId, branch),
+      mergedFrom: null,
+    };
+    history.push(entry);
+    this.headsOf(projectId).set(branch, entry.version);
+    this.metadata.set(projectId, { ...this.metadataOf(projectId), metamodel });
+    this.metamodelContent.delete(projectId);
+    this.schemas.delete(projectId);
+    this.upgrades.add(entry);
+    return entry.version;
   }
 
   /** The head version of a project's default branch, or of `branch` when given. */
@@ -588,6 +617,24 @@ export class MemoryVellumServer implements SyncEndpoint {
       if (cursor === null && from !== to) throw new VellumError(`${from} is not an ancestor of ${to}`, 400);
     }
     return span;
+  }
+
+  /** The head and the changes to it in one answer, refused across an {@link upgrade}, as the real server does. */
+  async update(projectId: string, branch: string, base: string): Promise<{ version: string; operations: unknown }> {
+    const version = this.head(projectId, branch);
+    for (let cursor: string | null = version; cursor !== null && cursor !== base; ) {
+      const entry = this.version(projectId, cursor);
+      if (this.upgrades.has(entry)) {
+        throw new ConflictError(
+          `cannot update ${projectId} from ${base}: the project was upgraded at ${entry.version}. Updating again will ` +
+            "not help -- check the project out again.",
+          409,
+          "model-upgraded",
+        );
+      }
+      cursor = entry.previous;
+    }
+    return { version, operations: await this.getChanges(projectId, base, version) };
   }
 
   /** A branch's first-parent chain, root first — the shape `GET /history` returns and `mergeBase` intersects. */

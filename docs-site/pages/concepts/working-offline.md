@@ -99,7 +99,13 @@ element ids. Vellum checks that it gives the server's result before it trusts it
 `UpgradeNotCarriedException` says why, and nothing has changed.
 
 An edit arrives as the difference it made. An edit to something the new model dropped is lost, and
-`carried.withoutEffect()` names the elements, so that you can tell the user. The browser client can't carry edits yet.
+`carried.withoutEffect()` names the elements, so that you can tell the user.
+
+In the browser, a workspace without uncommitted edits takes the upgraded project by itself on its next `update()`, and the
+outcome says so with `reloaded: true`. Names in the model may have changed, so an app built for the old model should ask its
+user to load the new build. The browser client can't carry edits across: with uncommitted ones, `update()` throws a
+`ConflictError` whose `reason` is `"model-upgraded"`, and the edits stay where they are. `revert()` gives them up, and the
+next `update()` reloads.
 
 ## The same model in the browser
 

@@ -1201,6 +1201,159 @@ describe("WorkspaceHost — the optimistic push waits between attempts", () => {
     expect(await host.hasPending()).toBe(true);
   });
 
+  /** An endpoint whose project was upgraded: no update leads to the head from any version before it. */
+  class UpgradedProject extends FakeEndpoint {
+    updates = 0;
+    override checkoutState = {
+      project: { elements: [{ id: "book", name: "EMF" }, { id: "shelf" }] } as unknown,
+      version: "v2",
+    };
+    async update(_p: string, _b: string, base: string): Promise<{ version: string; operations: unknown }> {
+      this.updates += 1;
+      if (base !== this.checkoutState.version) {
+        throw new ConflictError("the project was upgraded; check it out again", 409, "model-upgraded");
+      }
+      return { version: base, operations: [] };
+    }
+  }
+
+  /** With nothing uncommitted there is nothing to lose, so the replica takes the project again by itself, and says so. */
+  it("reloads a clean replica across a model upgrade, durably, and marks the outcome", async () => {
+    const store = new MemoryWorkspaceStore();
+    const log = new MemoryPendingLogStore();
+    const endpoint = new UpgradedProject();
+    const { host } = makeHost(store, log, endpoint);
+    await host.open({ elements: [{ id: "book", title: "EMF" }] }, "v0");
+
+    const out = await host.update("AbortOnHardConflict");
+
+    expect(out).toEqual({ status: "MERGED", version: "v2", decisionCount: 0, mergedPending: [], reloaded: true });
+    expect(host.baseVersion()).toBe("v2");
+    expect((host.project() as { base: unknown }).base).toEqual(endpoint.checkoutState.project);
+    expect(await host.update("PreferLocal")).toEqual({ status: "UP_TO_DATE", version: "v2" });
+
+    // what a reload of the page finds is the upgraded project, not the old one
+    const reopened = makeHost(store, log, endpoint);
+    await reopened.host.open();
+    expect(reopened.host.baseVersion()).toBe("v2");
+    expect((reopened.host.project() as { base: unknown }).base).toEqual(endpoint.checkoutState.project);
+    expect(endpoint.checkouts).toBe(1);
+
+    // and work goes on: the next edit commits onto the upgraded version
+    await reopened.host.record([{ op: "edit" }]);
+    expect((await reopened.host.commit("after")).status).toBe("COMMITTED");
+    expect(endpoint.committed?.base).toBe("v2");
+  });
+
+  it("names every element, and those that are gone, when a reload is asked for its changes", async () => {
+    class PlainBundle extends FakeBundle {
+      override openSession(baseJson: string, projectId: string, version: string): WorkspaceSession {
+        const session = super.openSession(baseJson, projectId, version);
+        session.project = () => baseJson; // the real engine's shape: the elements themselves
+        return session;
+      }
+    }
+    const endpoint = new UpgradedProject();
+    const host = new WorkspaceHost({
+      bundle: new PlainBundle(), store: new MemoryWorkspaceStore(), pendingLog: new MemoryPendingLogStore(), endpoint, projectId: "proj",
+    });
+    await host.open({ elements: [{ id: "book" }, { id: "dropped" }] }, "v0");
+
+    const out = await host.update("PreferLocal", { withChanges: true, withProject: true });
+
+    expect(out.changes).toEqual({ elements: (endpoint.checkoutState.project as { elements: unknown[] }).elements, absent: ["dropped"] });
+    expect(out.mergedProject).toEqual(endpoint.checkoutState.project);
+  });
+
+  it("previews the reload without doing it", async () => {
+    const endpoint = new UpgradedProject();
+    const { host } = makeHost(undefined, undefined, endpoint);
+    await host.open({ elements: [] }, "v0");
+
+    expect(await host.previewUpdate("PreferLocal")).toEqual({
+      status: "MERGED", version: "v2", decisionCount: 0, conflicts: [],
+      mergedProject: endpoint.checkoutState.project, mergedPending: [], reloaded: true,
+    });
+    expect(host.baseVersion()).toBe("v0");
+  });
+
+  it("leaves the replica as it was when the reload's checkout fails, and reloads on the next update", async () => {
+    const endpoint = new UpgradedProject();
+    const { host } = makeHost(undefined, undefined, endpoint);
+    await host.open({ elements: ["old"] }, "v0");
+    const checkout = endpoint.checkout.bind(endpoint);
+    endpoint.checkout = async () => { throw new TypeError("offline"); };
+
+    await expect(host.update("PreferLocal")).rejects.toThrow("offline");
+    expect(host.baseVersion()).toBe("v0");
+
+    endpoint.checkout = checkout;
+    expect(await host.update("PreferLocal")).toMatchObject({ version: "v2", reloaded: true });
+  });
+
+  /** An edit made while the project was being fetched is an edit like any other: the reload must not take it away. */
+  it("does not reload over an edit made while it was fetching the project", async () => {
+    const endpoint = new UpgradedProject();
+    const { host } = makeHost(undefined, undefined, endpoint);
+    await host.open({ elements: ["old"] }, "v0");
+    const checkout = endpoint.checkout.bind(endpoint);
+    endpoint.checkout = async () => {
+      await host.record([{ op: "typed meanwhile" }]);
+      return checkout();
+    };
+
+    const thrown = await host.update("PreferLocal").catch((error: unknown) => error);
+
+    expect((thrown as ConflictError).reason).toBe("model-upgraded");
+    expect(host.baseVersion()).toBe("v0");
+    expect(host.pending()).toEqual([{ op: "typed meanwhile" }]);
+  });
+
+  /** The way out for a user who gives the edits up: discard them, and the next update reloads. */
+  it("reloads after a revert of the edits that held it back", async () => {
+    const endpoint = new UpgradedProject();
+    const { host } = makeHost(undefined, undefined, endpoint);
+    await host.open({ elements: [] }, "v0");
+    await host.record([{ op: "add" }]);
+    await expect(host.update("PreferLocal")).rejects.toThrow("upgraded");
+    await host.revert();
+    expect(await host.update("PreferLocal")).toMatchObject({ version: "v2", reloaded: true });
+  });
+
+  /**
+   * The base moves in memory before it is saved, so a save that fails (storage full, say) leaves the two apart. The
+   * next sync must then not journal only its own step: an entry from the saved version to the new one that lacks the
+   * step in between rebuilds a base no version ever had.
+   */
+  it("saves the whole base after a save that failed, rather than a journal with a step missing", async () => {
+    const store = new MemoryWorkspaceStore();
+    const log = new MemoryPendingLogStore();
+    const { host, endpoint } = makeHost(store, log);
+    await host.open({ elements: [] }, "v0");
+    endpoint.head = "v1";
+    endpoint.incoming = [{ op: "first" }];
+    const write = store.writeSnapshot.bind(store);
+    store.writeSnapshot = async () => { throw new Error("QuotaExceededError"); };
+    await expect(host.update("PreferIncoming")).rejects.toThrow("QuotaExceededError");
+
+    // An edit meanwhile is refused while nothing can be saved, and what is stored still opens, at the version it holds.
+    await expect(host.record([{ op: "edit" }])).rejects.toThrow("QuotaExceededError");
+    const meanwhile = makeHost(store, log);
+    await meanwhile.host.open();
+    expect(meanwhile.host.baseVersion()).toBe("v0");
+    store.writeSnapshot = write;
+
+    endpoint.head = "v2";
+    endpoint.incoming = [{ op: "second" }];
+    await host.update("PreferIncoming");
+    const live = (host.project() as { base: unknown }).base;
+
+    const reopened = makeHost(store, log);
+    await reopened.host.open();
+    expect(reopened.host.baseVersion()).toBe("v2");
+    expect((reopened.host.project() as { base: unknown }).base).toEqual(live);
+  });
+
   /**
    * The budget is a duration, not a count — the second finding behind the Java `SyncRetry`.
    *
