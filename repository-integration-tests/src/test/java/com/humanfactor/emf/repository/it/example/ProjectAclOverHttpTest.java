@@ -16,7 +16,9 @@ import com.humanfactor.emf.repository.transport.http.server.RepositoryHttpServer
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -97,5 +99,24 @@ class ProjectAclOverHttpTest {
         RepositoryHttpClient carol = clientFor("carol");
         assertEquals(Role.READER, carol.listGrants("P").get("alice"));
         assertThrows(AccessDeniedException.class, () -> alice.listGrants("P"));
+    }
+
+    /**
+     * The name goes into the request's path, where "+" is a plus and not a space. The client encoded a space as "+",
+     * so a grant to "Zoe Example" gave the role to "Zoe+Example" and reported success.
+     */
+    @Test
+    void aGrantReachesTheUserItNames() {
+        RepositoryHttpClient alice = clientFor("alice");
+        String project = "Spring 100% + more";
+        alice.share(project, new InMemoryProject(), LOG);
+
+        for (String name : List.of("Zo\u00eb Example", "a+b", "100%", "%20", "x?y#z", "zoe@example.org")) {
+            alice.grantRole(project, name, Role.WRITER);
+            assertEquals(Map.of("alice", Role.ADMIN, name, Role.WRITER), alice.listGrants(project));
+            alice.revokeRole(project, name);
+            assertEquals(Map.of("alice", Role.ADMIN), alice.listGrants(project));
+        }
+        assertEquals(Set.of(project), Set.copyOf(alice.listProjects()));
     }
 }
