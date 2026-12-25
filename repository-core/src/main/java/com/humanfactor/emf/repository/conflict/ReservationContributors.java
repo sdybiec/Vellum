@@ -167,9 +167,9 @@ final class ReservationContributors {
                 }
                 for (ModelElementId value : m.values()) {
                     ModelElement created = createdHere.get(value);
-                    if (created != null) {
-                        sink.add(new Reservations.KeyUniqueness(
-                                m.featureName(), created.getAttribute(keyAttribute.get()), value));
+                    Object key = created == null ? null : created.getAttribute(keyAttribute.get());
+                    if (key != null) { // an unset key is a missing key, not a shared one
+                        sink.add(new Reservations.KeyUniqueness(m.featureName(), key, value));
                     }
                 }
             }

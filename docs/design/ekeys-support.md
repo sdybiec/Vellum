@@ -2,8 +2,8 @@
 
 *For anyone deciding whether Vellum should honour the keys a metamodel declares on a reference, and where.*
 
-**Status:** built, 2026-12-24: the schema field and commit validation (§8), and the merge's check (§9). One question about
-unset keys in the older key rule is open (§5). It revisits one verdict in
+**Status:** built, 2026-12-24: the schema field and commit validation (§8), and the merge's check (§9); the older key
+rule was then brought into line on unset keys (§5). It revisits one verdict in
 [metamodel-aware-merging.md](metamodel-aware-merging.md) §8, which declined a `key` field for the conformance schema,
 and it is written against [ADR 0021](../adr/0021-the-boundary-of-the-conformance-schema.md)'s rule for admitting one.
 
@@ -177,8 +177,9 @@ and replaces none.
    validation agrees with EMF, and the merge does not ask about a key that is wholly unset, since two users who each add
    a blank row have not disagreed about anything. The cost is that on a refusing project their merged commit is refused
    until one row is filled in.
-3. **Open: should `keyedBy` stop conflicting on unset keys?** It does so today, and the sweep beside it does not. This is
-   arguably a defect whether or not `eKeys` is supported, but fixing it changes what conflicts, so it is the owner's call.
+3. **`keyedBy` and unset keys. Decided 2026-12-24: two unset keys are not a conflict.** Until then `keyedBy` treated them
+   as one shared key, which neither the sweep beside it nor the merge's `eKeys` check did. An empty string is a value the
+   user could have typed, so two of those still conflict, in all three.
 
 ## 6. Order of work and evidence
 

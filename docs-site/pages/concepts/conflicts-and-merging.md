@@ -87,7 +87,8 @@ is assumed unique. A `FeatureConflictPolicy` adds what the metamodel means, by f
 - **Order does not matter.** For a feature declared unordered, a soft ordering conflict becomes no conflict. A hard
   add-against-remove stays hard, because it is about whether the element is there at all.
 - **A key must be unique.** For a feature keyed by an attribute, two people adding *different* elements with the
-  same key at the same time is a hard conflict.
+  same key at the same time is a hard conflict. An element whose key is not set yet shares it with nothing, so two
+  people can each add a blank one.
 
 ```java
 FeatureConflictPolicy.builder().unordered("tags").keyedBy("books", "isbn").build();

@@ -56,6 +56,19 @@ class ReservationBackedDetectorTest {
     }
 
     @Test
+    void bothDetectorsLeaveUnsetKeysAlone() {
+        FeatureConflictPolicy policy = FeatureConflictPolicy.builder().keyedBy("books", "isbn").build();
+        List<AbstractOperation> local = List.of(addBook("b1", null));
+        List<AbstractOperation> incoming = List.of(addBook("b2", null));
+
+        ConflictResult pairwise = new ConflictDetector(new FineGrainedConflictStrategy(policy)).detect(incoming, local);
+        ConflictResult indexed = ConflictDetector.reservationBacked(policy).detect(incoming, local);
+
+        assertEquals(Set.copyOf(pairwise.conflicts()), Set.copyOf(indexed.conflicts()));
+        assertFalse(pairwise.hasHardConflict(), "an unset key is a missing key, not a shared one");
+    }
+
+    @Test
     void theIndexKeyingIsSoundAcrossTheWholeMatrix() {
         // If two ops conflict under the strategy, their reservation key sets MUST overlap — else the candidate
         // finder would skip a real conflict. Checked exhaustively over the reference-index matrix.

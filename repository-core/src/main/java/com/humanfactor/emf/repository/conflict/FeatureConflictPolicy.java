@@ -36,6 +36,7 @@ public interface FeatureConflictPolicy {
     /**
      * The attribute whose value must be unique among elements added to {@code feature}, if the feature is keyed.
      * When present, concurrently adding two <em>different</em> elements that share a key value is a hard conflict.
+     * Two elements whose key is <em>unset</em> do not share one: neither user has chosen a key yet.
      * Empty (the default) means no uniqueness constraint.
      */
     Optional<String> uniqueKey(String feature);
