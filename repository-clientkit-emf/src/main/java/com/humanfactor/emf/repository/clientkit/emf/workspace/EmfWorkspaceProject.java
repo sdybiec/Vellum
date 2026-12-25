@@ -279,7 +279,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
                 declaredMetamodelId, ProgressSink.NONE, ProgressSink.UNKNOWN);
     }
 
-    private static EmfWorkspaceProject build(ServerConnection conn, String projectId, Project base, VersionId version,
+    static EmfWorkspaceProject build(ServerConnection conn, String projectId, Project base, VersionId version,
                                              EPackage metamodel, String resourceName, String clientId, Clock clock,
                                              Function<XMIResource, ChangeRecorder> recording,
                                              String declaredMetamodelId, ProgressSink progress,
@@ -307,7 +307,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
     }
 
     /** Moves {@code project}'s File nodes into a store of their own, and returns it. */
-    private static InMemoryProject takeFiles(Project project) {
+    static InMemoryProject takeFiles(Project project) {
         InMemoryProject files = new InMemoryProject();
         List<ModelElementId> ids = new java.util.ArrayList<>();
         for (ModelElementId id : project.elementIds()) {
@@ -778,7 +778,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
      * none it catches up, unless {@code offline}, where the handle's history is left to be confirmed by its first
      * sync ({@link #confirmKeptHistory}).
      */
-    private static EmfWorkspaceProject fromCopy(ServerConnection conn, String projectId, EPackage metamodel,
+    static EmfWorkspaceProject fromCopy(ServerConnection conn, String projectId, EPackage metamodel,
                                                 KeptCopy kept, String resourceName, String clientId, Clock clock,
                                                 Function<XMIResource, ChangeRecorder> recording,
                                                 String declaredMetamodelId, ProgressSink sink, boolean offline)
@@ -885,7 +885,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
      * the first commit from it would send that to everybody. So a copy is used only when the server names the
      * same history at its version ({@link #lineageAt}), and "cannot tell" is a checkout, never a guess.
      */
-    private static String historyDiffers(ServerConnection conn, String projectId, KeptCopy kept) {
+    static String historyDiffers(ServerConnection conn, String projectId, KeptCopy kept) {
         String version = kept.version().value();
         if (kept.lineage() == null) {
             return "the copy carries no record of its history, so it cannot be told from another history's "
@@ -921,6 +921,11 @@ public final class EmfWorkspaceProject implements AutoCloseable {
     /** A neutral {@link Project} snapshot of the current resource state (spec §5.3). */
     public Project model() {
         return mapper.toProject(resource);
+    }
+
+    /** The File nodes beside the model, live. */
+    InMemoryProject fileNodes() {
+        return files;
     }
 
     /** The version this working copy is based on. */

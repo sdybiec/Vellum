@@ -1846,6 +1846,10 @@ public final class com.humanfactor.emf.repository.model.Referrers {
 public interface com.humanfactor.emf.repository.model.ReorderableList {
   public abstract void reorder(int, int);
 }
+public final class com.humanfactor.emf.repository.model.StateDifference {
+  public static java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> apply(com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.Project);
+  public static java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> between(com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.Project);
+}
 public final class com.humanfactor.emf.repository.model.settings.ProjectSettings extends java.lang.Record {
   public com.humanfactor.emf.repository.model.settings.ProjectSettings(java.lang.String, java.lang.String, java.util.List<com.humanfactor.emf.repository.model.settings.ProjectSettings$FeatureRule>);
   public static java.util.Optional<com.humanfactor.emf.repository.model.settings.ProjectSettings> read(com.humanfactor.emf.repository.model.Project);
@@ -3421,6 +3425,7 @@ public interface com.humanfactor.emf.repository.client.workspace.ServerConnectio
   public abstract com.humanfactor.emf.repository.api.CheckoutResult checkout(java.lang.String);
   public default com.humanfactor.emf.repository.api.CheckoutResult checkout(java.lang.String, com.humanfactor.emf.repository.progress.WorkCounter);
   public default com.humanfactor.emf.repository.api.CheckoutResult checkoutVersion(java.lang.String, com.humanfactor.emf.repository.version.VersionId);
+  public default java.util.List<com.humanfactor.emf.repository.transport.VersionSummary> history(java.lang.String);
   public abstract com.humanfactor.emf.repository.version.VersionId share(java.lang.String, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.change.LogMessage);
   public default com.humanfactor.emf.repository.version.VersionId share(java.lang.String, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.change.LogMessage, com.humanfactor.emf.repository.progress.WorkCounter);
   public default com.humanfactor.emf.repository.version.VersionId share(java.lang.String, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.change.LogMessage, com.humanfactor.emf.repository.progress.WorkCounter, com.humanfactor.emf.repository.client.progress.Cancellation);
@@ -5885,6 +5890,10 @@ public final class com.humanfactor.emf.repository.clientkit.sync.UpdateViewModel
   public boolean isConflict(com.humanfactor.emf.repository.client.SyncResults$UpdateResult);
 }
 === repository-clientkit-emf ===
+public final class com.humanfactor.emf.repository.clientkit.emf.BesideTheModel {
+  public static boolean contains(com.humanfactor.emf.repository.model.ModelElementId);
+  public static com.humanfactor.emf.repository.model.Project keeping(com.humanfactor.emf.repository.model.Project, java.util.function.UnaryOperator<com.humanfactor.emf.repository.model.Project>);
+}
 public final class com.humanfactor.emf.repository.clientkit.emf.BufferedEmfProjection implements com.humanfactor.emf.repository.clientkit.projection.ProjectionCache<org.eclipse.emf.ecore.xmi.XMIResource>, java.lang.AutoCloseable {
   public com.humanfactor.emf.repository.clientkit.emf.BufferedEmfProjection(com.humanfactor.emf.repository.clientkit.projection.ReadGuard, org.eclipse.emf.ecore.EPackage, java.time.Duration, com.humanfactor.emf.repository.version.VersionId);
   public com.humanfactor.emf.repository.clientkit.emf.BufferedEmfProjection(com.humanfactor.emf.repository.clientkit.projection.ReadGuard, org.eclipse.emf.ecore.EPackage, java.time.Duration, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.clientkit.emf.EmfModelMapper, java.util.concurrent.ScheduledExecutorService);
@@ -6422,6 +6431,14 @@ public final class com.humanfactor.emf.repository.clientkit.emf.VellumUris {
   public static final java.lang.String SCHEME;
   public static boolean isVellum(org.eclipse.emf.common.util.URI);
 }
+public final class com.humanfactor.emf.repository.clientkit.emf.workspace.CarriedAcross extends java.lang.Record {
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.CarriedAcross(com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject, java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject project();
+  public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> withoutEffect();
+}
 public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfPushConflictException extends java.lang.RuntimeException {
 }
 public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace {
@@ -6440,6 +6457,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWor
   public com.humanfactor.emf.repository.clientkit.emf.workspace.Resumed resume(java.lang.String, org.eclipse.emf.ecore.EPackage, com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCopy, java.lang.String);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject openKept(java.lang.String, org.eclipse.emf.ecore.EPackage, com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCopy);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject openKept(java.lang.String, org.eclipse.emf.ecore.EPackage, com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCopy, java.lang.String);
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.CarriedAcross carryAcrossUpgrade(java.lang.String, org.eclipse.emf.ecore.EPackage, org.eclipse.emf.ecore.EPackage, com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCopy, java.util.function.UnaryOperator<com.humanfactor.emf.repository.model.Project>, com.humanfactor.emf.repository.merge.HeadlessMergePolicy);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject createLocal(java.lang.String, com.humanfactor.emf.repository.model.Project, org.eclipse.emf.ecore.EPackage);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject createLocal(java.lang.String, com.humanfactor.emf.repository.model.Project, org.eclipse.emf.ecore.EPackage, java.lang.String);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject share(java.lang.String, com.humanfactor.emf.repository.model.Project, org.eclipse.emf.ecore.EPackage, java.lang.String);
@@ -6524,6 +6542,18 @@ public final class com.humanfactor.emf.repository.clientkit.emf.workspace.Resume
   public final boolean equals(java.lang.Object);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject project();
   public java.util.Optional<java.lang.String> fullCheckoutBecause();
+}
+public final class com.humanfactor.emf.repository.clientkit.emf.workspace.UpgradeNotCarriedException extends java.lang.RuntimeException {
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.UpgradeNotCarriedException$Reason reason();
+}
+public final class com.humanfactor.emf.repository.clientkit.emf.workspace.UpgradeNotCarriedException$Reason extends java.lang.Enum<com.humanfactor.emf.repository.clientkit.emf.workspace.UpgradeNotCarriedException$Reason> {
+  public static final com.humanfactor.emf.repository.clientkit.emf.workspace.UpgradeNotCarriedException$Reason DIFFERENT_HISTORY;
+  public static final com.humanfactor.emf.repository.clientkit.emf.workspace.UpgradeNotCarriedException$Reason NOT_UPGRADED;
+  public static final com.humanfactor.emf.repository.clientkit.emf.workspace.UpgradeNotCarriedException$Reason NOT_THIS_UPGRADE;
+  public static final com.humanfactor.emf.repository.clientkit.emf.workspace.UpgradeNotCarriedException$Reason CONFLICT;
+  public static final com.humanfactor.emf.repository.clientkit.emf.workspace.UpgradeNotCarriedException$Reason UPGRADES_DIFFER;
+  public static com.humanfactor.emf.repository.clientkit.emf.workspace.UpgradeNotCarriedException$Reason[] values();
+  public static com.humanfactor.emf.repository.clientkit.emf.workspace.UpgradeNotCarriedException$Reason valueOf(java.lang.String);
 }
 === repository-rcp/com.vellum.rcp.ui ===
 public final class com.vellum.rcp.ui.BackgroundWork {

@@ -49629,3 +49629,33 @@ that were not committed are still only readable. A project with no recorded meta
 branch that was upgraded and one that was not.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 46 ledger entries ago.
+
+## 2026-12-25 — Uncommitted edits cross a model upgrade
+
+**Step 3 of `clients-across-a-model-upgrade.md` is built**, as `EmfWorkspace.carryAcrossUpgrade`. The edits are not
+translated. The last version before the upgrade is upgraded twice, as it was and with the edits, and the difference is
+written into a live checkout of the upgraded version, whose recorder makes it pending. The first of the two must have the
+digest of what the server's own upgrade made, or nothing is carried. §7 of the note says what the building settled.
+
+**Two defects it found, both older than it, both fixed.**
+
+- **Moving a top-level element into a container stopped a user from committing.** The recorder saw a containment add and
+  recorded a creation, of an element the project already had. The server refuses that, so the commit failed and so did every
+  one after it. Nothing in EMF's notification says where an element came from, so the recorder now keeps the set of top
+  elements. Five ordinary shapes of the edit failed before. Adding or removing several top-level elements in one call was
+  not recorded at all, and is now.
+- **A project with an attachment could not be upgraded.** `CambiumMigrationStrategy` put the whole project through the
+  metamodel, which has no class `File`, and threw. Attachments and settings are now set aside and put back. The test that
+  would have shown it had a project without either.
+
+**Checked.** Twelve tests of the crossing: a rename, a computed value and a dropped feature in one upgrade; creates, deletes
+and reorders; other users' changes from both sides; attachments; each reason for refusing, after each of which the copy still
+opens with its edit; once over HTTP. And a property over 60 random editing sessions: the head after the carried commit has
+the digest of the user's model upgraded.
+
+**What this cannot say.** The upgrade in the tests is a function on neutral states, not a Cambium run; only the strategy's
+half is exercised with EMF. An upgrade that gives new elements random ids is refused, not carried. The recorder's fix was
+made for a resource's top level; an element moved in from another resource is still a creation, which is right only when that
+resource is not part of the project. No Bindery build uses this yet: it needs a release first.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 47 ledger entries ago.

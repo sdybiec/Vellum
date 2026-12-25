@@ -9,7 +9,12 @@ import com.humanfactor.emf.repository.model.Project;
 import com.humanfactor.emf.repository.progress.CurrentWork;
 import com.humanfactor.emf.repository.progress.WorkCounter;
 import com.humanfactor.emf.repository.server.RepositoryService;
+import com.humanfactor.emf.repository.transport.VersionSummaries;
+import com.humanfactor.emf.repository.transport.VersionSummary;
+import com.humanfactor.emf.repository.version.Branch;
 import com.humanfactor.emf.repository.version.VersionId;
+
+import java.util.List;
 
 /**
  * The in-process {@link ServerConnection} binding — wires a client-side {@code ServerConnection} straight onto
@@ -52,6 +57,11 @@ public final class InProcessServerConnection {
 
             @Override public CheckoutResult checkoutVersion(String projectId, VersionId version) {
                 return service.checkoutVersion(projectId, version);
+            }
+
+            @Override public List<VersionSummary> history(String projectId) {
+                return VersionSummaries.from(service.getHistory(projectId, Branch.DEFAULT), service.tags(projectId),
+                        service.versionMetamodels(projectId));
             }
 
             @Override public VersionId share(String projectId, Project initial, LogMessage log) {

@@ -6,6 +6,7 @@ import com.humanfactor.emf.repository.client.progress.ProgressSink;
 import com.humanfactor.emf.repository.client.workspace.ServerConnection;
 import com.humanfactor.emf.repository.clientkit.emf.NotificationChangeRecorder;
 import com.humanfactor.emf.repository.conflict.ReservationContributor;
+import com.humanfactor.emf.repository.merge.HeadlessMergePolicy;
 import com.humanfactor.emf.repository.model.Project;
 
 import org.eclipse.emf.ecore.EPackage;
@@ -16,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /**
  * The EMF-flavored entry point (golden-paths design note §Option 2): binds one {@link ServerConnection} and hands
@@ -309,6 +311,38 @@ public final class EmfWorkspace {
     public EmfWorkspaceProject openKept(String projectId, EPackage metamodel, KeptCopy kept, String resourceName) {
         return ruled(EmfWorkspaceProject.openKept(connection, projectId, metamodel, kept, resourceName, clientId,
                 clock, recording, declaredMetamodelId, progress));
+    }
+
+    /**
+     * Open an upgraded project with the uncommitted edits of a copy kept before the upgrade (design note
+     * {@code clients-across-a-model-upgrade.md}, §4). {@link #resume} cannot: no changes lead from the copy's version to
+     * the upgraded project, and the edits name features of the old model.
+     *
+     * <p>The copy is first brought to the last version before the upgrade, which merges the edits with other users' under
+     * {@code policy}. Then two states are upgraded with {@code upgrade}, that version as it was and with the edits, and
+     * their difference becomes the pending edits. So an edit arrives as the difference it made: one that was undone is
+     * gone, two to one value are one, and one to something the new model dropped is lost and reported
+     * ({@link CarriedAcross#withoutEffect}). Attachments and project settings are carried as they are.
+     *
+     * <p>Reads two whole versions from the server and upgrades two states: for the first open after an upgrade, not for
+     * every open. The copy's files are not changed. Once the caller has kept the returned project
+     * ({@link EmfWorkspaceProject#keepWithPending}), that copy resumes like any other.
+     *
+     * @param oldMetamodel the metamodel the copy was kept under
+     * @param metamodel    the metamodel the project was upgraded to; this workspace should
+     *                     {@linkplain #declaring declare} it
+     * @param upgrade      makes a state of the new model from one of the old: the same upgrade the server ran, keeping
+     *                     element ids. It is given the model alone, and must not change what it is given
+     * @param policy       decides conflicts between the edits and changes committed before the upgrade;
+     *                     {@code AbortOnHardConflictPolicy} to carry nothing when there are any
+     * @throws UpgradeNotCarriedException when the edits could not be carried, saying why; nothing has changed
+     */
+    public CarriedAcross carryAcrossUpgrade(String projectId, EPackage oldMetamodel, EPackage metamodel, KeptCopy kept,
+                                            UnaryOperator<Project> upgrade, HeadlessMergePolicy policy) {
+        CarriedAcross carried = AcrossAnUpgrade.carry(connection, projectId, oldMetamodel, metamodel, kept, upgrade,
+                policy, projectId + ".xmi", clientId, clock, recording, declaredMetamodelId, progress);
+        ruled(carried.project());
+        return carried;
     }
 
     /**

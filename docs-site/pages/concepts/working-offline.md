@@ -81,6 +81,26 @@ A push ends in one of four ways:
 A login that expired while you were offline is renewed when the workspace first needs the server, not before:
 editing never waits on it.
 
+## When the model itself is upgraded
+
+When an operator upgrades a project to a new version of its metamodel, no list of changes leads from an older copy to the
+upgraded project. An update from such a copy is refused with `ModelUpgradedException`, and the copy and its uncommitted
+edits stay as they are. Without uncommitted edits, check the project out again. With them, a Java client can bring them
+along:
+
+```java
+CarriedAcross carried = EmfWorkspace.of(connection).declaring(NEW_NS_URI)
+        .carryAcrossUpgrade(projectId, oldPackage, newPackage, keptCopy, upgrade, new AbortOnHardConflictPolicy());
+EmfWorkspaceProject project = carried.project(); // at the upgraded version, the edits pending in the new model
+```
+
+`upgrade` turns a state of the old model into one of the new. It must be the upgrade the server ran, and it must keep
+element ids. Vellum checks that it gives the server's result before it trusts it with the edits. If they can't be carried,
+`UpgradeNotCarriedException` says why, and nothing has changed.
+
+An edit arrives as the difference it made. An edit to something the new model dropped is lost, and
+`carried.withoutEffect()` names the elements, so that you can tell the user. The browser client can't carry edits yet.
+
 ## The same model in the browser
 
 The browser client, `@emf-vellum/client`, works the same way, with its pending log and snapshot stored in the browser

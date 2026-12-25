@@ -35,7 +35,7 @@ public final class NotificationChangeRecorder implements ChangeRecorder {
 
     public NotificationChangeRecorder(XMIResource resource) {
         this.resource = resource;
-        this.translator = new NotificationTranslator(EmfElementIds.forResource(resource));
+        this.translator = new NotificationTranslator(EmfElementIds.forResource(resource), resource);
     }
 
     /** Told when the space moved its base under the pending edits; see {@link ProjectSpace#addBaseMovedListener}. */
@@ -49,6 +49,7 @@ public final class NotificationChangeRecorder implements ChangeRecorder {
     @Override
     public void install(Supplier<ProjectSpace> projectSpace) {
         this.projectSpace = projectSpace;
+        translator.startFrom(resource);
         ProjectSpace space = projectSpace.get();
         if (space != null) {
             space.addBaseMovedListener(baseMoved);

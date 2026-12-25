@@ -331,7 +331,7 @@
         </div>
         <div class="note">
           <div class="top"><span class="name"><a href="../clients-across-a-model-upgrade.md">Clients across a model upgrade</a></span><span class="src">clients-across-a-model-upgrade.md</span> <span class="v prop">partly built</span></div>
-          <p><strong>Step 1 of 5 built.</strong> An upgrade adds a version with a new state and no operations, so a client's update used to replay changes that do not join up and show old data as current. The server now refuses that update with a type of its own. Plans the rest: a clean copy checked out again, uncommitted edits carried across by upgrading two states and recording their difference, and the operator's half.</p>
+          <p><strong>Steps 1 to 3 of 5 built.</strong> An upgrade adds a version with a new state and no operations, so a client's update used to replay changes that do not join up and show old data as current. The server now refuses that update with a type of its own, and an EMF workspace can carry uncommitted edits across: it upgrades two states, with the edits and without, and records their difference. Plans the browser's part and the operator's.</p>
         </div>
         <div class="note">
           <div class="top"><span class="name"><a href="../server-metamodel-understanding.md">How far the server should understand the metamodel</a></span><span class="src">server-metamodel-understanding.md</span> <span class="v prop">not built</span></div>
