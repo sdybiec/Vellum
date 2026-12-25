@@ -301,6 +301,10 @@ public interface com.humanfactor.emf.repository.api.MetamodelEndpoint {
   public abstract java.lang.String catalogMetamodelHash(java.lang.String);
   public abstract java.lang.String putCatalogMetamodel(java.lang.String, byte[]);
 }
+public final class com.humanfactor.emf.repository.api.ModelUpgradedException extends java.lang.RuntimeException {
+  public com.humanfactor.emf.repository.api.ModelUpgradedException(java.lang.String);
+  public static com.humanfactor.emf.repository.api.ModelUpgradedException of(java.lang.String, java.lang.String, java.lang.String, java.lang.String);
+}
 public final class com.humanfactor.emf.repository.api.PartitionCheckout extends java.lang.Record {
   public com.humanfactor.emf.repository.api.PartitionCheckout(com.humanfactor.emf.repository.api.PartitionRead, com.humanfactor.emf.repository.version.VersionId, java.lang.String);
   public final java.lang.String toString();
@@ -3475,6 +3479,7 @@ public final class com.humanfactor.emf.repository.client.workspace.SyncRefusal$K
   public static final com.humanfactor.emf.repository.client.workspace.SyncRefusal$Kind LEASE_EXPIRED;
   public static final com.humanfactor.emf.repository.client.workspace.SyncRefusal$Kind INVALID;
   public static final com.humanfactor.emf.repository.client.workspace.SyncRefusal$Kind METAMODEL_SKEW;
+  public static final com.humanfactor.emf.repository.client.workspace.SyncRefusal$Kind MODEL_UPGRADED;
   public static final com.humanfactor.emf.repository.client.workspace.SyncRefusal$Kind UNKNOWN;
   public static com.humanfactor.emf.repository.client.workspace.SyncRefusal$Kind[] values();
   public static com.humanfactor.emf.repository.client.workspace.SyncRefusal$Kind valueOf(java.lang.String);
