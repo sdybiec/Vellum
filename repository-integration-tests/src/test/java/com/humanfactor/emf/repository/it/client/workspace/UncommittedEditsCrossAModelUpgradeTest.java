@@ -169,6 +169,23 @@ class UncommittedEditsCrossAModelUpgradeTest {
         resumed.push("carried, a session later");
     }
 
+    /** An upgrade from before the copy was kept is behind it: only the one since counts. */
+    @Test
+    void anEarlierUpgradeIsNotInTheWay() {
+        at(V1).share(P, seed(), V1, "seed").close();
+        upgrade(toV2());
+        EmfWorkspaceProject second = at(V2).checkout(P, V2);
+        second.edit(r -> set(book(root(r), "b1"), "name", "mine"));
+        KeptCopy kept = second.keepWithPending(dir.resolve("second.xmi"));
+        migrate(state -> state, V3);
+
+        EmfWorkspaceProject mine =
+                at(V3).carryAcrossUpgrade(P, V2, V3, kept, state -> state, abort()).project();
+
+        assertEquals("b1:mine:60", booksOf(mine, V3).get(0));
+        mine.push("carried");
+    }
+
     @Test
     void attachmentsAreCarried() {
         EmfWorkspaceProject seeded = at(V1).share(P, seed(), V1, "seed");

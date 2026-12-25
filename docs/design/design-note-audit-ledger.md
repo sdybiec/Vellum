@@ -49648,7 +49648,7 @@ digest of what the server's own upgrade made, or nothing is carried. §7 of the 
   metamodel, which has no class `File`, and threw. Attachments and settings are now set aside and put back. The test that
   would have shown it had a project without either.
 
-**Checked.** Eleven tests of the crossing: a rename, a computed value and a dropped feature in one upgrade; creates, deletes
+**Checked.** Twelve tests of the crossing: a rename, a computed value and a dropped feature in one upgrade; creates, deletes
 and reorders; other users' changes from both sides; attachments; each reason for refusing, after each of which the copy still
 opens with its edit; once over HTTP. And a property over 60 random editing sessions: the head after the carried commit has
 the digest of the user's model upgraded.
