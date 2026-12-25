@@ -76,7 +76,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 class PostgresTierRunsWhenADatabaseIsReachableTest {
 
-    /** The port {@code ci.yml}'s {@code postgres} job publishes its {@code postgres:16} service on, and the runner probes. */
+    /** The port {@code ci.yml}'s {@code postgres} job publishes its {@code postgres:16} container on, and the runner probes. */
     private static final int PORT = 5432;
 
     /** Matches the runner's probe budget. A service that cannot answer in this long is not one we are skipping. */

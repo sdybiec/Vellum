@@ -1356,6 +1356,28 @@ failed on HTTP 429 before building anything. Three changes:
   against a local server that refuses each file five times with 429: without the file, `dependency:get` failed after
   four attempts; with it, it succeeded.
 
+## The base images
+
+The `java` job builds the server's image on two base images, and the `postgres` job runs a third. Each was pulled from a public
+registry on every run, and public registries refuse GitHub's runners in turn: Docker Hub for over an hour on 2026-12-16,
+then `public.ecr.aws`, which had replaced it, with "Data limit exceeded" on runs of pull requests 88, 90 and 91. Every one
+of those runs had passed its tests, and needed a re-run to say so.
+
+Now `deploy/base-images.sh` puts the images into the runner's Docker first, and the build and the database use what is there:
+
+- **From GitHub's cache**, one file per job. An exact hit pulls nothing at all.
+- **Refreshed weekly**, because a tag such as `17-jre` moves when its base gets security fixes. The key names the week, so
+  the week's first run pulls; a release tag always pulls. If nobody serves the image then, last week's copy is used, with
+  a warning, and is not saved under the new week.
+- **From three registries** that serve the same Docker Official Images, three rounds of them, when there is no copy at all.
+
+PostgreSQL is started by a step because a job's `services:` are pulled before any step runs. The runner has a PostgreSQL of
+its own, which would need no image, but it is version 18 and changes with the runner; the gate is about 16.
+
+Checked with Docker 29 and every registry blocked: a build on both cached base images succeeds and the cached
+PostgreSQL 16 answers, while with no copy the script fails and says so. `ContainerBuildTest` refuses an image in `ci.yml` that
+does not come this way.
+
 ## The Sapwood example
 
 Written 2026-12-19, not moved from a workflow comment. Above: `@emf-vellum/example-sapwood — install, typecheck, test` in

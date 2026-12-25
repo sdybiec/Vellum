@@ -126,13 +126,13 @@ function jobText(text, file, job) {
  *
  * So `-Ptycho` carries no requirement at all now, because running it proved there was none, and the one that
  * remains states its probe. A probe is a real check of the dependency, cheap enough to run before every gate: a
- * TCP connect to the port the workflow's service container publishes, not a guess about what machines have.
+ * TCP connect to the port the workflow's container publishes, not a guess about what machines have.
  */
 const REQUIREMENTS = [
   {
     flag: "-Ppostgres-it",
     needs: "a PostgreSQL service on 127.0.0.1:5432",
-    // ci.yml's postgres job publishes postgres:16 on 5432 and points POSTGRES_URL at it. Probed, not assumed: this is the
+    // ci.yml's postgres job starts postgres:16 on 5432 and points POSTGRES_URL at it. Probed, not assumed: this is the
     // one requirement that survived being tested, and it survived because it was tested.
     probe: () => tcpOpen("127.0.0.1", 5432),
   },

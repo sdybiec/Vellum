@@ -49693,6 +49693,27 @@ has no way to load one itself; that is step 5.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 48 ledger entries ago.
 
+## 2026-12-25 — CI no longer waits on an image registry
+
+**Three pull requests running needed a re-run because `public.ecr.aws` said "Data limit exceeded"**: the `java` job at its image
+build and the `postgres` job before its first step, never at anything under test. The registry was itself the remedy for
+Docker Hub doing the same on 2026-12-16, so a third registry was not the answer. `deploy/base-images.sh` loads the images
+from GitHub's cache, refreshes them weekly, and pulls from three registries only when there is no copy.
+`docs/design/ci.md`, "The base images", has the reasoning.
+
+**A plan that did not survive checking.** The proposal was to use the PostgreSQL on GitHub's runners and download nothing.
+The runners are on Ubuntu 26.04 now, and theirs is 18. The job would have gone green on a version nobody chose, and moved
+to another without a commit. The image stays, at 16.
+
+**Checked.** Against Docker 29, the runners' major version and the same image store, with every registry blocked: a build on both
+cached base images and a PostgreSQL 16 that answers; with no copy, and with a damaged one, a failure that says so. The
+registry was refusing this machine too when the work began, so the first manifest request met the real error.
+
+**What this cannot say.** The first run after a cache is evicted, or in a new week with no older copy, still needs one of three
+registries to answer. Release tags pull every time by design.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 49 ledger entries ago.
+
 ## 2026-12-25 — A name with a space in it reaches the server as itself
 
 Bindery found it while building access control on this client. `RepositoryHttpClient` put a path segment through
@@ -49717,4 +49738,4 @@ failed before the fix, on the first name.
 splits it, so it finds no route and says so. That is an error and not a grant to someone else, and it is left as it was.
 Nothing here looks for grants or projects already stored under a wrong name; an operator can see both in the lists.
 
-**Windows is unchanged** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 49 ledger entries ago.
+**Windows is unchanged** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 50 ledger entries ago.
