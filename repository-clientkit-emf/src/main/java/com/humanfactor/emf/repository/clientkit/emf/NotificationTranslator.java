@@ -27,6 +27,9 @@ import org.eclipse.emf.ecore.util.FeatureMap;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Set;
+import java.util.IdentityHashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -74,8 +77,42 @@ final class NotificationTranslator {
     private record Destination(ModelElementId parent, String feature) {
     }
 
-    NotificationTranslator(EmfElementIds ids) {
+    /**
+     * The elements at the top of the resource, by identity. Moving one of them into a container is an ADD like any other,
+     * and nothing in the notification says the element was in the project already; created a second time, it made the
+     * server refuse the user's commit and every one after it. An element leaves the set when the add that placed it is
+     * translated and not when the resource reports it gone, because EMF may send the two in either order.
+     */
+    private final Set<EObject> roots = Collections.newSetFromMap(new IdentityHashMap<>());
+
+    NotificationTranslator(EmfElementIds ids, Resource resource) {
         this.ids = ids;
+        startFrom(resource);
+    }
+
+    /** Takes what is at the top of {@code resource} now as there already; for a recorder built before its model was. */
+    void startFrom(Resource resource) {
+        roots.clear();
+        roots.addAll(resource.getContents());
+    }
+
+    /**
+     * Records that {@code added} was put in a container: its creation, with its contents, or nothing if it was at the top of
+     * the resource. One that is new and brings a former top element with it takes that one's place, content and all.
+     */
+    private void placed(EObject added, Consumer<AbstractOperation> sink) {
+        if (roots.remove(added)) {
+            return;
+        }
+        if (!roots.isEmpty()) {
+            for (java.util.Iterator<EObject> contents = added.eAllContents(); contents.hasNext();) {
+                EObject brought = contents.next();
+                if (roots.remove(brought)) {
+                    sink.accept(new CreateDeleteOperation(subtreeOf(brought), true));
+                }
+            }
+        }
+        sink.accept(new CreateDeleteOperation(subtreeOf(added), false));
     }
 
     void translate(Notification n, Consumer<AbstractOperation> sink) {
@@ -157,7 +194,7 @@ final class NotificationTranslator {
         FeatureMapEntry entry = EmfFeatureMaps.entryOf(raw, ids::of);
         // A contained member's value element is created before the entry op that references it by id.
         if (entry.isReference() && EmfFeatureMaps.isContainmentMember(member) && raw.getValue() instanceof EObject value) {
-            sink.accept(new CreateDeleteOperation(subtreeOf(value), false));
+            placed(value, sink);
         }
         sink.accept(new FeatureMapOperation(ids.of(owner), fmFeature.getName(), true, index, entry, member.isUnique()));
     }
@@ -202,10 +239,10 @@ final class NotificationTranslator {
         MapValue cell = EmfMaps.cellOf(mapRef, rawValue, ids::of);
         // A contained key or value element is created before the entry op that references it by id.
         if (EmfMaps.hasContainmentKey(mapRef) && rawKey instanceof EObject keyElement) {
-            sink.accept(new CreateDeleteOperation(subtreeOf(keyElement), false));
+            placed(keyElement, sink);
         }
         if (cell.isReference() && EmfMaps.hasContainmentValue(mapRef) && rawValue instanceof EObject value) {
-            sink.accept(new CreateDeleteOperation(subtreeOf(value), false));
+            placed(value, sink);
         }
         sink.accept(new MapOperation(ids.of(owner), mapRef.getName(), key, null, cell));
     }
@@ -332,19 +369,37 @@ final class NotificationTranslator {
             return;
         }
         switch (n.getEventType()) {
-            case Notification.ADD -> sink.accept(new CreateDeleteOperation(
-                    subtreeOf((EObject) n.getNewValue()), false));
-            case Notification.REMOVE -> {
-                EObject removed = (EObject) n.getOldValue();
-                if (removed.eContainer() == null) {
-                    sink.accept(new CreateDeleteOperation(subtreeOf(removed), true));
-                }
-                // else: it left the roots for a container, so it is still in the model; the containment's own ADD
-                // has said where. EMF sends this for a containment that does not resolve proxies, and EmfProject
-                // sends it for one that does (EmfProject#settle). Recorded as a delete, the replay lost the element.
+            case Notification.ADD -> atTheTop((EObject) n.getNewValue(), sink);
+            case Notification.ADD_MANY -> ((List<?>) n.getNewValue()).forEach(o -> atTheTop((EObject) o, sink));
+            case Notification.REMOVE -> offTheTop((EObject) n.getOldValue(), sink);
+            case Notification.REMOVE_MANY -> ((List<?>) n.getOldValue()).forEach(o -> offTheTop((EObject) o, sink));
+            case Notification.SET -> {
+                offTheTop((EObject) n.getOldValue(), sink);
+                atTheTop((EObject) n.getNewValue(), sink);
             }
-            default -> { /* ignore */ }
+            default -> { /* MOVE: the order of the top elements is not part of the model */ }
         }
+    }
+
+    private void atTheTop(EObject added, Consumer<AbstractOperation> sink) {
+        EObject container = added.eContainer();
+        if (container != null && container.eResource() == added.eResource()) {
+            // Put at the top and still in its container, which a containment that resolves proxies allows: it would be
+            // written in a file of its own. In the project nothing has moved.
+            return;
+        }
+        placed(added, sink);
+        roots.add(added);
+    }
+
+    private void offTheTop(EObject removed, Consumer<AbstractOperation> sink) {
+        if (removed.eContainer() == null) {
+            roots.remove(removed);
+            sink.accept(new CreateDeleteOperation(subtreeOf(removed), true));
+        }
+        // else: it left the roots for a container, so it is still in the model; the containment's own ADD
+        // says where (placed). EMF sends this for a containment that does not resolve proxies, and EmfProject
+        // sends it for one that does (EmfProject#settle). Recorded as a delete, the replay lost the element.
     }
 
     /**
@@ -459,7 +514,7 @@ final class NotificationTranslator {
         }
         if (reference.isContainment() && added != null
                 && !new Destination(ids.of(owner), feature).equals(justReparented.remove(ids.of(added)))) {
-            sink.accept(new CreateDeleteOperation(subtreeOf(added), false));
+            placed(added, sink);
         }
         sink.accept(new SingleReferenceOperation(
                 ids.of(owner), feature, opposite != null, opposite, refId(removed), refId(added)));
@@ -482,7 +537,7 @@ final class NotificationTranslator {
             return; // already recorded, as one operation, by the remove that started the move
         }
         if (reference.isContainment()) {
-            sink.accept(new CreateDeleteOperation(subtreeOf(added), false));
+            placed(added, sink);
         }
         String opposite = EmfModelMapper.oppositeFeatureName(reference);
         sink.accept(new MultiReferenceOperation(

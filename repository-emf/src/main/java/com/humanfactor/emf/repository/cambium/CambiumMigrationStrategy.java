@@ -1,5 +1,6 @@
 package com.humanfactor.emf.repository.cambium;
 
+import com.humanfactor.emf.repository.clientkit.emf.BesideTheModel;
 import com.humanfactor.emf.repository.clientkit.emf.EmfModelMapper;
 import com.humanfactor.emf.repository.migration.MigrationStrategy;
 import com.humanfactor.emf.repository.model.Project;
@@ -50,8 +51,16 @@ public final class CambiumMigrationStrategy implements MigrationStrategy {
         this.upgrader = upgrader;
     }
 
+    /**
+     * Migrates the model, and keeps what the project holds beside it — attachments' {@code File} nodes and the project's
+     * settings, which neither metamodel defines — as it was ({@link BesideTheModel}).
+     */
     @Override
     public Project migrate(Project state) {
+        return BesideTheModel.keeping(state, this::migrateModel);
+    }
+
+    private Project migrateModel(Project state) {
         // Project -> EMF (source metamodel) -> XMI bytes
         ResourceSet sourceSet = mapper.newResourceSet(sourceMetamodel);
         XMIResource sourceResource =

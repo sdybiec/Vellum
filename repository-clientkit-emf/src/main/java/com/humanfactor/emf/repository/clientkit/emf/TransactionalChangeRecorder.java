@@ -72,7 +72,7 @@ public final class TransactionalChangeRecorder implements ChangeRecorder {
 
     public TransactionalChangeRecorder(XMIResource resource) {
         this.resource = resource;
-        this.translator = new NotificationTranslator(EmfElementIds.forResource(resource));
+        this.translator = new NotificationTranslator(EmfElementIds.forResource(resource), resource);
     }
 
     /**
@@ -87,6 +87,7 @@ public final class TransactionalChangeRecorder implements ChangeRecorder {
     @Override
     public void install(Supplier<ProjectSpace> projectSpace) {
         this.projectSpace = projectSpace;
+        translator.startFrom(resource);
     }
 
     @Override

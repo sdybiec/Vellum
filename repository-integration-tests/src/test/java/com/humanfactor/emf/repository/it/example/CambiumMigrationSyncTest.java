@@ -34,6 +34,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The tutorial's model-evolution story (spec §13.4): the Gutenberg library metamodel evolves from
@@ -79,6 +80,29 @@ class CambiumMigrationSyncTest {
         assertEquals("Grimms' Fairy Tales", migrated.element(book).getAttribute("name")); // renamed feature carries the value
         assertNull(migrated.element(book).getAttribute("title"));                          // old feature is gone
         assertEquals("Sasha", migrated.element(patron).getAttribute("firstName"));         // external Person patron survived
+    }
+
+    /**
+     * A project holds elements its metamodel does not define: attachments' File nodes and its settings. The upgrade used to
+     * fail on the first one ("no EClass 'File'"), so a project with an attachment could not be upgraded at all.
+     */
+    @Test
+    void attachmentsAndSettingsComeThroughAsTheyWere() {
+        Project state = libraryV220();
+        ModelElement file = ModelElement.create(ModelElementId.fromString("file:scan"), "File");
+        file.setAttribute("name", "scan.pdf");
+        file.setAttribute("blobHash", "sha256:1234");
+        state.addElement(file);
+        ModelElement settings = ModelElement.create(
+                com.humanfactor.emf.repository.model.settings.Settings.SETTINGS_ROOT, "ProjectSettings");
+        state.addElement(settings);
+
+        Project migrated = strategy.migrate(state);
+
+        assertEquals(file, migrated.element(file.id()));
+        assertEquals(settings, migrated.element(settings.id()));
+        assertEquals("Grimms' Fairy Tales", migrated.element(book).getAttribute("name"));
+        assertTrue(state.contains(file.id()), "the state migrated from is not changed");
     }
 
     @Test

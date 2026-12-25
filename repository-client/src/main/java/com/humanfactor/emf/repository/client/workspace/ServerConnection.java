@@ -4,9 +4,12 @@ import com.humanfactor.emf.repository.change.LogMessage;
 import com.humanfactor.emf.repository.model.Project;
 import com.humanfactor.emf.repository.api.RepositoryEndpoint;
 import com.humanfactor.emf.repository.api.CheckoutResult;
+import com.humanfactor.emf.repository.transport.VersionSummary;
 import com.humanfactor.emf.repository.transport.http.client.RepositoryHttpClient;
 import com.humanfactor.emf.repository.version.Branch;
 import com.humanfactor.emf.repository.version.VersionId;
+
+import java.util.List;
 
 /**
  * The client-side capability to reach one server (spec §4.3): the {@link RepositoryEndpoint} the
@@ -49,6 +52,14 @@ public interface ServerConnection {
      */
     default CheckoutResult checkoutVersion(String projectId, VersionId version) {
         throw new UnsupportedOperationException("checkoutVersion is not supported by this connection");
+    }
+
+    /**
+     * The versions of the project's default branch, oldest first, each with the metamodel it was stored under: how a
+     * client finds the version a model upgrade made ({@code EmfWorkspace.carryAcrossUpgrade}).
+     */
+    default List<VersionSummary> history(String projectId) {
+        throw new UnsupportedOperationException("history is not supported by this connection");
     }
 
     /** Publish a new project, returning its root version (spec §6.1). */
@@ -119,6 +130,7 @@ public interface ServerConnection {
             @Override public RepositoryEndpoint endpoint() { return client; }
             @Override public CheckoutResult checkout(String projectId) { return client.checkout(projectId, Branch.DEFAULT); }
             @Override public CheckoutResult checkoutVersion(String projectId, VersionId version) { return client.checkoutVersion(projectId, version); }
+            @Override public List<VersionSummary> history(String projectId) { return client.history(projectId, Branch.DEFAULT); }
             @Override public VersionId share(String projectId, Project initial, LogMessage log) {
                 return client.share(projectId, initial, log);
             }
