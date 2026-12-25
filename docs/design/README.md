@@ -316,8 +316,8 @@ same six-point structural contract (identity, type, features, containment, order
   make only together, which no comparison of their operations shows. Runs Vellum's older key rule beside EMF's validator
   and shows where they part (the owner's scope, composite keys, renames), and rejects treating equal keys as the same
   element.
-- **[clients-across-a-model-upgrade.md](clients-across-a-model-upgrade.md)** — *Clients across a model upgrade.* (**step 1
-  built**) An upgrade adds a version with a new state and no operations, so a client's update used to replay changes that
+- **[clients-across-a-model-upgrade.md](clients-across-a-model-upgrade.md)** — *Clients across a model upgrade.* (**partly
+  built** — step 1 of 5) An upgrade adds a version with a new state and no operations, so a client's update used to replay changes that
   do not join up and show old data as current. The server now refuses that update with a type of its own. Plans the rest:
   a clean copy checked out again, uncommitted edits carried across by upgrading two states and recording their difference,
   and the operator's half.
