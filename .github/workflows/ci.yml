@@ -87,6 +87,35 @@ jobs:
       - name: The image name, lowercased
         run: echo "IMAGE=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
 
+      # Why: docs/design/ci.md, "The base images". Kept in GitHub's cache and refreshed weekly, so a registry that refuses
+      # this runner costs nothing while a copy is left.
+      - name: The week, for the image cache's key
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Image cache, this job's own
+        id: images
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/vellum-images.tar
+          key: images-${{ github.job }}-${{ hashFiles('deploy/Dockerfile', 'deploy/base-images.sh') }}-${{ steps.week.outputs.week }}
+          restore-keys: |
+            images-${{ github.job }}-${{ hashFiles('deploy/Dockerfile', 'deploy/base-images.sh') }}-
+            images-${{ github.job }}-
+
+      - name: Load or pull the images
+        id: pulled
+        env:
+          MODE: ${{ steps.images.outputs.cache-hit == 'true' && !startsWith(github.ref, 'refs/tags/') && 'cached' || 'fresh' }}
+        run: bash deploy/base-images.sh "$HOME/.cache/vellum-images.tar" "$MODE" deploy/Dockerfile
+
+      - name: Save the image cache
+        if: steps.pulled.outputs.changed == 'yes' && steps.images.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/vellum-images.tar
+          key: ${{ steps.images.outputs.cache-primary-key }}
+
       # Why: docs/design/ci.md, "supply-chain.yml §7".
       - name: Build image
         run: |
@@ -151,19 +180,6 @@ jobs:
   postgres:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    services:
-      postgres:
-        # Docker Hub's official image through its public.ecr.aws mirror: Docker Hub refused GitHub's runners' anonymous
-        # pulls for over an hour on 2026-12-16 (429s and auth errors), failing this job before any test ran.
-        image: public.ecr.aws/docker/library/postgres:16
-        env:
-          POSTGRES_DB: vellum
-          POSTGRES_USER: vellum
-          POSTGRES_PASSWORD: vellum
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U vellum"
-          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -190,6 +206,50 @@ jobs:
             maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
             maven-${{ runner.os }}-${{ github.job }}-
             maven-${{ runner.os }}-
+
+      # Why: docs/design/ci.md, "The base images". Kept in GitHub's cache and refreshed weekly, so a registry that refuses
+      # this runner costs nothing while a copy is left.
+      - name: The week, for the image cache's key
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Image cache, this job's own
+        id: images
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/vellum-images.tar
+          key: images-${{ github.job }}-${{ hashFiles('deploy/Dockerfile', 'deploy/base-images.sh') }}-${{ steps.week.outputs.week }}
+          restore-keys: |
+            images-${{ github.job }}-${{ hashFiles('deploy/Dockerfile', 'deploy/base-images.sh') }}-
+            images-${{ github.job }}-
+
+      - name: Load or pull the images
+        id: pulled
+        env:
+          MODE: ${{ steps.images.outputs.cache-hit == 'true' && !startsWith(github.ref, 'refs/tags/') && 'cached' || 'fresh' }}
+        run: bash deploy/base-images.sh "$HOME/.cache/vellum-images.tar" "$MODE" public.ecr.aws/docker/library/postgres:16
+
+      - name: Save the image cache
+        if: steps.pulled.outputs.changed == 'yes' && steps.images.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/vellum-images.tar
+          key: ${{ steps.images.outputs.cache-primary-key }}
+
+      # Started here and not under `services:`, which pulls its image before any step can supply one. Asked over TCP: the
+      # server the image starts to create the database answers on its socket only.
+      - name: Start PostgreSQL 16
+        run: |
+          docker run -d --name postgres -p 5432:5432 \
+            -e POSTGRES_DB=vellum -e POSTGRES_USER=vellum -e POSTGRES_PASSWORD=vellum \
+            public.ecr.aws/docker/library/postgres:16
+          for _ in $(seq 1 60); do
+            docker exec postgres pg_isready -q -h 127.0.0.1 -U vellum -d vellum && exit 0
+            sleep 1
+          done
+          echo "::error::PostgreSQL did not accept connections within 60s"
+          docker logs postgres
+          exit 1
 
       # Why: docs/design/ci.md, "supply-chain.yml §11".
       - name: 'Postgres: fleet-shared JDBC stores against a real PostgreSQL'
