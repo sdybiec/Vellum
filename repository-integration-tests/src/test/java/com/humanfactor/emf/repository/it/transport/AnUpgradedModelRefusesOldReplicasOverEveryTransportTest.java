@@ -111,15 +111,18 @@ class AnUpgradedModelRefusesOldReplicasOverEveryTransportTest {
         space.record(mine);
         upgradeAndCommit();
 
-        for (int attempt = 1; attempt <= 2; attempt++) { // the second: refusing did not half-do anything
-            ModelUpgradedException refused =
-                    assertThrows(ModelUpgradedException.class, controller::update, wire + ", attempt " + attempt);
-            assertTrue(refused.getMessage().contains(OLD) && refused.getMessage().contains(NEW), refused.getMessage());
-            assertEquals(SyncRefusal.Kind.MODEL_UPGRADED, SyncRefusal.of(refused).orElseThrow().kind());
-            assertEquals(root, space.baseVersion(), wire + ": the replica claims a version it does not hold");
-            assertEquals("mine", space.project().element(BOOK).getAttribute("title"), wire);
-            assertEquals(1, space.pendingOperations().size(), wire + ": the user's edit was lost");
-        }
+        refusedAndUntouched(controller, space, root, wire);
+        refusedAndUntouched(controller, space, root, wire + ", asked again"); // refusing did not half-do anything
+    }
+
+    private static void refusedAndUntouched(SynchronizationController controller, ProjectSpace space, VersionId root,
+                                            String wire) {
+        ModelUpgradedException refused = assertThrows(ModelUpgradedException.class, controller::update, wire);
+        assertTrue(refused.getMessage().contains(OLD) && refused.getMessage().contains(NEW), refused.getMessage());
+        assertEquals(SyncRefusal.Kind.MODEL_UPGRADED, SyncRefusal.of(refused).orElseThrow().kind());
+        assertEquals(root, space.baseVersion(), wire + ": the replica claims a version it does not hold");
+        assertEquals("mine", space.project().element(BOOK).getAttribute("title"), wire);
+        assertEquals(1, space.pendingOperations().size(), wire + ": the user's edit was lost");
     }
 
     @Test
