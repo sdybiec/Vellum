@@ -2,6 +2,7 @@ package com.humanfactor.emf.repository.transport.hessian.server;
 
 import com.humanfactor.emf.repository.api.AlreadyExistsException;
 import com.humanfactor.emf.repository.api.ModelUpgradedException;
+import com.humanfactor.emf.repository.api.ProjectInMaintenanceException;
 import com.humanfactor.emf.repository.api.CommitRejectedException;
 import com.humanfactor.emf.repository.api.LockUnavailableException;
 import com.humanfactor.emf.repository.api.RepositoryEndpoint;
@@ -228,6 +229,9 @@ public final class RepositoryStreamProtocol {
         }
         if (e instanceof AlreadyExistsException) {
             return "already-exists";
+        }
+        if (e instanceof ProjectInMaintenanceException) {
+            return "maintenance";
         }
         if (e instanceof ModelUpgradedException) {
             return "model-upgraded";

@@ -316,11 +316,11 @@ same six-point structural contract (identity, type, features, containment, order
   make only together, which no comparison of their operations shows. Runs Vellum's older key rule beside EMF's validator
   and shows where they part (the owner's scope, composite keys, renames), and rejects treating equal keys as the same
   element.
-- **[clients-across-a-model-upgrade.md](clients-across-a-model-upgrade.md)** — *Clients across a model upgrade.* (**partly
-  built** — steps 1 to 4 of 5) An upgrade adds a version with a new state and no operations, so a client's update used to replay changes that
+- **[clients-across-a-model-upgrade.md](clients-across-a-model-upgrade.md)** — *Clients across a model upgrade.* (**built**) An upgrade adds a version with a new state and no operations, so a client's update used to replay changes that
   do not join up and show old data as current. The server now refuses that update with a type of its own, and an
   EMF workspace can carry uncommitted edits across: it upgrades two states, with the edits and without, and records their
-  difference. A browser workspace without edits reloads itself. Plans the operator's part.
+  difference. A browser workspace without edits reloads itself. An
+  operator can close projects, try an upgrade, and run it over every branch behind a checked backup.
 - **[server-metamodel-understanding.md](server-metamodel-understanding.md)** — *How far the server should understand
   the metamodel.* (**not built**) **A proposal, nothing built.** States what the server does with metamodels today —
   stores them as bytes, parses them only to project a neutral `ConformanceSchema` it validates against, and stamps
@@ -353,7 +353,7 @@ same six-point structural contract (identity, type, features, containment, order
   blockers, one of them the *prescribed* portable spelling, since **every portable spelling is portable across
   the engines it was measured on**), why `BYTEA` works there by accident, and why the durability premise should
   be measured before it is acted on.
-- **[the-durability-setting.md](the-durability-setting.md)** — *The durability setting.* (**built**) One boolean out of 77,
+- **[the-durability-setting.md](the-durability-setting.md)** — *The durability setting.* (**built**) One boolean out of 78,
   and why it behaves unlike the rest: **it changes a guarantee rather than a behaviour**, so a node with it on
   and one with it off are indistinguishable — same throughput, metrics and tests — until a machine loses
   power. Every design choice follows from having to make an invisible setting legible by other means. Covers why

@@ -27,6 +27,7 @@ import com.humanfactor.emf.repository.security.AuthenticationException;
 import com.humanfactor.emf.repository.api.quota.BranchQuotaExceededException;
 import com.humanfactor.emf.repository.api.AlreadyExistsException;
 import com.humanfactor.emf.repository.api.ModelUpgradedException;
+import com.humanfactor.emf.repository.api.ProjectInMaintenanceException;
 import com.humanfactor.emf.repository.api.CommitRejectedException;
 import com.humanfactor.emf.repository.api.quota.IdentityQuotaExceededException;
 import com.humanfactor.emf.repository.api.LockToken;
@@ -1936,6 +1937,8 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
         // that merged them would lose the only thing that distinction is carried on the wire for.
         if (status == 503 && "overloaded".equals(unavailableKind)) {
             reportHealth(h -> h.exchangeShed());
+        } else if (status == 503 && "maintenance".equals(unavailableKind)) {
+            reportHealth(h -> h.exchangeAnswered()); // one project is closed; the node is well
         } else if (status == 503) {
             reportHealth(h -> h.exchangeRefusedDraining());
         } else {
@@ -2097,6 +2100,7 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
             case 503 -> switch (unavailableKind == null ? "draining" : unavailableKind) {
                 case "overloaded", "event-stream-capacity" ->
                         new NodeOverloadedException(message, retryAfterMillis);
+                case "maintenance" -> new ProjectInMaintenanceException(message);
                 default -> new NodeDrainingException(message);
             };
             case 400, 404 -> new IllegalArgumentException(message);

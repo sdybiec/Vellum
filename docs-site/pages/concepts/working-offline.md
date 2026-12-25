@@ -81,6 +81,13 @@ A push ends in one of four ways:
 A login that expired while you were offline is renewed when the workspace first needs the server, not before:
 editing never waits on it.
 
+## When a project is closed for maintenance
+
+An operator can close a project to changes for a while. You can go on reading, updating and editing. A commit is refused
+with the operator's reason, as a `ProjectInMaintenanceException` in Java (`SyncRefusal.Kind.MAINTENANCE`) and an
+`UnavailableError` whose `kind` is `"maintenance"` in the browser, and your edits stay pending. Show the message and let the
+user try later rather than retrying in a loop: it can last minutes.
+
 ## When the model itself is upgraded
 
 When an operator upgrades a project to a new version of its metamodel, no list of changes leads from an older copy to the

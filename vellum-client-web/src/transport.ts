@@ -10,6 +10,7 @@ import {
   QuotaError,
   ResidencyError,
   UnavailableError,
+  type UnavailableKind,
   ValidationError,
   VellumError,
 } from "./errors.js";
@@ -384,7 +385,8 @@ function toError(response: Response, parsed: unknown): VellumError {
     case 503: {
       const header = response.headers.get("Retry-After");
       const retryAfter = header ? Number(header) : undefined;
-      return new UnavailableError(message, status, Number.isFinite(retryAfter) ? retryAfter : undefined, correlationId);
+      const kind = (response.headers.get("X-Vellum-Unavailable") ?? undefined) as UnavailableKind | undefined;
+      return new UnavailableError(message, status, Number.isFinite(retryAfter) ? retryAfter : undefined, correlationId, kind);
     }
     default:
       return new VellumError(message, status, correlationId);

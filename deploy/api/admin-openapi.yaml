@@ -82,6 +82,68 @@ components:
               total: { type: integer }
               completed: { type: integer }
               cancelRequested: { type: boolean }
+              detail: { type: string }
+    Maintenance:
+      type: object
+      properties:
+        projects:
+          type: array
+          items:
+            type: object
+            properties:
+              project: { type: string }
+              reason: { type: string }
+              enteredBy: { type: string }
+              enteredAt: { type: integer, format: int64, description: Epoch milliseconds. }
+    Changed:
+      type: object
+      properties:
+        ok: { type: boolean }
+        action: { type: string }
+        project: { type: string }
+        changed: { type: boolean }
+    Migrations:
+      type: object
+      properties:
+        migrations:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              source: { type: string, nullable: true, description: The metamodel id it upgrades from. }
+              target: { type: string, nullable: true, description: The metamodel id it upgrades to. }
+    UpgradePreviews:
+      type: object
+      properties:
+        projects:
+          type: array
+          items:
+            type: object
+            properties:
+              project: { type: string }
+              branches:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    branch: { type: string }
+                    head: { type: string }
+                    state: { type: string, enum: [READY, UPGRADED, FAILS] }
+                    problem: { type: string }
+                    elementsBefore: { type: integer }
+                    elementsAfter: { type: integer }
+                    valuesGone: { type: object, additionalProperties: { type: integer }, description: Elements with a value, by Type.feature. }
+                    valuesNew: { type: object, additionalProperties: { type: integer } }
+                    repeatable: { type: boolean }
+                    violations: { type: array, nullable: true, items: { type: string }, description: Null when this node cannot check. }
+    UpgradeStarted:
+      type: object
+      properties:
+        ok: { type: boolean }
+        action: { type: string }
+        job: { type: string }
+        projects: { type: integer }
     TenantStatus:
       type: object
       properties:
@@ -278,7 +340,7 @@ paths:
 
   /admin/jobs:
     get:
-      summary: List campaign jobs
+      summary: List campaigns and model upgrades
       responses:
         "200":
           description: The jobs.
@@ -295,6 +357,106 @@ paths:
         "200":
           description: Cancellation requested.
           content: { application/json: { schema: { $ref: '#/components/schemas/Ok' } } }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "501": { $ref: '#/components/responses/NotConfigured' }
+
+  /admin/maintenance:
+    get:
+      summary: List the projects closed to changes
+      responses:
+        "200":
+          description: The closed projects.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Maintenance' } } }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "501": { $ref: '#/components/responses/NotConfigured' }
+
+  /admin/maintenance/{project}/enter:
+    post:
+      summary: Close a project to changes, on every node
+      parameters: [ { name: project, in: path, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, description: What users whose commits are refused are told. }
+      responses:
+        "200":
+          description: Closed. `changed` is false when it was closed already.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Changed' } } }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "501": { $ref: '#/components/responses/NotConfigured' }
+
+  /admin/maintenance/{project}/exit:
+    post:
+      summary: Open a project to changes again
+      parameters: [ { name: project, in: path, required: true, schema: { type: string } } ]
+      responses:
+        "200":
+          description: Open. `changed` is false when it was not closed.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Changed' } } }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "501": { $ref: '#/components/responses/NotConfigured' }
+
+  /admin/migrations:
+    get:
+      summary: List the model upgrades this node can run
+      responses:
+        "200":
+          description: The upgrades.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Migrations' } } }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "501": { $ref: '#/components/responses/NotConfigured' }
+
+  /admin/migrations/{name}/preview:
+    post:
+      summary: Try a model upgrade on every branch, writing nothing
+      parameters: [ { name: name, in: path, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                projects:
+                  description: The projects to take; leave it out for every one under the metamodel it upgrades from.
+                  type: array
+                  items: { type: string }
+      responses:
+        "200":
+          description: What it would do. Answers when it has run.
+          content: { application/json: { schema: { $ref: '#/components/schemas/UpgradePreviews' } } }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "501": { $ref: '#/components/responses/NotConfigured' }
+
+  /admin/migrations/{name}/upgrade:
+    post:
+      summary: Start a model upgrade in the background
+      parameters: [ { name: name, in: path, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ backup ]
+              properties:
+                backup: { type: boolean, description: Whether to back the whole store up first and read the backup back. }
+                projects:
+                  description: The projects to take; leave it out for every one under the metamodel it upgrades from.
+                  type: array
+                  items: { type: string }
+      responses:
+        "200":
+          description: Started. GET /admin/jobs says how it is doing.
+          content: { application/json: { schema: { $ref: '#/components/schemas/UpgradeStarted' } } }
+        "400": { $ref: '#/components/responses/BadRequest' }
         "403": { $ref: '#/components/responses/Forbidden' }
         "501": { $ref: '#/components/responses/NotConfigured' }
 

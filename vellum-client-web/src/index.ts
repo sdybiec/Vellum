@@ -192,6 +192,7 @@ export {
   QuotaError,
   ResidencyError,
   UnavailableError,
+  type UnavailableKind,
   ValidationError,
   LockUnavailableError,
   LeaseExpiredError,

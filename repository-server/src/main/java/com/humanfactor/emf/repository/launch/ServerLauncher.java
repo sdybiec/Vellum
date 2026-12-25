@@ -284,12 +284,24 @@ public final class ServerLauncher {
              * @param caching              the vellum.cache.* snapshot-cache tier -- PROD-06
              * @param tunables             the settings that had a builder and no key -- PROD-06
              * @param softConflicts        the scheduled model-integrity sweep -- spec §8.5
+             * @param backupDir            where a model upgrade writes its backup, null = nowhere
              */
             public record Operations(String dbMigrate, boolean dbResilience, long auditWormRetentionMillis,
                                      long retentionIntervalMillis, int retentionKeepVersions,
                                      boolean adminConsole, boolean encryptionAtRest, List<String> tenants,
                                      String retentionArchiveDir, CachingProviderFactory.Settings caching,
-                                     Tunables tunables, SoftConflicts softConflicts) {
+                                     Tunables tunables, SoftConflicts softConflicts, String backupDir) {
+
+                /** The shape before a model upgrade had somewhere to put its backup. */
+                public Operations(String dbMigrate, boolean dbResilience, long auditWormRetentionMillis,
+                                  long retentionIntervalMillis, int retentionKeepVersions,
+                                  boolean adminConsole, boolean encryptionAtRest, List<String> tenants,
+                                  String retentionArchiveDir, CachingProviderFactory.Settings caching,
+                                  Tunables tunables, SoftConflicts softConflicts) {
+                    this(dbMigrate, dbResilience, auditWormRetentionMillis, retentionIntervalMillis,
+                            retentionKeepVersions, adminConsole, encryptionAtRest, tenants, retentionArchiveDir,
+                            caching, tunables, softConflicts, null);
+                }
 
                 /**
                  * <b>The settings that had a {@code withX} builder and no config key.</b> Each was a real knob on
@@ -788,7 +800,8 @@ public final class ServerLauncher {
                                     cfg.find(VellumConfigKeys.SOFT_CONFLICT_CONTAINMENT).filter(v -> !v.isBlank())
                                             .map(v -> java.util.Arrays.stream(v.split(","))
                                                     .map(String::trim).filter(s -> !s.isEmpty()).toList())
-                                            .orElse(List.of()))));
+                                            .orElse(List.of())),
+                            cfg.find(VellumConfigKeys.BACKUP_DIR).filter(v -> !v.isBlank()).orElse(null)));
             return new Config(
                     cfg.getInt(VellumConfigKeys.REPOSITORY_PORT, 8080),
                     cfg.getInt(VellumConfigKeys.ADMIN_PORT, 8081),
@@ -1497,6 +1510,7 @@ public final class ServerLauncher {
                 projectId -> softConflictChecker(containmentFor(provider, projectId,
                         ops.softConflicts().containmentFeatures())));
 
+        StoreBackup storeBackup = new StoreBackup(storeCodec).withKeySalts(keySalts).withAclStore(aclStore);
         // The operator control surface, wired from the SAME live pieces the commit path uses.
         AdminControlApi adminApi = new AdminControlApi(sessions, config.operators(), audit)
                 .withSoftConflicts(softConflicts)
@@ -1522,15 +1536,34 @@ public final class ServerLauncher {
                 // The ACL travels in the archive too: the same store the authorization strategy enforces, so a
                 // restored node comes back with its grants instead of readable by nobody (null on a node whose
                 // embedder supplied its own authorization backend, which then archives none, as before).
-                .withBackup(new StoreBackup(storeCodec).withKeySalts(keySalts).withAclStore(aclStore), provider)
+                .withBackup(storeBackup, provider)
                 .withEventBus(events)
                 .withMutableConfig(runtimeConfig);
         // Metamodel migration (spec §13.4), on every node: the operator's `migrate` command re-baselines a
-        // project. Which migrations a node can run is its embedder's to register on admin().withMigration,
-        // because a strategy is code built from metamodels the server holds only as opaque bytes.
-        var maintenance = new com.humanfactor.emf.repository.admin.health.MaintenanceMode();
+        // project. A strategy is code built from metamodels the server holds only as opaque bytes, so this node runs
+        // those its embedder registers on admin().withMigration and those a MigrationProvider on its class path brings.
+        // Closed projects are rows when there is a database, so every node of a fleet refuses changes to one, and a
+        // restart in the middle of an upgrade does not open it.
+        var maintenance = new com.humanfactor.emf.repository.admin.health.MaintenanceMode(ds != null
+                ? new com.humanfactor.emf.repository.admin.health.JdbcMaintenanceStore(ds)
+                : new com.humanfactor.emf.repository.admin.health.InMemoryMaintenanceStore());
+        repositoryService.withMaintenance(maintenance);
         adminApi.withMigrations(new com.humanfactor.emf.repository.migration.MigrationService(engine, maintenance),
                 maintenance);
+        adminApi.withUpgrades(new com.humanfactor.emf.repository.migration.UpgradeRunner(repositoryService, maintenance,
+                new com.humanfactor.emf.repository.migration.ProjectUpgrader(engine, repositoryService::validatorFor),
+                campaigns, jobs, audit, storeBackup, provider,
+                ops.backupDir() == null ? null : java.nio.file.Path.of(ops.backupDir())));
+        // The upgrades a jar in lib/ brings, for a packaged server, which nobody's code embeds.
+        java.util.Set<String> provided = new java.util.HashSet<>();
+        for (var migrations : java.util.ServiceLoader.load(com.humanfactor.emf.repository.migration.MigrationProvider.class)) {
+            migrations.migrations().forEach((name, strategy) -> {
+                if (!provided.add(name)) {
+                    throw new IllegalStateException("two migrations are called '" + name + "'; one is from " + migrations);
+                }
+                adminApi.withMigration(name, strategy);
+            });
+        }
         if (worm != null) {
             adminApi.withWormAuditLog(worm); // so `audit-verify` can ask whether the chain is intact
         }

@@ -21,6 +21,9 @@ Read these in order the first time.
 4. [Resilience](../../../docs/resilience.md), [backup, restore and disaster recovery](../../../docs/backup-restore-dr.md)
    and [retention](../../../docs/retention.md): riding out dependency failures, recovering state, bounding growth.
 
+5. [Upgrade a model](../../../docs/upgrading-a-model.md): move projects to a new version of their metamodel, with a dry
+   run, a backup and the projects closed while it runs.
+
 ## When something is slow or failing
 
 1. [Diagnosing performance](../../../docs/diagnosing-performance.md) routes from what you observe, through the

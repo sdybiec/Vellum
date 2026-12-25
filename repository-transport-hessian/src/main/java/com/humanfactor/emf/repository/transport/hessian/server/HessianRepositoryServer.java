@@ -7,6 +7,7 @@ import com.humanfactor.emf.repository.operation.AbstractOperation;
 import com.humanfactor.emf.repository.protocol.CommitToken;
 import com.humanfactor.emf.repository.api.AlreadyExistsException;
 import com.humanfactor.emf.repository.api.ModelUpgradedException;
+import com.humanfactor.emf.repository.api.ProjectInMaintenanceException;
 import com.humanfactor.emf.repository.api.CommitRejectedException;
 import com.humanfactor.emf.repository.api.LockToken;
 import com.humanfactor.emf.repository.api.LockUnavailableException;
@@ -201,6 +202,9 @@ public final class HessianRepositoryServer {
         }
         if (e instanceof AlreadyExistsException) {
             return "already-exists";
+        }
+        if (e instanceof ProjectInMaintenanceException) {
+            return "maintenance";
         }
         if (e instanceof ModelUpgradedException) {
             return "model-upgraded";

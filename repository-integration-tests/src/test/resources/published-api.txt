@@ -326,6 +326,10 @@ public final class com.humanfactor.emf.repository.api.PartitionRead extends java
   public com.humanfactor.emf.repository.model.Project members();
   public int snapshotElementCount();
 }
+public final class com.humanfactor.emf.repository.api.ProjectInMaintenanceException extends java.lang.RuntimeException {
+  public com.humanfactor.emf.repository.api.ProjectInMaintenanceException(java.lang.String);
+  public static com.humanfactor.emf.repository.api.ProjectInMaintenanceException of(java.lang.String, java.lang.String);
+}
 public interface com.humanfactor.emf.repository.api.ProjectManagementEndpoint {
   public abstract com.humanfactor.emf.repository.version.Version share(java.lang.String, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, java.lang.String, java.lang.String);
   public abstract java.util.List<java.lang.String> listProjects();
@@ -432,6 +436,15 @@ public final class com.humanfactor.emf.repository.api.admin.JobStatus extends ja
   public static com.humanfactor.emf.repository.api.admin.JobStatus valueOf(java.lang.String);
   public boolean terminal();
 }
+public final class com.humanfactor.emf.repository.api.admin.MigrationInfo extends java.lang.Record {
+  public com.humanfactor.emf.repository.api.admin.MigrationInfo(java.lang.String, java.lang.String, java.lang.String);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.lang.String name();
+  public java.lang.String sourceMetamodel();
+  public java.lang.String targetMetamodel();
+}
 public final class com.humanfactor.emf.repository.api.admin.NodeReadiness extends java.lang.Record {
   public com.humanfactor.emf.repository.api.admin.NodeReadiness(boolean, com.humanfactor.emf.repository.api.admin.NodeState, java.util.List<com.humanfactor.emf.repository.api.admin.ProbeResult>);
   public final java.lang.String toString();
@@ -485,6 +498,16 @@ public final class com.humanfactor.emf.repository.api.admin.ProjectListingPage e
   public java.util.List<com.humanfactor.emf.repository.api.admin.ProjectListing> projects();
   public java.lang.String next();
 }
+public final class com.humanfactor.emf.repository.api.admin.ProjectMaintenance extends java.lang.Record {
+  public com.humanfactor.emf.repository.api.admin.ProjectMaintenance(java.lang.String, java.lang.String, java.lang.String, long);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.lang.String projectId();
+  public java.lang.String reason();
+  public java.lang.String enteredBy();
+  public long enteredAt();
+}
 public final class com.humanfactor.emf.repository.api.admin.SnapshotInterval extends java.lang.Record {
   public com.humanfactor.emf.repository.api.admin.SnapshotInterval(java.lang.String, int, java.lang.Integer, int);
   public final java.lang.String toString();
@@ -501,6 +524,40 @@ public final class com.humanfactor.emf.repository.api.admin.TenantStatus extends
   public static final com.humanfactor.emf.repository.api.admin.TenantStatus DELETED;
   public static com.humanfactor.emf.repository.api.admin.TenantStatus[] values();
   public static com.humanfactor.emf.repository.api.admin.TenantStatus valueOf(java.lang.String);
+}
+public final class com.humanfactor.emf.repository.api.admin.UpgradePreview extends java.lang.Record {
+  public com.humanfactor.emf.repository.api.admin.UpgradePreview(java.lang.String, java.util.List<com.humanfactor.emf.repository.api.admin.UpgradePreview$BranchPreview>);
+  public boolean ok();
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.lang.String projectId();
+  public java.util.List<com.humanfactor.emf.repository.api.admin.UpgradePreview$BranchPreview> branches();
+}
+public final class com.humanfactor.emf.repository.api.admin.UpgradePreview$BranchPreview extends java.lang.Record {
+  public static final int MAX_VIOLATIONS;
+  public com.humanfactor.emf.repository.api.admin.UpgradePreview$BranchPreview(java.lang.String, java.lang.String, com.humanfactor.emf.repository.api.admin.UpgradePreview$State, java.lang.String, int, int, java.util.Map<java.lang.String, java.lang.Integer>, java.util.Map<java.lang.String, java.lang.Integer>, boolean, java.util.List<java.lang.String>);
+  public static com.humanfactor.emf.repository.api.admin.UpgradePreview$BranchPreview without(java.lang.String, java.lang.String, com.humanfactor.emf.repository.api.admin.UpgradePreview$State, java.lang.String);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.lang.String branch();
+  public java.lang.String head();
+  public com.humanfactor.emf.repository.api.admin.UpgradePreview$State state();
+  public java.lang.String problem();
+  public int elementsBefore();
+  public int elementsAfter();
+  public java.util.Map<java.lang.String, java.lang.Integer> valuesGone();
+  public java.util.Map<java.lang.String, java.lang.Integer> valuesNew();
+  public boolean repeatable();
+  public java.util.List<java.lang.String> violations();
+}
+public final class com.humanfactor.emf.repository.api.admin.UpgradePreview$State extends java.lang.Enum<com.humanfactor.emf.repository.api.admin.UpgradePreview$State> {
+  public static final com.humanfactor.emf.repository.api.admin.UpgradePreview$State READY;
+  public static final com.humanfactor.emf.repository.api.admin.UpgradePreview$State UPGRADED;
+  public static final com.humanfactor.emf.repository.api.admin.UpgradePreview$State FAILS;
+  public static com.humanfactor.emf.repository.api.admin.UpgradePreview$State[] values();
+  public static com.humanfactor.emf.repository.api.admin.UpgradePreview$State valueOf(java.lang.String);
 }
 public final class com.humanfactor.emf.repository.api.admin.UserAccount extends java.lang.Record {
   public com.humanfactor.emf.repository.api.admin.UserAccount(java.lang.String, boolean);
@@ -741,6 +798,7 @@ public final class com.humanfactor.emf.repository.config.VellumConfigKeys {
   public static final java.lang.String RETENTION_INTERVAL;
   public static final java.lang.String RETENTION_KEEP_VERSIONS;
   public static final java.lang.String RETENTION_ARCHIVE_DIR;
+  public static final java.lang.String BACKUP_DIR;
   public static final java.lang.String ADMIN_CONSOLE;
   public static final java.lang.String ENCRYPTION_AT_REST;
   public static final java.lang.String TENANTS;
@@ -3485,6 +3543,7 @@ public final class com.humanfactor.emf.repository.client.workspace.SyncRefusal$K
   public static final com.humanfactor.emf.repository.client.workspace.SyncRefusal$Kind INVALID;
   public static final com.humanfactor.emf.repository.client.workspace.SyncRefusal$Kind METAMODEL_SKEW;
   public static final com.humanfactor.emf.repository.client.workspace.SyncRefusal$Kind MODEL_UPGRADED;
+  public static final com.humanfactor.emf.repository.client.workspace.SyncRefusal$Kind MAINTENANCE;
   public static final com.humanfactor.emf.repository.client.workspace.SyncRefusal$Kind UNKNOWN;
   public static com.humanfactor.emf.repository.client.workspace.SyncRefusal$Kind[] values();
   public static com.humanfactor.emf.repository.client.workspace.SyncRefusal$Kind valueOf(java.lang.String);
@@ -3927,6 +3986,12 @@ public final class com.humanfactor.emf.repository.transport.http.client.AdminHtt
   public void reloadTls();
   public java.util.List<com.humanfactor.emf.repository.api.admin.Job> listJobs();
   public void cancelJob(java.lang.String);
+  public java.util.List<com.humanfactor.emf.repository.api.admin.ProjectMaintenance> maintenance();
+  public boolean enterMaintenance(java.lang.String, java.lang.String);
+  public boolean exitMaintenance(java.lang.String);
+  public java.util.List<com.humanfactor.emf.repository.api.admin.MigrationInfo> migrations();
+  public java.util.List<com.humanfactor.emf.repository.api.admin.UpgradePreview> previewUpgrade(java.lang.String, java.util.List<java.lang.String>);
+  public java.lang.String startUpgrade(java.lang.String, java.util.List<java.lang.String>, boolean);
   public com.humanfactor.emf.repository.api.admin.TenantStatus tenantStatus(java.lang.String);
   public void suspendTenant(java.lang.String);
   public void resumeTenant(java.lang.String);
@@ -6682,6 +6747,7 @@ public final class com.humanfactor.emf.repository.cambium.CambiumContentTypeHand
 public final class com.humanfactor.emf.repository.cambium.CambiumMigrationStrategy implements com.humanfactor.emf.repository.migration.MigrationStrategy {
   public com.humanfactor.emf.repository.cambium.CambiumMigrationStrategy(com.humanfactor.emf.repository.clientkit.emf.EmfModelMapper, org.eclipse.emf.ecore.EPackage, org.eclipse.emf.ecore.EPackage, java.lang.String, java.lang.String, com.humanfactor.emf.repository.cambium.ModelUpgrader);
   public com.humanfactor.emf.repository.model.Project migrate(com.humanfactor.emf.repository.model.Project);
+  public java.util.Optional<java.lang.String> sourceMetamodelId();
   public java.util.Optional<java.lang.String> targetMetamodelId();
 }
 public interface com.humanfactor.emf.repository.cambium.ModelUpgrader {

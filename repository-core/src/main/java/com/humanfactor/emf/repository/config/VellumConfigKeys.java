@@ -113,6 +113,7 @@ public final class VellumConfigKeys {
     public static final String RETENTION_INTERVAL = "vellum.retention.interval";
     public static final String RETENTION_KEEP_VERSIONS = "vellum.retention.keep-versions";
     public static final String RETENTION_ARCHIVE_DIR = "vellum.retention.archive.dir";
+    public static final String BACKUP_DIR = "vellum.backup.dir";
     public static final String ADMIN_CONSOLE = "vellum.admin.console";
     public static final String ENCRYPTION_AT_REST = "vellum.encryption.at-rest";
     public static final String TENANTS = "vellum.tenants";
@@ -240,6 +241,12 @@ public final class VellumConfigKeys {
                             + "encryption at rest the archive is ciphertext and a crypto-shred makes it "
                             + "unreadable too -- a plaintext archive would be a recovery path around the shred. "
                             + "Absent (default) => a prune deletes without archiving."),
+            ConfigKey.optional(BACKUP_DIR, null,
+                    "Directory a model upgrade writes its backup into: the whole store, read back and checked, before "
+                            + "the first project is changed. Put it on a disk with room for the store and, in a fleet, on "
+                            + "one every node can reach. The files are never deleted by the server, and hold what the "
+                            + "admin port's backup holds, so with encryption at rest they are ciphertext. Absent "
+                            + "(default) => an upgrade is refused unless its operator says to run without a backup."),
             ConfigKey.optional(ENCRYPTION_AT_REST, "false",
                     "Seal every version with its project's tenant data key before it reaches the store (spec "
                             + "\u00a714.5), so the fleet database holds ciphertext and a tenant's history is "

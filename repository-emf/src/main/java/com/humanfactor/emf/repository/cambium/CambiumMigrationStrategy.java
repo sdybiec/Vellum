@@ -77,6 +77,12 @@ public final class CambiumMigrationStrategy implements MigrationStrategy {
         return mapper.toProject(targetResource);
     }
 
+    /** The source metamodel's {@code nsURI}. */
+    @Override
+    public java.util.Optional<String> sourceMetamodelId() {
+        return java.util.Optional.ofNullable(sourceMetamodel.getNsURI());
+    }
+
     /** The target metamodel's {@code nsURI}: the id an EMF client declares for it. */
     @Override
     public java.util.Optional<String> targetMetamodelId() {

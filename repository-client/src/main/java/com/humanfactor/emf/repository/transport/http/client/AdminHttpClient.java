@@ -5,7 +5,10 @@ import com.humanfactor.emf.repository.transport.TransportException;
 import com.humanfactor.emf.repository.api.admin.AdminNotConfiguredException;
 import com.humanfactor.emf.repository.api.admin.Job;
 import com.humanfactor.emf.repository.api.admin.JobStatus;
+import com.humanfactor.emf.repository.api.admin.MigrationInfo;
+import com.humanfactor.emf.repository.api.admin.ProjectMaintenance;
 import com.humanfactor.emf.repository.api.admin.TenantStatus;
+import com.humanfactor.emf.repository.api.admin.UpgradePreview;
 import com.humanfactor.emf.repository.security.AccessDeniedException;
 import com.humanfactor.emf.repository.security.AuthenticationException;
 import com.humanfactor.emf.repository.api.admin.NodeState;
@@ -88,7 +91,7 @@ public final class AdminHttpClient {
         post("/admin/node/tls-reload", Map.of());
     }
 
-    /** All campaign jobs (a display view — detail/owner/lease are not carried over the wire). */
+    /** All jobs, upgrades among them (a display view — owner and lease are not carried over the wire). */
     public List<Job> listJobs() {
         Map<String, Object> resp = get("/admin/jobs");
         List<Job> jobs = new ArrayList<>();
@@ -96,7 +99,8 @@ public final class AdminHttpClient {
             Map<?, ?> j = (Map<?, ?>) o;
             jobs.add(new Job((String) j.get("id"), (String) j.get("type"), (String) j.get("target"),
                     JobStatus.valueOf((String) j.get("status")), intOf(j.get("total")), intOf(j.get("completed")),
-                    Boolean.TRUE.equals(j.get("cancelRequested")), "", null, 0L));
+                    Boolean.TRUE.equals(j.get("cancelRequested")),
+                    j.get("detail") == null ? "" : (String) j.get("detail"), null, 0L));
         }
         return jobs;
     }
@@ -104,6 +108,84 @@ public final class AdminHttpClient {
     /** Requests cancellation of a running campaign. */
     public void cancelJob(String jobId) {
         post("/admin/jobs/" + seg(jobId) + "/cancel", Map.of());
+    }
+
+    /** The projects closed to changes, and who closed each and why. */
+    public List<ProjectMaintenance> maintenance() {
+        List<ProjectMaintenance> closed = new ArrayList<>();
+        for (Object o : asList(get("/admin/maintenance").get("projects"))) {
+            Map<?, ?> m = (Map<?, ?>) o;
+            closed.add(new ProjectMaintenance((String) m.get("project"), (String) m.get("reason"),
+                    (String) m.get("enteredBy"), longOf(m.get("enteredAt"))));
+        }
+        return closed;
+    }
+
+    /**
+     * Closes a project to changes, on every node, until {@link #exitMaintenance}; its users go on reading it, and are told
+     * {@code reason} when a commit is refused. Returns whether this call closed it, and false when it was closed already.
+     */
+    public boolean enterMaintenance(String project, String reason) {
+        return Boolean.TRUE.equals(post("/admin/maintenance/" + seg(project) + "/enter",
+                Json.obj("reason", reason == null ? "" : reason)).get("changed"));
+    }
+
+    /** Opens a project to changes again; returns whether it was closed. */
+    public boolean exitMaintenance(String project) {
+        return Boolean.TRUE.equals(post("/admin/maintenance/" + seg(project) + "/exit", Map.of()).get("changed"));
+    }
+
+    /** The model upgrades the server can run. */
+    public List<MigrationInfo> migrations() {
+        List<MigrationInfo> known = new ArrayList<>();
+        for (Object o : asList(get("/admin/migrations").get("migrations"))) {
+            Map<?, ?> m = (Map<?, ?>) o;
+            known.add(new MigrationInfo((String) m.get("name"), (String) m.get("source"), (String) m.get("target")));
+        }
+        return known;
+    }
+
+    /**
+     * What an upgrade would do to {@code projects}, every branch of them, without writing anything. Null means every project
+     * under the metamodel it upgrades from. The server runs the upgrade to answer, so allow it the time.
+     */
+    public List<UpgradePreview> previewUpgrade(String migration, List<String> projects) {
+        List<UpgradePreview> previews = new ArrayList<>();
+        Map<String, Object> resp = post("/admin/migrations/" + seg(migration) + "/preview",
+                projects == null ? Map.of() : Json.obj("projects", List.copyOf(projects)));
+        for (Object o : asList(resp.get("projects"))) {
+            Map<?, ?> p = (Map<?, ?>) o;
+            List<UpgradePreview.BranchPreview> branches = new ArrayList<>();
+            for (Object each : asList(p.get("branches"))) {
+                Map<?, ?> b = (Map<?, ?>) each;
+                branches.add(new UpgradePreview.BranchPreview((String) b.get("branch"), (String) b.get("head"),
+                        UpgradePreview.State.valueOf((String) b.get("state")), (String) b.get("problem"),
+                        intOf(b.get("elementsBefore")), intOf(b.get("elementsAfter")), counts(b.get("valuesGone")),
+                        counts(b.get("valuesNew")), Boolean.TRUE.equals(b.get("repeatable")),
+                        b.get("violations") == null ? null : strings(b.get("violations"))));
+            }
+            previews.add(new UpgradePreview((String) p.get("project"), branches));
+        }
+        return previews;
+    }
+
+    /**
+     * Starts an upgrade in the background and returns its job's id; {@link #listJobs} says how it is doing. The projects are
+     * closed to changes while it runs.
+     *
+     * @param projects those to upgrade; null means every project under the metamodel the migration upgrades from
+     * @param backup   whether the server backs the whole store up first, into its {@code vellum.backup.dir}, and checks it
+     */
+    public String startUpgrade(String migration, List<String> projects, boolean backup) {
+        return (String) post("/admin/migrations/" + seg(migration) + "/upgrade", projects == null
+                ? Json.obj("backup", backup)
+                : Json.obj("backup", backup, "projects", List.copyOf(projects))).get("job");
+    }
+
+    private static Map<String, Integer> counts(Object value) {
+        Map<String, Integer> counts = new java.util.TreeMap<>();
+        ((Map<?, ?>) value).forEach((feature, n) -> counts.put((String) feature, intOf(n)));
+        return counts;
     }
 
     /** A tenant's lifecycle status, or {@code null} if the tenant is unknown. */

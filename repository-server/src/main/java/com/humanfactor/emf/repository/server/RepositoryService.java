@@ -29,6 +29,9 @@ import com.humanfactor.emf.repository.operation.AbstractOperation;
 import com.humanfactor.emf.repository.protocol.CommitToken;
 import com.humanfactor.emf.repository.api.LockToken;
 import com.humanfactor.emf.repository.api.ModelUpgradedException;
+import com.humanfactor.emf.repository.api.ProjectInMaintenanceException;
+import com.humanfactor.emf.repository.api.admin.ProjectMaintenance;
+import com.humanfactor.emf.repository.admin.health.MaintenanceMode;
 import com.humanfactor.emf.repository.api.ValidationException;
 import com.humanfactor.emf.repository.validate.ConformanceDryRun;
 import com.humanfactor.emf.repository.validate.ConformanceSchema;
@@ -80,6 +83,7 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
     private final VersioningEngine engine;
     private LockManager locks = new LockManager();
     private CommitCoordinator commitCoordinator = new LocalCommitCoordinator();
+    private MaintenanceMode maintenance; // null: no project can be closed
     private CommitTokenStore commitTokens = new InMemoryCommitTokenStore();
     private TagStore tags = new InMemoryTagStore();
     private CommitValidator validator = new CommitValidator();
@@ -376,6 +380,7 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
      * the publishing side.
      */
     public void setDeclaration(String projectId, String containmentFeatures, String fragmentingFeatures) {
+        refuseInMaintenance(projectId);
         engine.provider().setDeclaration(projectId, containmentFeatures, fragmentingFeatures);
     }
 
@@ -405,6 +410,7 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
      * server-side, so a client that lacks the metamodel can fetch and dynamically register it. {@code null} clears it.
      */
     public void uploadMetamodel(String projectId, byte[] ecore) {
+        refuseInMaintenance(projectId);
         engine.provider().setMetamodelContent(projectId, ecore);
         // And drop the validator built from the PREVIOUS bytes. It is cached by metamodel ID, and a corrected
         // schema is normally the same metamodel -- so without this, re-uploading an artifact left the old
@@ -630,6 +636,7 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
 
     /** Commits a change package to a branch head (low-level, unconditional). */
     public Version commit(String projectId, String branchName, ChangePackage cp, LogMessage log) {
+        refuseInMaintenance(projectId);
         return engine.commit(projectId, branchName, cp, log);
     }
 
@@ -639,6 +646,7 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
      */
     public Version commitMerge(String projectId, String branchName, VersionId mergedFromVersion,
                                ChangePackage cp, LogMessage log) {
+        refuseInMaintenance(projectId);
         return engine.commitMerge(projectId, branchName, mergedFromVersion, cp, log);
     }
 
@@ -778,6 +786,9 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
                             return engine.version(projectId, already); // exactly-once: already committed
                         }
                     }
+                    // After the token, so a retry of a commit that landed before the project closed is still told
+                    // so; and in here, so that entering maintenance, which takes this section, waits for us.
+                    refuseInMaintenance(projectId);
                     if (locks.heldByOther(projectId, owner, System.currentTimeMillis())) {
                         LOG.warn("commit rejected project={} branch={} reason=locked", projectId, branchName);
                         // Counted, not just logged. The stale-base refusal below has had a counter since §13.3
@@ -1571,6 +1582,9 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
     /** Removes an entire project — its versions, branches, and registration. */
     public void deleteProject(String projectId) {
         engine.deleteProject(projectId);
+        if (maintenance != null) {
+            maintenance.exit(projectId); // or a new project under this id would be born closed
+        }
     }
 
     /**
@@ -1601,7 +1615,67 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
     }
 
     public Branch createBranch(String projectId, VersionId from, String name) {
-        return engine.createBranch(projectId, from, name);
+        // Coordinated like a commit: a branch made while a project is being upgraded would be left out of it.
+        return commitCoordinator.inCriticalSection(projectId, () -> {
+            refuseInMaintenance(projectId);
+            return engine.createBranch(projectId, from, name);
+        });
+    }
+
+    /** A validator for the metamodel {@code ecore} describes, when this node was given something that can build one. */
+    public Optional<ModelValidator> validatorFor(String metamodelId, byte[] ecore) {
+        return conformanceFactory.create(metamodelId, ecore);
+    }
+
+    /**
+     * Refuses changes to the projects {@code maintenance} holds: commits, new branches, and replacing the metamodel file
+     * or the containment declaration. Reading them goes on working, and so do tags and deleting the project. Without
+     * this, no project can be closed.
+     */
+    public RepositoryService withMaintenance(MaintenanceMode maintenance) {
+        this.maintenance = maintenance;
+        return this;
+    }
+
+    /**
+     * Closes the project to changes. When this returns, no commit is still being written and none can start, on any node
+     * sharing this one's commit coordinator and maintenance store.
+     *
+     * @param by     who is closing it
+     * @param reason what its users are told; may be empty
+     * @return whether this call closed it, and false when it was closed already
+     */
+    public boolean enterMaintenance(String projectId, String by, String reason) {
+        if (!engine.provider().hasProject(projectId)) {
+            throw new IllegalArgumentException("no such project: " + projectId);
+        }
+        return commitCoordinator.inCriticalSection(projectId, () -> requireMaintenance().enter(projectId, by, reason));
+    }
+
+    /** Opens the project again; returns whether it was closed. */
+    public boolean exitMaintenance(String projectId) {
+        return requireMaintenance().exit(projectId);
+    }
+
+    /** The projects closed to changes. */
+    public List<ProjectMaintenance> inMaintenance() {
+        return maintenance == null ? List.of() : maintenance.list();
+    }
+
+    private MaintenanceMode requireMaintenance() {
+        if (maintenance == null) {
+            throw new IllegalStateException("this repository service was given no maintenance mode");
+        }
+        return maintenance;
+    }
+
+    private void refuseInMaintenance(String projectId) {
+        if (maintenance != null) {
+            maintenance.find(projectId).ifPresent(closed -> {
+                LOG.warn("change refused project={} reason=maintenance", projectId);
+                throw ProjectInMaintenanceException.of(projectId, closed.reason());
+            });
+        }
     }
 
     /**

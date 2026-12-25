@@ -50,7 +50,7 @@ and the reason is worth stating precisely: **`find` answers two different questi
 - *What is this key's value?* — an empty result means "use a default".
 - *Did anybody set this key?* — an empty result means **off**.
 
-Thirty-eight of the 77 keys use the second reading. `vellum.hessian.port` absent means the port does not open;
+Thirty-eight of the 78 keys use the second reading. `vellum.hessian.port` absent means the port does not open;
 `vellum.retention.interval` absent means no scheduled sweep; `vellum.governance.region` absent means residency
 enforcement is off entirely. Those keys have no schema default precisely *because* absence is their meaning, so
 a fallback would not fire for them — but the seam would now be one careless `ConfigKey.optional(KEY, "0", …)`

@@ -3,7 +3,8 @@
 *For anyone changing how a Vellum client, or a tool built on one, behaves after an operator upgrades a project's
 metamodel.*
 
-**Status:** steps 1 and 2 built, 2026-12-25, and steps 3 and 4 in Vellum the same day (§5, §7, §8). Step 5 is not. [Model evolution](model-evolution.md) covers the server's
+**Status:** steps 1 and 2 built, 2026-12-25, and steps 3 to 5 in Vellum the same day (§5, §7, §8, §9). Bindery does
+not use steps 3 to 5 yet. [Model evolution](model-evolution.md) covers the server's
 half. This is the clients' half, which its §7 named as missing.
 
 The short version: an upgrade adds a version whose content changed and which lists no operations, so no client can reach it
@@ -77,16 +78,18 @@ an edit to something the new model dropped is lost, which the user must be told.
 | 2 | a clean copy of an upgraded project is checked out again on Open; Update on an old copy says what to do | Bindery | the three rows of §1 as tests, the first two now ending in an editable document |
 | 3 | uncommitted edits carried, as §4 | **built** in Vellum's EMF workspace (§7); Bindery's Open uses it once it is released | the third row as a test; a property test over random edits; a mismatched upgrader refused with the copy unharmed |
 | 4 | the browser: a clean replica reloads itself; pending edits are kept and reported, since it has no upgrader | **built** (§8) | the reload in a real browser, against a live server that upgrades the project |
-| 5 | the operator's half: a maintenance mode that stops commits, a dry run, every branch of every project, a backup first, reachable over HTTP, and upgraders a packaged server can load | Vellum | separate note |
+| 5 | the operator's half: a maintenance mode that stops commits, a dry run, every branch of every project, a backup first, reachable over HTTP, and upgraders a packaged server can load | **built** (§9) | the whole of it over the admin port of a launched node; a commit in flight when a project is closed; a run stopped half-way and finished |
 
-Until an application uses step 3, the advice to operators is: have everyone commit and close before the upgrade.
+The advice to operators is still to have everyone commit before the upgrade; until an application uses step 3, it is
+necessary.
 
 ## 6. What this does not cover
 
 - **A project shared without a metamodel id** has nothing recorded, so upgrading it is not detected. The same holds for a
   migration that names no target.
 - **Branches.** An upgrade is per branch. Merging a branch that has not been upgraded into one that has still replays old
-  operations on new state. Step 5 should upgrade branches together; until then the operator has to.
+  operations on new state. `upgrade` takes a project's branches together. A branch made afterwards from an old version is
+  old again, and running `upgrade` once more finds it.
 - **Versions upgraded before Vellum 1.3.0** record one metamodel for both sides.
 - **`StructuredEmfRepository.incrementalCheckout`** asks for the raw changes to decide which files to rewrite, so across an
   upgrade it can call a file unchanged whose features were renamed. The checkout in memory is right; write every file.
@@ -131,3 +134,26 @@ no uncommitted edits. Its outcome is `MERGED` with `reloaded: true`. What the bu
 - **Edits are never discarded for the user.** `update`, `previewUpdate` and `commitWithRebase` throw the refusal and leave the
   workspace as it was. `revert()`, then `update()`, is the way out.
 - **The reload is saved in the staged writes an update uses**, so a crash leaves the old copy or the new one.
+
+## 9. Step 5 as built
+
+The operator's guide is [Upgrade a model](../upgrading-a-model.md). What the building settled:
+
+- **Maintenance mode was a note that nobody read.** One node kept it in memory, and only the migration looked at it, to check
+  that somebody had made it. It is a row in the database now, checked inside the critical section every commit takes, and
+  closing a project takes that section too. So "closed" means that no commit is still being written, on any node.
+- **A refusal of its own, and a 503.** As a stale base or a lock it would send clients, released ones included, into a retry
+  loop against something that lasts minutes. A client older than the type sees an unavailable server, stops, and shows
+  the message.
+- **A project is across when all its branches are.** Each head records the metamodel it was stored under, so the run can tell
+  what is left, and needs no memory of its own. The project's own metamodel id moves last. A project between the two is
+  kept closed, because clients would find two models in it.
+- **The strategy runs on every branch before the first write**, and again to write. That costs a second run, and holds one
+  branch in memory where keeping the results would hold them all.
+- **The dry run says whether the upgrade is repeatable**, since §4 refuses to carry edits across one that is not, and an
+  operator can still have it fixed then.
+- **The backup is of the whole store**, which is what the backup tool makes, and is read back before anything is changed.
+
+**What it does not do.** The packaged server has no validator for metamodels, so its dry run does not check the result
+against the new one, and says so. The admin web page has no buttons for any of this. Users are told when they commit, not
+when the project closes.

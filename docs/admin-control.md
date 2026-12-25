@@ -90,6 +90,12 @@ verify checks them and restore puts them back, and both say in their result whet
 an older archive restores with the target's ACLs left as they were. User accounts are never in the archive
 ([backup-restore-dr.md](backup-restore-dr.md#access-control-in-the-archive)).
 
+**Maintenance and model upgrades.** `enterMaintenance(sid, project, reason)` closes a project to changes on every node,
+once no commit to it is still being written; `exitMaintenance` opens it. `previewUpgrade` tries a model upgrade on every
+branch and writes nothing; `startUpgrade` closes the projects, backs the store up, upgrades them and opens them, as a
+background job. [Upgrade a model](upgrading-a-model.md) is the guide. The older `migrate` upgrades one branch, with no
+preview and no backup.
+
 **Project listing.** `listProjects(sid, after, limit)` — `GET /admin/projects`, `AdminHttpClient.listProjects` /
 `listAllProjects`, the CLI's `projects [after|-] [n]` — lists every project on the node from its durable store
 (wired by `withBackup`, or by `withStore` on a node without backups), so an operator sees projects they hold no
@@ -183,7 +189,9 @@ production) so the control surface is firewalled apart from the repository trans
 |---|---|
 | `POST /login` | open an operator session |
 | `GET /admin/node` · `POST /admin/node/drain` | readiness · begin drain |
-| `GET /admin/jobs` · `POST /admin/jobs/{id}/cancel` | list campaigns · cancel |
+| `GET /admin/jobs` · `POST /admin/jobs/{id}/cancel` | list campaigns and model upgrades · cancel |
+| `GET /admin/maintenance` · `POST /admin/maintenance/{p}/{enter\|exit}` | the projects closed to changes · close one, `{"reason": "…"}` · open it |
+| `GET /admin/migrations` · `POST /admin/migrations/{m}/{preview\|upgrade}` | the model upgrades this node can run · try one, writing nothing · start one ([Upgrade a model](upgrading-a-model.md)) |
 | `GET /admin/tenants/{t}` | tenant status |
 | `POST /admin/tenants/{t}/{suspend\|resume\|delete\|hold\|release}` | lifecycle + legal hold (delete carries `{"confirm": t}`) |
 | `GET /admin/snapshots/{p}` · `POST /admin/snapshots/{p}` · `POST /admin/snapshots/{p}/clear` | per-project snapshot interval — read / set override `{"interval": n}` / revert to default |
