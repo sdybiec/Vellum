@@ -1316,6 +1316,7 @@ describe("WorkspaceHost — the optimistic push waits between attempts", () => {
     await host.open({ elements: [] }, "v0");
     await host.record([{ op: "add" }]);
     await expect(host.update("PreferLocal")).rejects.toThrow("upgraded");
+    expect(endpoint.checkouts).toBe(0); // refused before a whole project is fetched for nothing
     await host.revert();
     expect(await host.update("PreferLocal")).toMatchObject({ version: "v2", reloaded: true });
   });
