@@ -169,6 +169,30 @@ class UncommittedEditsCrossAModelUpgradeTest {
         resumed.push("carried, a session later");
     }
 
+    /** The merge before the upgrade is one of the workspace's own, so what it asks about is the workspace's to choose. */
+    @Test
+    void theMergeBeforeTheUpgradeAsksOnlyAboutTheKeyedListsTheWorkspaceChose() {
+        EPackage keyed = EcoreUtil.copy(V1);
+        EClass book = (EClass) keyed.getEClassifier("Book");
+        ((EReference) ((EClass) keyed.getEClassifier("Library")).getEStructuralFeature("books")).getEKeys()
+                .add((EAttribute) book.getEStructuralFeature("title"));
+        EmfWorkspaceProject mine = at(keyed).share(P, seed(), keyed, "seed");
+        mine.edit(r -> set(book(root(r), "b1"), "title", "Same"));
+        KeptCopy kept = mine.keepWithPending(dir.resolve("mine.xmi"));
+        EmfWorkspaceProject before = at(keyed).checkout(P, keyed);
+        before.edit(r -> set(book(root(r), "b2"), "title", "Same"));
+        before.push("theirs, before the upgrade");
+        upgrade(toV2());
+
+        UpgradeNotCarriedException asked = assertThrows(UpgradeNotCarriedException.class,
+                () -> at(V2).carryAcrossUpgrade(P, keyed, V2, kept, toV2(), abort()));
+        assertEquals(Reason.CONFLICT, asked.reason());
+
+        EmfWorkspaceProject carried = at(V2).askingAboutDuplicatesIn(list -> false)
+                .carryAcrossUpgrade(P, keyed, V2, kept, toV2(), abort()).project();
+        assertEquals(List.of("b1:Same:60", "b2:Same:120", "b3:Three:180"), booksOf(carried, V2));
+    }
+
     /** An upgrade from before the copy was kept is behind it: only the one since counts. */
     @Test
     void anEarlierUpgradeIsNotInTheWay() {

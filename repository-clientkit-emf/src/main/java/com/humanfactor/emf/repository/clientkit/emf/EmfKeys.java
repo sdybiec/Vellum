@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import org.eclipse.emf.ecore.EAttribute;
 import org.eclipse.emf.ecore.EClass;
 import org.eclipse.emf.ecore.EClassifier;
@@ -51,8 +52,10 @@ public final class EmfKeys {
     /**
      * The keys declared by {@code metamodels}, the packages they reach, and those {@code resources} has registered: where
      * a model's types are looked up. A type name two packages declare is left out, as no element can be of it.
+     *
+     * @param asked which of the lists that have keys to include
      */
-    static KeyFacts of(Collection<EPackage> metamodels, ResourceSet resources) {
+    static KeyFacts of(Collection<EPackage> metamodels, ResourceSet resources, Predicate<EReference> asked) {
         Set<EPackage> packages = new LinkedHashSet<>();
         for (EPackage metamodel : metamodels) {
             packages.addAll(EmfTypes.reachable(metamodel));
@@ -77,7 +80,7 @@ public final class EmfKeys {
                     }
                     for (EReference reference : type.getEAllReferences()) {
                         List<String> keys = of(reference);
-                        if (!keys.isEmpty() && !reference.isTransient()) {
+                        if (!keys.isEmpty() && !reference.isTransient() && asked.test(reference)) {
                             byType.computeIfAbsent(type.getName(), t -> new HashMap<>()).put(reference.getName(), keys);
                         }
                     }

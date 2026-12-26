@@ -283,7 +283,7 @@ public final class StructuredEmfProject implements Project {
     @Override
     public KeyFacts keyFacts() {
         owned("keyFacts");
-        return EmfKeys.of(metamodels, null);
+        return EmfKeys.of(metamodels, null, list -> true);
     }
 
 
