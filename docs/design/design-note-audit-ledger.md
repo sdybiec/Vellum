@@ -49808,6 +49808,10 @@ renamed, the backup file that is there. 31 checks, and the gate's 67th check.
 the page unescaped, and with a failing preview left runnable, the tier fails each time and names it. The first of the three
 passed at first: every upgrade in the test was over before the page looked once. One of them takes seconds now.
 
+**Checked.** The sweep ran on `3f29012d` and 65 of its 67 checks passed. The other two, the client's own tests and the Maven
+build, failed on one thing: the verification map publishes the total of the browser checks, and the new ones were not in it.
+It is corrected here, and those two checks were run again in full.
+
 **What it does not say.** It ran one node over an in-memory store. A half-done project, and an upgrade that takes minutes, are
 covered at the server and not here.
 
