@@ -84,7 +84,7 @@ npm run test:wc:soak        # + WC_USERS browser processes (default 3) → 22/22
 npm run test:tags           # tag write path against a live server → "7/7 checks pass ✓"
 npm run test:project-settings  # a project's reserved settings model, live → "18/18 checks pass ✓"
 npm run test:endpoint-contract  # the sync-endpoint TCK against live RepositoryEndpoint → "33/33 ✓"
-npm run test:gateway-contract   # the gateway TCK (catalog / ACL / history) against a live server → "27/27 ✓"
+npm run test:gateway-contract   # the gateway TCK (catalog / ACL / history) against a live server → "28/28 ✓"
 npm run test:blob-contract      # the blob-transport TCK (attachments) against a live server → "9/9 ✓"
 npm run test:spa            # SPA offline editor through its UI (proxy) → "example-SPA offline-editor exercise: 2/2 ✓"
 npm run test:spa:server-ui  # the server-serves-UI / packaged-desktop model → "server-serves-UI exercise: 4/4 ✓"

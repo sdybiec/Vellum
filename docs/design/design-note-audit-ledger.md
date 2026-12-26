@@ -49816,3 +49816,27 @@ It is corrected here, and those two checks were run again in full.
 covered at the server and not here.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 53 ledger entries ago.
+
+## 2026-12-26 — The browser client says which metamodel each version is in
+
+The server has sent each history row's metamodel since 1.3.0, and the Java clients read it. The browser client's row mapping
+left it out, so an app that opened a version from before a model upgrade could only read it with the project's current
+metamodel, and the values of a renamed feature looked missing. Bindery's browser history does exactly that.
+`VersionSummary.metamodel` carries it now. No Java changed and nothing changed on the wire.
+
+**Absent means unknown.** A project without a recorded metamodel, a version older than the record and an older server all give
+no field, as `committedBy` does. The client doesn't fill in the project's current one: that guess is the defect.
+
+**The test server had no per-version metamodel either.** `MemoryVellumServer` kept one per project, so after `upgrade` it could
+only have answered with the new one for every version. Each version keeps its own now. The shared gateway contract asks both
+servers for the field, and the live model-upgrade tier reads a real server's rows on both sides of an upgrade, and the first
+version in its old model.
+
+**Falsified by hand.** With the client's mapping removed, its unit test, the gateway contract and the model-upgrade tier fail.
+With the test server answering the project's current metamodel, its own test fails. `gateway-drift.test.ts` keeps the contract's
+half.
+
+**What it does not say.** `checkoutVersion` still returns a state without saying which metamodel it is in; a caller takes that
+from the version's row. A version stored before the server kept the record has none, and an app has to decide what to do then.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 54 ledger entries ago.

@@ -17,6 +17,8 @@ export interface MemoryVersion {
   previous: string | null;
   /** The second parent when this is a merge commit: the tip of the branch that was merged in (spec §6). */
   mergedFrom: string | null;
+  /** The metamodel id the project recorded when this version was stored, or null when it recorded none. */
+  metamodel: string | null;
 }
 
 /** What `share` records about a project besides its content: its metamodel id and content-type. */
@@ -261,7 +263,10 @@ export class MemoryVellumServer implements SyncEndpoint {
     // Through the engine when there is one, so the seed has the shape every later state will have.
     const seeded = this.engine ? (JSON.parse(this.engine.applyOps(JSON.stringify(state), "[]")) as TestProject) : copy(state);
     this.projects.set(projectId, [
-      { version, state: seeded, operations: [], log: log("seed"), branch: DEFAULT_BRANCH, previous: null, mergedFrom: null },
+      {
+        version, state: seeded, operations: [], log: log("seed"), branch: DEFAULT_BRANCH, previous: null, mergedFrom: null,
+        metamodel: options.metamodel ?? null,
+      },
     ]);
     this.branchHeads.set(projectId, new Map([[DEFAULT_BRANCH, version]]));
     this.metadata.set(projectId, { metamodel: options.metamodel ?? null, contentType: options.contentType ?? null });
@@ -352,6 +357,7 @@ export class MemoryVellumServer implements SyncEndpoint {
       branch,
       previous: this.head(projectId, branch),
       mergedFrom: null,
+      metamodel,
     };
     history.push(entry);
     this.headsOf(projectId).set(branch, entry.version);
@@ -402,6 +408,7 @@ export class MemoryVellumServer implements SyncEndpoint {
       branch,
       previous,
       mergedFrom,
+      metamodel: this.metadataOf(projectId).metamodel,
     };
     history.push(entry);
     this.headsOf(projectId).set(branch, entry.version);
@@ -556,6 +563,7 @@ export class MemoryVellumServer implements SyncEndpoint {
       if (typeof time === "string") row.time = time;
       if (entry.previous !== null) row.previous = entry.previous;
       if (entry.mergedFrom !== null) row.mergedFrom = entry.mergedFrom;
+      if (entry.metamodel !== null) row.metamodel = entry.metamodel;
       rows.unshift(row);
       cursor = entry.previous;
     }

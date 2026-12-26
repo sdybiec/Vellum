@@ -197,6 +197,7 @@ interface HistoryRow {
   previous?: string | null;
   mergedFrom?: string | null;
   tags?: string[];
+  metamodel?: string | null;
 }
 
 function toVersionSummary(row: HistoryRow): VersionSummary {
@@ -213,6 +214,7 @@ function toVersionSummary(row: HistoryRow): VersionSummary {
   if (row.time != null) summary.time = row.time;
   if (row.previous != null) summary.previous = row.previous;
   if (row.mergedFrom != null) summary.mergedFrom = row.mergedFrom;
+  if (row.metamodel != null) summary.metamodel = row.metamodel;
   return summary;
 }
 

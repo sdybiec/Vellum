@@ -47,6 +47,18 @@ describe("MemoryVellumServer", () => {
     expect(next).not.toHaveProperty("reloaded");
   });
 
+  it("keeps each version's own metamodel across an upgrade, on its history rows", async () => {
+    const server = new MemoryVellumServer();
+    server.seedProject("proj", project({ book: { title: "EMF" } }), { metamodel: "http://example.org/1.0" });
+    server.commitAs("proj", [edit(server.state("proj"), "book", "title", "before")]);
+    server.upgrade("proj", "http://example.org/2.0", project({ book: { name: "before" } }));
+    server.commitAs("proj", [edit(server.state("proj"), "book", "name", "after")]);
+
+    expect(server.historyRows("proj").map((row) => row.metamodel)).toEqual([
+      "http://example.org/1.0", "http://example.org/1.0", "http://example.org/2.0", "http://example.org/2.0",
+    ]);
+  });
+
   it("de-duplicates a retry carrying the same idempotency key, without advancing the head", async () => {
     const server = new MemoryVellumServer();
     const base = server.seed("proj", { book: { title: "orig" } });
