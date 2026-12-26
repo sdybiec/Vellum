@@ -49854,6 +49854,14 @@ choice is applied there and none of the four had to change.
 `reserving` were skipped for that one merge. The handle now gets them all. The new test drives it with a duplicate key; no
 test drives it with a `reserving` rule.
 
+**Falsified by hand.** With the predicate ignored, four of the six new tests and the upgrade's fail. With the upgrade's
+handle left without the workspace's rules, the upgrade's fails.
+
+**Checked.** The default reactor ran in full on the first commit of this change: one failure among the integration module's
+1,813 tests, the published-API baseline, which had not been told of the three added methods. It is recorded here, and that
+test and those that read documents were run on the result. The docs site builds. Neither the
+workbench nor any browser check was run here; the pull request's CI runs both.
+
 **What it does not say.** The workbench and the browser have no such choice. Nothing was measured, since the only new work
 is a predicate per keyed reference while the keys are read.
 

@@ -6233,6 +6233,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfProject imple
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
   public boolean containsThrough(java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.model.KeyFacts keyFacts();
+  public void askAboutDuplicatesIn(java.util.function.Predicate<org.eclipse.emf.ecore.EReference>);
 }
 public final class com.humanfactor.emf.repository.clientkit.emf.EmfProjectWithFiles implements com.humanfactor.emf.repository.model.Project {
   public static final java.lang.String FILE_ID_PREFIX;
@@ -6249,6 +6250,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfProjectWithFi
   public com.humanfactor.emf.repository.model.Project copy();
   public boolean containsThrough(java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.model.KeyFacts keyFacts();
+  public void askAboutDuplicatesIn(java.util.function.Predicate<org.eclipse.emf.ecore.EReference>);
   public boolean closesContainmentCycle(com.humanfactor.emf.repository.model.ModelElementId, com.humanfactor.emf.repository.model.ModelElementId);
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
 }
@@ -6512,6 +6514,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWor
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace reportingTo(com.humanfactor.emf.repository.client.progress.ProgressSink);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace stoppableBy(com.humanfactor.emf.repository.client.progress.Cancellation);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace reserving(com.humanfactor.emf.repository.conflict.ReservationContributor...);
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace askingAboutDuplicatesIn(java.util.function.Predicate<org.eclipse.emf.ecore.EReference>);
   public static com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace of(com.humanfactor.emf.repository.client.workspace.ServerConnection);
   public static com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace of(com.humanfactor.emf.repository.client.workspace.ServerConnection, java.lang.String, java.time.Clock);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace recordedBy(java.util.function.Function<org.eclipse.emf.ecore.xmi.XMIResource, com.humanfactor.emf.repository.client.ChangeRecorder>);
