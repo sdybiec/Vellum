@@ -49866,3 +49866,20 @@ workbench nor any browser check was run here; the pull request's CI runs both.
 is a predicate per keyed reference while the keys are read.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 55 ledger entries ago.
+
+## 2026-12-26 — Vellum 1.7.0 prepared: upgrades on the admin page, and three smaller things
+
+`mvn -Pbump -Dnewversion=1.7.0 validate` moved every stated version from 1.6.0 to 1.7.0, and
+`java tools/ReleaseGate.java --tag v1.7.0` agrees.
+
+**A minor**: three public methods in the client kit and one field in the browser client's `VersionSummary`, and nothing
+removed. The database does not change. It carries PRs #96, #97 and #98.
+
+**What an adopter can trip on.** The testkit's gateway contract has a new check, so a gateway of an adopter's own that drops
+the metamodel from its history rows now fails it. The release notes say so.
+
+**Checked.** Each of the three pull requests passed all seven jobs of CI on its own head. A local sweep ran for #96 only, and
+none ran on the three together. This commit changes version strings only; its pull request's CI builds and tests the
+combination, and a rehearsal of the release workflow runs before the release is started.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 56 ledger entries ago.
