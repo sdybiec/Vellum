@@ -137,6 +137,23 @@ describe("the gateway contract fails a double that deserves to fail it", () => {
     expect(failure!.message).toMatch(/oldest-first, ending at the head/);
   });
 
+  it("catches a history row without its version's metamodel", async () => {
+    // What `HistoryGateway` itself did: the server sent the field and the client's row mapping dropped it.
+    class NoMetamodelOnRows extends MemoryVellumServer {
+      override historyRows(projectId: string, branch?: string): VersionSummary[] {
+        return super.historyRows(projectId, branch).map(({ metamodel: _, ...row }) => row);
+      }
+    }
+
+    const failure = await runCheck(
+      "a history row carries the metamodel its version was stored under, and none where share recorded none",
+      new NoMetamodelOnRows(),
+    );
+
+    expect(failure, "rows without a metamodel must not pass").not.toBeNull();
+    expect(failure!.message).toMatch(/each row's metamodel/);
+  });
+
   it("catches a tag that lands in the map but not on the version's row", async () => {
     // Two projections of one fact. A release marker that shows in the tag list and not on the history row (or the
     // reverse) is the confusing result, and only a check reading both notices.

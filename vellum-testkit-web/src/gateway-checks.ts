@@ -42,6 +42,7 @@ interface Row {
   message?: string;
   previous?: string;
   mergedFrom?: string;
+  metamodel?: string;
 }
 
 type Verbs = Record<string, (...args: never[]) => unknown>;
@@ -346,6 +347,23 @@ export const GATEWAY_CONTRACT: ContractCheck[] = [
       assertEqual(latest.branch, "trunk", "the row's branch");
       assertTrue(latest.operations > 0, "a commit's row must report the operations it carried");
       assertTrue(typeof latest.author === "string" && latest.author.length > 0, "the row's author");
+    },
+  },
+  {
+    name: "a history row carries the metamodel its version was stored under, and none where share recorded none",
+    // After a model upgrade this is the only thing that says which metamodel reads an old version, so a client that
+    // drops it reads old state as if it were current.
+    async run(subject) {
+      const s = subject as unknown as GatewaySubject;
+      const { projectId, version } = await s.share({ metamodel: "http://example/m" });
+      await s.commit(projectId, version, "second");
+      const rows = await call<Row[]>(s.versions, "history", projectId);
+      assertEqual(rows.map((r) => r.metamodel), ["http://example/m", "http://example/m"],
+        "each row's metamodel, the shared version's and a commit's");
+
+      const plain = await s.share();
+      const unrecorded = await call<Row[]>(s.versions, "history", plain.projectId);
+      assertEqual(unrecorded.map((r) => r.metamodel), [undefined], "a project with no metamodel has none on its rows");
     },
   },
   {

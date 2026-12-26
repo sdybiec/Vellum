@@ -152,6 +152,22 @@ describe("HistoryGateway", () => {
     expect(rows[1]).not.toHaveProperty("committedBy");
   });
 
+  // A null metamodel is unknown, not the project's current one: guessing it here would hide that from the caller.
+  it("maps the metamodel each version was stored under, and drops it when the server recorded none", async () => {
+    const mf = mockFetch({
+      json: {
+        versions: [
+          { id: "v1", branch: "trunk", metamodel: null, operations: 0 },
+          { id: "v2", branch: "trunk", metamodel: "http://example/1.0.0", operations: 1 },
+          { id: "v3", branch: "trunk", metamodel: "http://example/2.0.0", operations: 0 },
+        ],
+      },
+    });
+    const rows = await new HistoryGateway(transport(mf)).history("p");
+    expect(rows.map((r) => r.metamodel)).toEqual([undefined, "http://example/1.0.0", "http://example/2.0.0"]);
+    expect(rows[0]).not.toHaveProperty("metamodel");
+  });
+
   it("gives each version's time, and drops it when the server has none", async () => {
     const mf = mockFetch({
       json: {

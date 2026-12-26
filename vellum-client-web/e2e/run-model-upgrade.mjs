@@ -19,6 +19,8 @@ import { assertDeclaredCount } from "../declared-count.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLEAN = "upgrade-clean";
 const EDITED = "upgrade-edited";
+const OLD = "http://example.org/library/1.0.0"; // as model-upgrade.browser.ts shares them
+const NEW = "http://example.org/library/2.0.0"; // UpgradableServer.TO
 
 const { before, upgraded, after } = await runHarness({
   pages: [{ path: "/main.bundle.js", entry: join(HERE, "model-upgrade.browser.ts") }],
@@ -57,6 +59,9 @@ const checks = [
   ["clean: a restarted worker opens the upgraded project from browser storage", eq(after.reopened, after.reloaded)],
   ["clean: an edit in the new model commits, and the server holds it",
     after.commit.status === "COMMITTED" && eq(after.server, { version: after.commit.version, book: { name: s("after") } })],
+  ["history: each version names the metamodel it is in, the old one before the upgrade and the new one from it on",
+    eq(after.versions.metamodels, [OLD, NEW, NEW, NEW])],
+  ["history: the version from before the upgrade still reads in the old model", eq(after.versions.first, { title: s("EMF") })],
   ["edited: update, preview and commitWithRebase are all refused as model-upgraded",
     after.refusals.length === 3 && after.refusals.every((r) => r?.reason === "model-upgraded")],
   ["edited: the workspace and its edit are as they were", eq(after.kept, before.edited)],
@@ -67,7 +72,7 @@ const checks = [
 
 console.log("\n=== assertions ===");
 // A floor, as every runner here carries: losing checks fails, adding them never does. Raise it deliberately.
-const MINIMUM = 14;
+const MINIMUM = 16;
 let exitCode = 0;
 if (checks.length < MINIMUM) {
   console.log(`\nFAILED: only ${checks.length} check(s) were assembled; this exercise has ${MINIMUM}.`);

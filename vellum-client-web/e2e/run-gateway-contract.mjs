@@ -54,7 +54,7 @@ for (const { name, ok, ms, error } of results) {
 // Anti-vacuity: the page reports how many checks the contract holds as well as how many it ran, so a binding that
 // returned early — or a stale testkit build carrying a shorter list — is a failure rather than a shorter green run.
 // A tier that reports "n/n pass" cannot tell you that n went down.
-const MINIMUM = 24;
+const MINIMUM = 28;
 if (results.length !== expected) {
   console.log(`\nFAILED: the contract holds ${expected} checks but ${results.length} ran`);
   exitCode = 1;

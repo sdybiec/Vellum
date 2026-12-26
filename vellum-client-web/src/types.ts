@@ -47,6 +47,13 @@ export interface VersionSummary {
   /** For a merge commit, the version merged in from another branch. */
   mergedFrom?: string;
   tags: string[];
+  /**
+   * The id of the metamodel (ADR 0008) this version's state was stored under. After a model upgrade it differs between
+   * the versions before and after it, so read a past version with the metamodel its own row names, not the project's.
+   * Absent when unknown: the project records no metamodel, the version is older than the record, or the server is.
+   * Absent never means "the project's current one".
+   */
+  metamodel?: string;
 }
 
 /** A minted stream ticket for authenticating the SSE / presence channels from a browser (ADR 0015 phase 0.2). */

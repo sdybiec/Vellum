@@ -1,4 +1,4 @@
-import { connectMergeCoreWorker, workspaceFacade, ConflictError, VellumTransport, RepositoryEndpoint, type WorkspaceFacade } from "../dist/index.js";
+import { connectMergeCoreWorker, workspaceFacade, ConflictError, VellumTransport, RepositoryEndpoint, HistoryGateway, type WorkspaceFacade } from "../dist/index.js";
 
 /**
  * The browser side of `run-model-upgrade.mjs`: two workspaces, each the transpiled engine in a real Web Worker over
@@ -30,6 +30,7 @@ const held = async (ws: WorkspaceFacade) => ({
 
 let sessionId = "";
 let endpoint: RepositoryEndpoint;
+let history: HistoryGateway;
 const open: Record<string, { worker: Worker; ws: WorkspaceFacade }> = {};
 
 async function start(cfg: Cfg, projectId: string): Promise<WorkspaceFacade> {
@@ -59,6 +60,7 @@ async function before(cfg: Cfg) {
   const transport = new VellumTransport({ baseUrl: cfg.serverUrl });
   transport.setSession(sessionId);
   endpoint = new RepositoryEndpoint(transport);
+  history = new HistoryGateway(transport);
   for (const id of [cfg.clean, cfg.edited]) {
     await endpoint.share(id, book("title", "EMF"), { author: "e2e", timestamp: null, message: "init" }, { metamodel: OLD });
   }
@@ -92,6 +94,14 @@ async function after(cfg: Cfg) {
   const commit = await restarted.commit("after the upgrade");
   const server = await endpoint.checkout(cfg.clean, "trunk");
 
+  // The history says which metamodel each version is in, and the first one still reads as it was written.
+  const rows = await history.history(cfg.clean);
+  const first = await endpoint.checkoutVersion(cfg.clean, rows[0]!.id);
+  const versions = {
+    metamodels: rows.map((row) => row.metamodel ?? null),
+    first: (first.project as { elements: Array<{ attributes: unknown }> }).elements[0]!.attributes,
+  };
+
   // The one with an edit: refused, from every path, and as it was; giving the edit up lets it reload.
   const mine = open[cfg.edited]!.ws;
   const refusals = [await refusal(mine.update()), await refusal(mine.previewUpdate()), await refusal(mine.commitWithRebase("push"))];
@@ -106,7 +116,7 @@ async function after(cfg: Cfg) {
   return {
     theirs: theirs.version, preview, afterPreview, update, reloaded, again, reopened, commit,
     server: { version: server.version, book: (server.project as { elements: Array<{ attributes: unknown }> }).elements[0]!.attributes },
-    refusals, kept, keptAfterRestart, gaveUp, editedReloaded,
+    versions, refusals, kept, keptAfterRestart, gaveUp, editedReloaded,
   };
 }
 
