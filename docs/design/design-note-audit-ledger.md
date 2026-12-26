@@ -49840,3 +49840,29 @@ half.
 from the version's row. A version stored before the server kept the record has none, and an app has to decide what to do then.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 54 ledger entries ago.
+
+## 2026-12-26 — An application chooses which duplicate keys a merge asks about
+
+`ekeys-support.md` §10 describes what was built: `EmfWorkspace.askingAboutDuplicatesIn` takes a predicate over the keyed
+references, and a merge asks only about those it accepts. It exists for Bindery, whose key policy can say that a duplicate
+is only a warning. The default asks about every keyed list, as before.
+
+**One place, not four.** The sync, the inbox, a preview and a resolve all take their keys from `Project.keyFacts`, so the
+choice is applied there and none of the four had to change.
+
+**A gap found on the way.** `carryAcrossUpgrade` merged in a handle without the workspace's rules, so those added with
+`reserving` were skipped for that one merge. The handle now gets them all. The new test drives it with a duplicate key; no
+test drives it with a `reserving` rule.
+
+**Falsified by hand.** With the predicate ignored, four of the six new tests and the upgrade's fail. With the upgrade's
+handle left without the workspace's rules, the upgrade's fails.
+
+**Checked.** The default reactor ran in full on the first commit of this change: one failure among the integration module's
+1,813 tests, the published-API baseline, which had not been told of the three added methods. It is recorded here, and that
+test and those that read documents were run on the result. The docs site builds. Neither the
+workbench nor any browser check was run here; the pull request's CI runs both.
+
+**What it does not say.** The workbench and the browser have no such choice. Nothing was measured, since the only new work
+is a predicate per keyed reference while the keys are read.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 55 ledger entries ago.

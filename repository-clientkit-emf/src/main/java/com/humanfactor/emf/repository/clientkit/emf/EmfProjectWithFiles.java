@@ -4,12 +4,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import com.humanfactor.emf.repository.model.InMemoryProject;
 import com.humanfactor.emf.repository.model.KeyFacts;
 import com.humanfactor.emf.repository.model.ModelElement;
 import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.model.Project;
+
+import org.eclipse.emf.ecore.EReference;
 
 /**
  * The project a whole-project EMF handle ({@code EmfWorkspaceProject}) holds: its EMF model, write-through in an {@link EmfProject}, and beside
@@ -122,6 +125,11 @@ public final class EmfProjectWithFiles implements Project {
     @Override
     public KeyFacts keyFacts() {
         return model.keyFacts();
+    }
+
+    /** {@link EmfProject#askAboutDuplicatesIn}, on the model: a File node is in no list with keys. */
+    public void askAboutDuplicatesIn(Predicate<EReference> lists) {
+        model.askAboutDuplicatesIn(lists);
     }
 
     @Override

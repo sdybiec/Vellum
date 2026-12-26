@@ -4,12 +4,14 @@ import com.humanfactor.emf.repository.client.ChangeRecorder;
 import com.humanfactor.emf.repository.client.progress.Cancellation;
 import com.humanfactor.emf.repository.client.progress.ProgressSink;
 import com.humanfactor.emf.repository.client.workspace.ServerConnection;
+import com.humanfactor.emf.repository.clientkit.emf.EmfProjectWithFiles;
 import com.humanfactor.emf.repository.clientkit.emf.NotificationChangeRecorder;
 import com.humanfactor.emf.repository.conflict.ReservationContributor;
 import com.humanfactor.emf.repository.merge.HeadlessMergePolicy;
 import com.humanfactor.emf.repository.model.Project;
 
 import org.eclipse.emf.ecore.EPackage;
+import org.eclipse.emf.ecore.EReference;
 import org.eclipse.emf.ecore.xmi.XMIResource;
 
 import java.time.Clock;
@@ -17,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
 /**
@@ -62,6 +65,9 @@ public final class EmfWorkspace {
     /** The application's own conflict rules, given to every handle. See {@link #reserving}. */
     private final List<ReservationContributor> reservations;
 
+    /** Which lists with {@code eKeys} a merge asks about. See {@link #askingAboutDuplicatesIn}. */
+    private final Predicate<EReference> askedAbout;
+
     private EmfWorkspace(ServerConnection connection, String clientId, Clock clock,
                          Function<XMIResource, ChangeRecorder> recording, String declaredMetamodelId) {
         this(connection, clientId, clock, recording, declaredMetamodelId, ProgressSink.NONE);
@@ -70,12 +76,13 @@ public final class EmfWorkspace {
     private EmfWorkspace(ServerConnection connection, String clientId, Clock clock,
                          Function<XMIResource, ChangeRecorder> recording, String declaredMetamodelId,
                          ProgressSink progress) {
-        this(connection, clientId, clock, recording, declaredMetamodelId, progress, Cancellation.NONE, List.of());
+        this(connection, clientId, clock, recording, declaredMetamodelId, progress, Cancellation.NONE, List.of(), list -> true);
     }
 
     private EmfWorkspace(ServerConnection connection, String clientId, Clock clock,
                          Function<XMIResource, ChangeRecorder> recording, String declaredMetamodelId,
-                         ProgressSink progress, Cancellation stop, List<ReservationContributor> reservations) {
+                         ProgressSink progress, Cancellation stop, List<ReservationContributor> reservations,
+                         Predicate<EReference> askedAbout) {
         this.connection = connection;
         this.clientId = clientId;
         this.clock = clock;
@@ -84,6 +91,7 @@ public final class EmfWorkspace {
         this.progress = progress == null ? ProgressSink.NONE : progress;
         this.stop = stop == null ? Cancellation.NONE : stop;
         this.reservations = reservations;
+        this.askedAbout = askedAbout;
     }
 
     /**
@@ -104,7 +112,7 @@ public final class EmfWorkspace {
      */
     public EmfWorkspace reportingTo(ProgressSink sink) {
         return new EmfWorkspace(connection, clientId, clock, recording, declaredMetamodelId, sink, stop,
-                reservations);
+                reservations, askedAbout);
     }
 
     /**
@@ -122,7 +130,7 @@ public final class EmfWorkspace {
      */
     public EmfWorkspace stoppableBy(Cancellation cancellation) {
         return new EmfWorkspace(connection, clientId, clock, recording, declaredMetamodelId, progress,
-                cancellation, reservations);
+                cancellation, reservations, askedAbout);
     }
 
     /**
@@ -155,12 +163,40 @@ public final class EmfWorkspace {
         List<ReservationContributor> all = new ArrayList<>(reservations);
         all.addAll(List.of(rules));
         return new EmfWorkspace(connection, clientId, clock, recording, declaredMetamodelId, progress, stop,
-                List.copyOf(all));
+                List.copyOf(all), askedAbout);
+    }
+
+    /**
+     * The same workspace, whose handles ask about a duplicate key only in {@code lists}, instead of in every list whose
+     * reference declares {@code eKeys}.
+     *
+     * <p>A merge that would leave two elements of such a list with the same key, when neither user had them so, is a
+     * conflict to decide. An application that has a check of its own, or whose policy is only to warn, leaves those lists
+     * out: both users' edits then merge, duplicate and all, and the merge says nothing about it.
+     *
+     * <pre>{@code
+     * // This application reports a duplicate itself; only a badge number is worth stopping a merge for.
+     * EmfWorkspace.of(conn).askingAboutDuplicatesIn(list -> list == StaffPackage.Literals.DEPT__BADGES);
+     * }</pre>
+     *
+     * <p>{@code lists} is given each reference that has keys, and is asked again at every merge, preview and
+     * {@link EmfWorkspaceProject#conflicts()}, so its answer may depend on something that changes, such as a setting. The
+     * last call on this builder wins.
+     *
+     * <p>It is about this client's questions and nothing else. A server that refuses metamodel violations still refuses a
+     * commit that introduces a duplicate, so on such a project a list left out here lets a user merge into a commit that
+     * is refused until one of the two is changed. A key declared by a {@code FeatureConflictPolicy} or in the project's
+     * settings is a separate rule, and this does not turn it off.
+     */
+    public EmfWorkspace askingAboutDuplicatesIn(Predicate<EReference> lists) {
+        return new EmfWorkspace(connection, clientId, clock, recording, declaredMetamodelId, progress, stop,
+                reservations, Objects.requireNonNull(lists, "lists"));
     }
 
     /** {@code handle}, with this workspace's conflict rules installed before anything syncs through it. */
     private EmfWorkspaceProject ruled(EmfWorkspaceProject handle) {
         handle.sync().controller().withReservations(reservations.toArray(new ReservationContributor[0]));
+        ((EmfProjectWithFiles) handle.space().project()).askAboutDuplicatesIn(askedAbout);
         return handle;
     }
 
@@ -206,7 +242,8 @@ public final class EmfWorkspace {
         // With progress and stop carried over: this used to drop both, so reportingTo(sink).recordedBy(r)
         // reported nothing, which the fluent shape gives a caller no reason to expect.
         return new EmfWorkspace(connection, clientId, clock,
-                Objects.requireNonNull(recording, "recording"), declaredMetamodelId, progress, stop, reservations);
+                Objects.requireNonNull(recording, "recording"), declaredMetamodelId, progress, stop,
+                reservations, askedAbout);
     }
 
     /**
@@ -234,7 +271,8 @@ public final class EmfWorkspace {
      * does not.
      */
     public EmfWorkspace declaring(String metamodelId) {
-        return new EmfWorkspace(connection, clientId, clock, recording, metamodelId, progress, stop, reservations);
+        return new EmfWorkspace(connection, clientId, clock, recording, metamodelId, progress, stop,
+                reservations, askedAbout);
     }
 
     /**
@@ -340,7 +378,7 @@ public final class EmfWorkspace {
     public CarriedAcross carryAcrossUpgrade(String projectId, EPackage oldMetamodel, EPackage metamodel, KeptCopy kept,
                                             UnaryOperator<Project> upgrade, HeadlessMergePolicy policy) {
         CarriedAcross carried = AcrossAnUpgrade.carry(connection, projectId, oldMetamodel, metamodel, kept, upgrade,
-                policy, projectId + ".xmi", clientId, clock, recording, declaredMetamodelId, progress);
+                policy, projectId + ".xmi", clientId, clock, recording, declaredMetamodelId, progress, this::ruled);
         ruled(carried.project());
         return carried;
     }

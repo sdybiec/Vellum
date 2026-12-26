@@ -63,7 +63,7 @@ final class AcrossAnUpgrade {
                                KeptCopy kept, UnaryOperator<Project> upgrade, HeadlessMergePolicy policy,
                                String resourceName, String clientId, Clock clock,
                                Function<XMIResource, ChangeRecorder> recording, String declaredMetamodelId,
-                               ProgressSink progress) {
+                               ProgressSink progress, UnaryOperator<EmfWorkspaceProject> ruled) {
         Objects.requireNonNull(upgrade, "upgrade");
         Objects.requireNonNull(policy, "policy");
         if (kept.version() == null || !kept.projectId().equals(projectId)) {
@@ -79,8 +79,9 @@ final class AcrossAnUpgrade {
         Project mine;
         InMemoryProject myFiles;
         Set<ModelElementId> edited = new LinkedHashSet<>();
-        EmfWorkspaceProject old = openOld(upTo(conn, theirs.before()), projectId, oldMetamodel, kept, resourceName,
-                clientId, clock);
+        // The workspace's own rules, as for any handle: this one's update merges the user's edits too.
+        EmfWorkspaceProject old = ruled.apply(openOld(upTo(conn, theirs.before()), projectId, oldMetamodel, kept,
+                resourceName, clientId, clock));
         try {
             if (old.dirty()) {
                 UpdateResult updated = old.update(policy);

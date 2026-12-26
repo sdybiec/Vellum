@@ -117,6 +117,16 @@ libraries may each hold a book with the same one.
 
 This differs from `keyedBy` above, which is one attribute and holds across the whole project.
 
+Not every duplicate is worth stopping a merge for. A desktop application can say which keyed lists its merges ask about;
+in the others, both edits merge:
+
+```java
+EmfWorkspace.of(conn).askingAboutDuplicatesIn(list -> list == LibraryPackage.Literals.LIBRARY__BOOKS);
+```
+
+The choice is asked for again at each merge, so it can follow a setting. It changes only what this application asks. A
+project that refuses metamodel violations still refuses the commit, until one of the two elements is changed.
+
 ## Conflict rules of your own
 
 Some rules are about your domain rather than a feature. Say only one document may be published at a time: two people

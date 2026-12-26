@@ -3,7 +3,8 @@
 *For anyone deciding whether Vellum should honour the keys a metamodel declares on a reference, and where.*
 
 **Status:** built, 2026-12-24: the schema field and commit validation (§8), and the merge's check (§9); the older key
-rule was then brought into line on unset keys (§5). It revisits one verdict in
+rule was then brought into line on unset keys (§5). Since 2026-12-26 an application can choose which lists the merge
+asks about (§10). It revisits one verdict in
 [metamodel-aware-merging.md](metamodel-aware-merging.md) §8, which declined a `key` field for the conformance schema,
 and it is written against [ADR 0021](../adr/0021-the-boundary-of-the-conformance-schema.md)'s rule for admitting one.
 
@@ -285,3 +286,31 @@ live model has an index for it; that was not measured.
 - Rejecting an edit can expose a duplicate among one's own (§4.3). Validation finds it; nothing asks.
 - A client that merges a plain project and is given no schema still merges into a duplicate: the CLI, the server's edit
   sessions, and any Java client that builds a `Merger` itself.
+
+## 10. Which lists a merge asks about (2026-12-26)
+
+§9's question was not optional: a list with `eKeys` was asked about in every merge of a live model. An application with a
+policy of its own could not keep it. Bindery lets a model or a project say that a duplicate is only a warning, or allowed,
+and there Vellum's question would stop a merge that the policy lets through. Where the policy does ask, the user would be
+asked twice.
+
+`EmfWorkspace.askingAboutDuplicatesIn(Predicate<EReference>)` says which lists to ask about. The default is all of them, so
+nothing changes for a caller that does not use it.
+
+**It filters the keys, not the conflicts.** The choice is applied where a live model answers `Project.keyFacts`. The sync,
+the conflict inbox, a preview and a resolve all read it there, so they cannot disagree about what is asked. A merge in which
+nothing is asked about does not run the scratch pass either.
+
+**It is asked again at every merge**, because the answer may come from a project's settings, which an update can change.
+
+**It does not reach the server.** What a refusing project accepts is the project's own setting. A client that leaves a list
+out there merges into a commit that is refused until one of the two elements is changed, which is §4's trap, now by choice.
+The method's documentation says so.
+
+**A gap found on the way.** `carryAcrossUpgrade` merges the user's edits with what was committed before the upgrade, in a
+handle it opens itself, and that handle had none of the workspace's rules. Rules added with `reserving` were not applied
+there either. Both are now.
+
+**What this cannot say.** The workbench and the browser still ask about every keyed list. In the browser the engine may run
+in a worker, which cannot be given a function, so the choice has to be sent there as data. That waits for the browser's
+half of the policy that needs it.

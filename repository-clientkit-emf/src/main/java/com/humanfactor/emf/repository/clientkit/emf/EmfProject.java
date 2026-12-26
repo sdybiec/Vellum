@@ -26,6 +26,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * A write-through EMF-backed {@link Project} (spec §4.1, §6.1): the model lives in a real
@@ -95,6 +97,9 @@ public final class EmfProject implements Project {
 
     /** Whether {@link #reserve} leaves new objects out of the resource for now; see {@link #deferRoots}. */
     private boolean rootsDeferred;
+
+    /** Which lists that have keys a merge asks about; see {@link #askAboutDuplicatesIn}. */
+    private Predicate<EReference> askedAbout = list -> true;
 
     public EmfProject(XMIResource resource, EPackage metamodel) {
         this.resource = resource;
@@ -619,9 +624,18 @@ public final class EmfProject implements Project {
         return f instanceof EReference reference && reference.isContainment();
     }
 
+    /** The lists whose {@code eKeys} a merge asks about: every one, unless {@link #askAboutDuplicatesIn} chose. */
     @Override
     public KeyFacts keyFacts() {
-        return EmfKeys.of(List.of(metamodel), resource.getResourceSet());
+        return EmfKeys.of(List.of(metamodel), resource.getResourceSet(), askedAbout);
+    }
+
+    /**
+     * Chooses which lists a merge asks about when it would leave two of their elements with the same {@code eKeys}.
+     * {@code EmfWorkspace.askingAboutDuplicatesIn} says what that means; it calls this for each handle.
+     */
+    public void askAboutDuplicatesIn(Predicate<EReference> lists) {
+        askedAbout = Objects.requireNonNull(lists, "lists");
     }
 
 
