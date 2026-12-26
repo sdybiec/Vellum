@@ -23,6 +23,7 @@ import com.vellum.workbench.ui.session.RepositorySession;
 import com.vellum.workbench.ui.session.SavedServer;
 import com.vellum.workbench.ui.session.SavedServerRegistry;
 import com.vellum.workbench.ui.session.WorkbenchSession;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.eclipse.emf.common.util.URI;
 import org.eclipse.emf.ecore.resource.ResourceSet;
@@ -113,11 +114,7 @@ public class MultiServerRootsLiveTest extends WorkbenchBotTest {
         SWTBotTree tree = showViewTree("com.vellum.workbench.ui.modelRepositories");
         String labelA = "localhost:" + serverA.port();
         String labelB = "localhost:" + serverB.port();
-        // Waited for by name, not by count. The wait was `getAllItems().length >= 2`, and once, in the full suite with
-        // live models off, it was met while B's root had not yet appeared: two roots were there, one of them not B's,
-        // and the assertion below failed at 0.4 s, where three runs of this class alone pass in 1.6-2.0 s. Which root
-        // the other was is not known. A count cannot say which roots it counted; the names are what is asserted, so
-        // the names are what is waited for, and a root that never appears still fails below with the same message.
+        // Waited for by name, not by count: a count cannot say which roots it counted.
         bot.waitUntil(condition(() -> hasRoot(tree, labelA) && hasRoot(tree, labelB),
                 "the two server roots did not both appear in the Model Repositories view"));
 
@@ -146,7 +143,7 @@ public class MultiServerRootsLiveTest extends WorkbenchBotTest {
 
         // 6. Per-node Disconnect (P2/P3): disconnecting server A drops its session but KEEPS its saved root — the root
         //    stays, now labelled "(not connected)". Exercises the real DisconnectServerHandler via the command service.
-        rootItem(tree, labelA).select();
+        selectRow(() -> rootItem(tree, labelA));
         repositories.setFocus();
         onUiThread((VoidResult) () -> executeCommand("com.vellum.workbench.ui.disconnectServer"));
         bot.waitUntil(condition(() -> hasRoot(tree, labelA + "  (not connected)"),
@@ -184,16 +181,40 @@ public class MultiServerRootsLiveTest extends WorkbenchBotTest {
         return holder[0];
     }
 
-    private static void selectChild(SWTBotTree tree, String rootLabel, String childId) {
-        SWTBotTreeItem root = rootItem(tree, rootLabel);
-        root.expand();
-        for (SWTBotTreeItem child : root.getItems()) {
-            if (child.getText().contains(childId)) {
-                child.select();
-                return;
+    private void selectChild(SWTBotTree tree, String rootLabel, String childId) {
+        selectRow(() -> {
+            SWTBotTreeItem root = rootItem(tree, rootLabel);
+            root.expand();
+            for (SWTBotTreeItem child : root.getItems()) {
+                if (child.getText().contains(childId)) {
+                    return child;
+                }
             }
-        }
-        throw new AssertionError("no child " + childId + " under " + rootLabel);
+            throw new AssertionError("no child " + childId + " under " + rootLabel);
+        });
+    }
+
+    /** Finds a row and selects it, again if the view repainted in between: see {@link #rows}. */
+    private void selectRow(java.util.function.Supplier<SWTBotTreeItem> row) {
+        bot.waitUntil(new DefaultCondition() {
+            private Throwable last;
+
+            @Override
+            public boolean test() {
+                try {
+                    row.get().select();
+                    return true;
+                } catch (AssertionError | RuntimeException repaintedUnderneath) {
+                    last = repaintedUnderneath;
+                    return false;
+                }
+            }
+
+            @Override
+            public String getFailureMessage() {
+                return "the row could not be selected: " + last;
+            }
+        });
     }
 
     private static void executeCommand(String commandId) {
@@ -232,27 +253,35 @@ public class MultiServerRootsLiveTest extends WorkbenchBotTest {
         assertTrue("the project is shared", workspace.project(projectId).orElseThrow().state().isOnServer());
     }
 
-    private static boolean hasRoot(SWTBotTree tree, String label) {
-        for (SWTBotTreeItem root : tree.getAllItems()) {
-            if (root.getText().contains(label)) {
-                return true;
+    /**
+     * The tree's roots, each with its children's texts, read in <b>one</b> visit to the display thread.
+     *
+     * <p>Through SWTBot it is a visit for the items and another for each text. The view repaints when the listing it runs
+     * in the background arrives, which disposes every item, and the text of a disposed item is the empty string, not an
+     * error. A repaint in between therefore read as a root that was not there. It failed this test twice, each time an
+     * instant after the wait above it had seen both roots.
+     */
+    private static java.util.Map<String, List<String>> rows(SWTBotTree tree) {
+        java.util.Map<String, List<String>> rows = new java.util.LinkedHashMap<>();
+        onUiThread((VoidResult) () -> {
+            for (org.eclipse.swt.widgets.TreeItem root : tree.widget.getItems()) {
+                List<String> children = new java.util.ArrayList<>();
+                for (org.eclipse.swt.widgets.TreeItem child : root.getItems()) {
+                    children.add(child.getText());
+                }
+                rows.put(root.getText(), children);
             }
-        }
-        return false;
+        });
+        return rows;
+    }
+
+    private static boolean hasRoot(SWTBotTree tree, String label) {
+        return rows(tree).keySet().stream().anyMatch(root -> root.contains(label));
     }
 
     private static boolean rootHasChild(SWTBotTree tree, String rootLabel, String childId) {
-        for (SWTBotTreeItem root : tree.getAllItems()) {
-            if (root.getText().contains(rootLabel)) {
-                root.expand();
-                for (SWTBotTreeItem child : root.getItems()) {
-                    if (child.getText().contains(childId)) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        return rows(tree).entrySet().stream().anyMatch(root -> root.getKey().contains(rootLabel)
+                && root.getValue().stream().anyMatch(child -> child.contains(childId)));
     }
 
     private static DefaultCondition condition(BooleanSupplier test, String failure) {

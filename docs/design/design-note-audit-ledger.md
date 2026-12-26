@@ -49883,3 +49883,27 @@ none ran on the three together. This commit changes version strings only; its pu
 combination, and a rehearsal of the release workflow runs before the release is started.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 56 ledger entries ago.
+
+## 2026-12-26 — Why `MultiServerRootsLiveTest` lost a root it had just seen
+
+It failed on `main` at `70219acf`, at 0.4 s, with *"a root for server A"*, on the line after a wait that had seen both roots.
+On 2026-11-27 it failed the same way over server B. That entry changed the wait to name both roots, and left the cause open.
+The wait was not the cause.
+
+**The test read the tree in two hops.** `getAllItems()` is one visit to the display thread and each `getText()` is another.
+The view renders its roots at once and again when its background listing arrives, and a repaint disposes every item. SWTBot
+answers a disposed item's text with an empty string rather than an error, so a repaint in between read as a missing root. The
+wait passed on the first rendering and the assertion straddled the second.
+
+**Reproduced, both ways.** With a repaint forced between the hops, both held items are disposed, both texts are empty, root A
+is not found, and reading again finds it. Unforced, over 3,000 repaints read at staggered moments, the two hops missed the
+root 54 times, and one visit reading items and texts together missed it 0 times. A first attempt of 400 without the stagger
+missed none, which would have looked like a refutation.
+
+The test reads in one visit now, 0 misses of 3,000, and selects a row again if it was repainted while being looked up. The
+product was right throughout: the tree is never without its roots, since a repaint is one turn of the display thread.
+
+**What it does not say.** Some fifteen other workbench tests read trees in two hops. Most do so inside a wait, which asks again and
+so hides it, and none was changed or checked one by one.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 57 ledger entries ago.
