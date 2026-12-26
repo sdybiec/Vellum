@@ -99,6 +99,7 @@ async function after(cfg: Cfg) {
   const first = await endpoint.checkoutVersion(cfg.clean, rows[0]!.id);
   const versions = {
     metamodels: rows.map((row) => row.metamodel ?? null),
+    stored: rows.map((row) => [row.operations, row.hasSnapshot]),
     first: (first.project as { elements: Array<{ attributes: unknown }> }).elements[0]!.attributes,
   };
 

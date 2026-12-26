@@ -49907,3 +49907,24 @@ product was right throughout: the tree is never without its roots, since a repai
 so hides it, and none was changed or checked one by one.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 57 ledger entries ago.
+
+## 2026-12-26 — The in-memory test server lists an upgrade as stored whole
+
+A server stores a model upgrade as a version with its whole state and no operations, and its history row says so:
+`operations` 0, `hasSnapshot` true. `MemoryVellumServer` said `hasSnapshot` only of a project's first version, so its row for an
+upgrade described a version with nothing to read it from, which no server lists. Bindery recognizes an upgrade in a history by
+exactly those two fields, passed against a real server and failed against this one, and worked around it in its own tests.
+
+The row says `true` for an upgrade now. The other rows are unchanged: this server takes no periodic snapshots, so an ordinary
+commit still says `false`, as a server's does between snapshots.
+
+**Checked on both servers.** The testkit's own test pins the rows across an upgrade. The live model-upgrade tier reads the same
+two fields from a real server, in the check that already read the rows' metamodels, so the count is unchanged.
+
+**Falsified by hand.** With the change reverted, the testkit's test fails. With the expected row in the live tier changed, that
+check fails.
+
+**What it does not say.** Nothing on the wire marks a version as an upgrade; a client infers it. An ordinary empty commit that
+falls on a periodic snapshot has the same two fields.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 58 ledger entries ago.

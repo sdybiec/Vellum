@@ -60,7 +60,9 @@ const checks = [
   ["clean: an edit in the new model commits, and the server holds it",
     after.commit.status === "COMMITTED" && eq(after.server, { version: after.commit.version, book: { name: s("after") } })],
   ["history: each version names the metamodel it is in, the old one before the upgrade and the new one from it on",
-    eq(after.versions.metamodels, [OLD, NEW, NEW, NEW])],
+    eq(after.versions.metamodels, [OLD, NEW, NEW, NEW]) &&
+    // An upgrade is listed whole and with no operations, which MemoryVellumServer copies.
+    eq(after.versions.stored, [[0, true], [0, true], [1, false], [1, false]])],
   ["history: the version from before the upgrade still reads in the old model", eq(after.versions.first, { title: s("EMF") })],
   ["edited: update, preview and commitWithRebase are all refused as model-upgraded",
     after.refusals.length === 3 && after.refusals.every((r) => r?.reason === "model-upgraded")],

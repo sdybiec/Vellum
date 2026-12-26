@@ -342,7 +342,7 @@ export class MemoryVellumServer implements SyncEndpoint {
 
   /**
    * Upgrades the project to another metamodel, as an operator's `migrate` does: a new version of `branch` whose content
-   * is `state` and which lists no operations. From then on an update from any earlier version is refused with the
+   * is `state` and which lists no operations, stored whole (`hasSnapshot`). From then on an update from any earlier version is refused with the
    * reason `model-upgraded`, so a workspace without uncommitted edits reloads itself and one with them reports it.
    * The project's stored metamodel content and conformance schema were the old metamodel's and are dropped; upload or
    * {@link govern} by the new ones. Returns the new version.
@@ -552,7 +552,8 @@ export class MemoryVellumServer implements SyncEndpoint {
         id: entry.version,
         branch: entry.branch,
         operations: entry.operations.length,
-        hasSnapshot: entry.previous === null,
+        // An upgrade is stored whole: it lists no operations, so nothing else would lead to its state.
+        hasSnapshot: entry.previous === null || this.upgrades.has(entry),
         tags: [...tags].filter(([, v]) => v === entry.version).map(([name]) => name),
       };
       const message = (entry.log as { message?: unknown } | null)?.message;
