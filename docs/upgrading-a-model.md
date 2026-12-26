@@ -81,6 +81,13 @@ upgrade-6f1c… upgrade:library-2 COMPLETED 3/3 (completed 3 items)
 
 `job-cancel` stops it between two projects.
 
+### On the admin page
+
+The admin port's web page does the same, for an operator who signs in to it. Under **Model upgrade**, choose the upgrade and
+name projects one per line, or none for every one that needs it. **Preview** shows section 2's findings as a table, and only
+then can **Upgrade** be pressed, for the projects the preview found ready. The backup is on unless you untick it. Progress,
+and why a run failed, are under **Jobs**. **Project maintenance** lists the closed projects, and closes or opens one.
+
 ## If it stops
 
 - **It failed on a project**: that project is unchanged and open, and so are those after it. `jobs` says why.

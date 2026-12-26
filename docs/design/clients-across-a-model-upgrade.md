@@ -152,8 +152,10 @@ The operator's guide is [Upgrade a model](../upgrading-a-model.md). What the bui
   branch in memory where keeping the results would hold them all.
 - **The dry run says whether the upgrade is repeatable**, since §4 refuses to carry edits across one that is not, and an
   operator can still have it fixed then.
+- **The admin page runs an upgrade only after a preview of the same projects**, and only on those the preview found ready, so
+  what an operator read is what runs. The API does not ask for that: a script may have its own reasons.
 - **The backup is of the whole store**, which is what the backup tool makes, and is read back before anything is changed.
 
 **What it does not do.** The packaged server has no validator for metamodels, so its dry run does not check the result
-against the new one, and says so. The admin web page has no buttons for any of this. Users are told when they commit, not
+against the new one, and says so. Users are told when they commit, not
 when the project closes.

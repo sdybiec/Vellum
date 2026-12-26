@@ -11,7 +11,7 @@ that closes ADR 0015 phase 2.
 > trade-off being preserved — only a number nobody had checked.
 
 All the runners share the {@link ./harness.mjs} scaffolding (build assets → launch the real server → serve one origin →
-Chromium), in three families:
+Chromium), in four families:
 
 - **Engine-direct** — drive the transpiled `WorkspaceHost`/facade straight: `run-live-loop.mjs` (the single-actor
   exercise, below), `run-project-settings.mjs` (a project's reserved settings model, docs/design/reserved-settings-model.md:
@@ -19,6 +19,8 @@ Chromium), in three families:
   workspaces, docs/design/clients-across-a-model-upgrade.md: one reloads itself, one keeps its edit; its server is the
   packaged one run through `UpgradableServer.java`, which registers a migration), `run-wb.mjs` (**Tier WB** — multi-actor over OPFS/IndexedDB/workers, see
   [Tier WB](#tier-wb--multi-actor-real-browser-torture)), and `run-wc.mjs` (**Tier WC** — separate Chromium processes).
+- **Operator console** — `run-operator-console.mjs`: the server's own admin page (`admin-ui.html`) on the admin port,
+  closing and opening a project and previewing and running a model upgrade, over the same `UpgradableServer.java`.
 - **Example SPA (through its UI)** — `run-spa-live.mjs` (proxy) and `run-spa-server-ui.mjs` (server-serves-UI), plus the
   multi-client `run-spa-two-client.mjs` (live auto-update), `run-spa-conflict.mjs` (same-attribute conflict), and
   `run-spa-presence.mjs` (two-user "also here" peer visibility).

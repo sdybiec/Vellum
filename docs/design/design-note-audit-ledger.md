@@ -49785,3 +49785,30 @@ tests pass on the result. This commit changes version strings only. The pull req
 rehearsal of the release workflow runs before the release is started.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 52 ledger entries ago.
+
+## 2026-12-26 — The operator console closes projects and runs model upgrades
+
+The admin page gained two panels over routes 1.6.0 already had: project maintenance and model upgrade. No Java changed.
+
+**The page had never been driven in a browser.** Its only tests asked the server whether it served the file. The new tier,
+`run-operator-console.mjs`, signs in, closes and opens a project, and previews and runs an upgrade, on the packaged server
+with migrations registered. It judges outcomes on the repository port: the commit that is refused, the feature that is
+renamed, the backup file that is there. 31 checks, and the gate's 67th check.
+
+**What building it settled.**
+
+- *A job is silent after its start.* It publishes one event, and the upgrade closes and opens its projects without any, so a
+  page that waits for events shows a run that never ends. While a job is active the page asks every two seconds.
+- *The jobs table never showed why a job failed*, though the route has always sent it. It does now, with the job's target.
+- *Upgrade needs a preview*, of the same projects, with nothing failing in it, and runs on the ones it found ready. That is
+  the page's rule and not the API's. Any change to the choice forgets the preview, including one still on its way.
+- *Opening a project that an upgrade closed* asks a different question from opening any other, since it may be half done.
+
+**Falsified by hand**, by replacing the page inside the server's jar: without the polling, with the failure text written into
+the page unescaped, and with a failing preview left runnable, the tier fails each time and names it. The first of the three
+passed at first: every upgrade in the test was over before the page looked once. One of them takes seconds now.
+
+**What it does not say.** It ran one node over an in-memory store. A half-done project, and an upgrade that takes minutes, are
+covered at the server and not here.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 53 ledger entries ago.
