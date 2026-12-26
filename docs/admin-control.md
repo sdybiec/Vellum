@@ -229,7 +229,10 @@ confirmation), warns that it is irreversible, and surfaces the `409` if the tena
 that spells out the "no commit in flight" precondition) reclaims a leaked reservation, reporting the capacity
 released. The **project-access (ACL)** panel lists a project's grants, grants or updates a user's role from a
 picker, and revokes per row — the permission-administration surface, enforced on the next commit and (over a
-shared ACL) fleet-wide. The **audit-trail** panel reads the recent admin-action history (newest first) and
+shared ACL) fleet-wide. The **project-maintenance** panel lists the projects closed to changes, by whom and why, and
+closes or opens one. The **model-upgrade** panel previews an upgrade on every branch, and then runs it on the projects the
+preview listed; the API needs no preview first, the console does ([Upgrade a model](upgrading-a-model.md)). The
+**audit-trail** panel reads the recent admin-action history (newest first) and
 refreshes live as actions occur — over a durable log, the whole fleet's trail from any node. Observability
 stays in Grafana (PROD-08); the console is the *control* pane, and links out for dashboards.
 
@@ -238,7 +241,8 @@ header-authenticated fetch-stream (the session stays in `X-Session-Id`, not the 
 publishes an `AdminEvent` hint on each command to an `AdminEventBus`; the endpoint fans those to open streams,
 and the console **re-pulls authoritative state** on each (the same hint-then-pull model as `VersionEvent`), so
 a lost or coalesced event self-heals. A **● live** indicator shows the stream is connected; on drop it
-reconnects, and absent a wired bus the console simply keeps working via manual refresh. The SSE handler runs
+reconnects, and absent a wired bus the console simply keeps working via manual refresh. A running job publishes its start
+and nothing after it, so while one is active the console asks for the jobs every two seconds. The SSE handler runs
 on the server's worker pool so a held-open stream never starves other requests.
 
 The bus has two implementations behind the one interface: `InMemoryAdminEventBus` (per-node, single JVM) and

@@ -33,7 +33,7 @@
     .panel h2 { font-size: 14px; margin: 0 0 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     label { font-size: 13px; color: var(--muted); }
-    input {
+    input, select, textarea {
       background: var(--bg); border: 1px solid var(--line); color: var(--ink);
       border-radius: 7px; padding: 8px 10px; font: inherit; min-width: 0;
     }
@@ -115,12 +115,62 @@
 
     <!-- Jobs -->
     <section class="panel hidden" id="jobsPanel">
-      <h2>Campaigns</h2>
+      <h2>Jobs</h2>
       <div class="row" style="margin-bottom:10px"><button onclick="refreshJobs()">Refresh</button></div>
       <div class="scroll"><table id="jobsTable">
         <thead><tr><th>ID</th><th>Type</th><th>Status</th><th>Progress</th><th></th></tr></thead>
         <tbody></tbody>
       </table></div>
+      <p class="note">Campaigns and model upgrades. Cancelling stops a job between two projects, never inside one.</p>
+    </section>
+
+    <!-- Project maintenance -->
+    <section class="panel hidden" id="maintenancePanel">
+      <h2>Project maintenance</h2>
+      <datalist id="projectIds"></datalist>
+      <div class="scroll"><table id="maintenanceTable">
+        <thead><tr><th>Closed project</th><th>Reason</th><th>Closed by</th><th>Since</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div class="row" style="margin-top:10px">
+        <label for="maintProject">Close</label>
+        <input id="maintProject" placeholder="project id" list="projectIds">
+        <input id="maintReason" placeholder="reason, shown to its users" style="flex:1">
+        <button id="maintBtn" onclick="enterMaintenance()">Close to changes</button>
+        <button onclick="refreshMaintenance()">Refresh</button>
+      </div>
+      <p class="note">A closed project refuses commits, new branches and metamodel uploads on every node, and
+        <strong>goes on answering reads</strong>. Its users keep their uncommitted changes and can commit once it is open
+        again. An upgrade closes and opens its projects itself.</p>
+    </section>
+
+    <!-- Model upgrade -->
+    <section class="panel hidden" id="upgradePanel">
+      <h2>Model upgrade</h2>
+      <div class="row" style="margin-bottom:10px">
+        <label for="migrationSelect">Upgrade</label>
+        <select id="migrationSelect" onchange="onUpgradeInput()"></select>
+        <button onclick="loadMigrations()">Refresh</button>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <label for="upgradeProjects">Projects</label>
+        <textarea id="upgradeProjects" rows="2" style="flex:1" oninput="onUpgradeInput()"></textarea>
+        <button class="primary" id="previewBtn" onclick="previewUpgrade()">Preview</button>
+      </div>
+      <div class="scroll hidden" id="previewBox"><table id="previewTable">
+        <thead><tr><th>Project</th><th>Branch</th><th>Result</th><th>Elements</th><th>What changes</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div class="row" style="margin-top:10px">
+        <input id="upgradeBackup" type="checkbox" checked>
+        <label for="upgradeBackup">Back up the whole store first, and check the backup</label>
+        <button class="danger" id="upgradeBtn" onclick="startUpgrade()" disabled>Upgrade</button>
+        <span id="upgradeInfo" class="muted"></span>
+      </div>
+      <p class="note">Preview runs the upgrade on every branch and <strong>writes nothing</strong>. Upgrade then runs on the
+        projects the preview listed: it closes them to changes, backs up, upgrades every branch and opens them again, as a
+        job you can follow above. A project left with only some branches upgraded stays closed; run the same upgrade again to
+        finish it. Ask users to commit first: changes that conflict with earlier commits can't be carried across.</p>
     </section>
 
     <!-- Tenants -->
@@ -379,6 +429,7 @@
     function onAdminEvent(ev) {
       if (ev.kind === 'node') refreshNode();
       else if (ev.kind === 'job') refreshJobs();
+      else if (ev.kind === 'project') refreshMaintenance();
       else if (ev.kind === 'tenant') { if (document.getElementById('tenantId').value.trim()) lookupTenant(); }
       else if (ev.kind === 'snapshot') {
         if (document.getElementById('snapProject').value.trim() === ev.target) lookupSnapshot();
@@ -403,18 +454,18 @@
       document.getElementById('who').textContent = 'signed in as ' + r.json.username;
       document.getElementById('logoutBtn').classList.remove('hidden');
       document.getElementById('loginPanel').classList.add('hidden');
-      ['nodePanel', 'jobsPanel', 'tenantPanel', 'snapshotPanel', 'quotaPanel', 'configPanel', 'aclPanel', 'auditPanel', 'backupPanel'].forEach(id => document.getElementById(id).classList.remove('hidden'));
-      renderNodeSelect(); refreshNode(); refreshJobs(); loadQuotas(); loadConfig(); refreshAudit(); subscribeEvents();
+      ['nodePanel', 'jobsPanel', 'maintenancePanel', 'upgradePanel', 'tenantPanel', 'snapshotPanel', 'quotaPanel', 'configPanel', 'aclPanel', 'auditPanel', 'backupPanel'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+      renderNodeSelect(); refreshNode(); refreshJobs(); loadProjectIds(); refreshMaintenance(); loadMigrations(); loadQuotas(); loadConfig(); refreshAudit(); subscribeEvents();
     }
 
     function logout() {
-      session = null; currentTenant = null;
+      session = null; currentTenant = null; clearTimeout(jobsTimer); jobsActive = false;
       if (eventsAbort) eventsAbort.abort();
       setLive(false);
       document.getElementById('who').textContent = '';
       document.getElementById('logoutBtn').classList.add('hidden');
       document.getElementById('loginPanel').classList.remove('hidden');
-      ['nodePanel', 'jobsPanel', 'tenantPanel', 'snapshotPanel', 'quotaPanel', 'configPanel', 'aclPanel', 'auditPanel', 'backupPanel'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      ['nodePanel', 'jobsPanel', 'maintenancePanel', 'upgradePanel', 'tenantPanel', 'snapshotPanel', 'quotaPanel', 'configPanel', 'aclPanel', 'auditPanel', 'backupPanel'].forEach(id => document.getElementById(id).classList.add('hidden'));
     }
 
     async function refreshNode() {
@@ -437,17 +488,32 @@
       toast('draining ' + label, 'good'); refreshNode();
     }
 
+    // A running job announces its start and nothing after it, so while one is active the console asks again.
+    let jobsTimer = null, jobsActive = false;
+    function followJobs(jobs) {
+      const active = jobs.some(j => !['COMPLETED', 'FAILED', 'CANCELLED'].includes(j.status));
+      clearTimeout(jobsTimer);
+      if (active) jobsTimer = setTimeout(refreshJobs, 2000);
+      // An upgrade closes and opens its projects as it goes, and leaves its outcome in the audit trail.
+      if (active || jobsActive) refreshMaintenance();
+      if (!active && jobsActive) refreshAudit();
+      jobsActive = active;
+    }
+
     async function refreshJobs() {
       const r = await api('/admin/jobs', 'GET');
+      if (!session) return; // signed out while it was asked
       if (r.status !== 200) { fail(r); return; }
+      followJobs(r.json.jobs || []);
       const body = document.querySelector('#jobsTable tbody');
       body.innerHTML = '';
       const jobs = r.json.jobs || [];
-      if (jobs.length === 0) { body.innerHTML = '<tr><td colspan="5" class="muted">no campaigns</td></tr>'; return; }
+      if (jobs.length === 0) { body.innerHTML = '<tr><td colspan="5" class="muted">no jobs</td></tr>'; return; }
       for (const j of jobs) {
         const tr = document.createElement('tr');
         const terminal = ['COMPLETED', 'FAILED', 'CANCELLED'].includes(j.status);
-        tr.innerHTML = '<td class="mono">' + esc(j.id) + '</td><td>' + esc(j.type) + '</td>' +
+        tr.innerHTML = '<td class="mono">' + esc(j.id) + '</td><td>' + esc(j.type) +
+          '<div class="note">' + esc(j.target || '') + (j.detail ? ' — ' + esc(j.detail) : '') + '</div></td>' +
           '<td><span class="chip ' + (j.status === 'RUNNING' ? 'ok' : (j.status === 'FAILED' ? 'danger' : '')) + '">' +
           esc(j.status) + (j.cancelRequested ? ' (cancelling)' : '') + '</span></td>' +
           '<td class="mono">' + j.completed + '/' + j.total + '</td><td></td>';
@@ -461,10 +527,180 @@
     }
 
     async function cancelJob(id) {
-      if (!confirm('Request cancellation of campaign ' + id + '?')) return;
+      if (!confirm('Request cancellation of job ' + id + '?')) return;
       const r = await api('/admin/jobs/' + encodeURIComponent(id) + '/cancel', 'POST');
       if (r.status !== 200) { fail(r); return; }
       toast('cancel requested for ' + id, 'good'); refreshJobs();
+    }
+
+    // The subsystem may not be wired on this node: say so where the answer would be, rather than in a toast at sign-in.
+    function rowOf(table, text) {
+      const body = document.querySelector('#' + table + ' tbody');
+      body.innerHTML = '<tr><td class="muted" colspan="5"></td></tr>';
+      body.querySelector('td').textContent = text;
+    }
+
+    async function loadProjectIds() {
+      const r = await api('/admin/projects?limit=200', 'GET');
+      if (r.status !== 200) return; // only suggestions
+      const list = document.getElementById('projectIds');
+      list.innerHTML = '';
+      for (const p of r.json.projects || []) {
+        const o = document.createElement('option'); o.value = p.project; list.appendChild(o);
+      }
+    }
+
+    async function refreshMaintenance() {
+      const r = await api('/admin/maintenance', 'GET');
+      if (!session) return;
+      if (r.status === 501) { rowOf('maintenanceTable', 'not configured on this node'); return; }
+      if (r.status !== 200) { fail(r); return; }
+      const closed = r.json.projects || [];
+      if (closed.length === 0) { rowOf('maintenanceTable', 'every project is open'); return; }
+      const body = document.querySelector('#maintenanceTable tbody');
+      body.innerHTML = '';
+      for (const m of closed) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td class="mono">' + esc(m.project) + '</td><td>' + esc(m.reason) + '</td><td>' + esc(m.enteredBy) +
+          '</td><td>' + esc(new Date(m.enteredAt).toLocaleString()) + '</td><td></td>';
+        const btn = document.createElement('button');
+        btn.textContent = 'Open'; btn.onclick = () => exitMaintenance(m);
+        tr.lastElementChild.appendChild(btn);
+        body.appendChild(tr);
+      }
+    }
+
+    async function enterMaintenance() {
+      const project = document.getElementById('maintProject').value.trim();
+      if (!project) { toast('project id required', 'err'); return; }
+      if (!confirm('Close ' + project + ' to changes? Its users can read and update, but not commit, until you open it.')) return;
+      const r = await api('/admin/maintenance/' + encodeURIComponent(project) + '/enter', 'POST',
+        { reason: document.getElementById('maintReason').value.trim() });
+      if (r.status !== 200) { fail(r); return; }
+      toast(r.json.changed ? project + ' is closed to changes' : project + ' was closed already; its reason stays', 'good');
+      document.getElementById('maintProject').value = ''; document.getElementById('maintReason').value = '';
+      refreshMaintenance();
+    }
+
+    async function exitMaintenance(m) {
+      const byUpgrade = String(m.enteredBy).startsWith('upgrade ');
+      if (!confirm(byUpgrade
+        ? 'An upgrade closed ' + m.project + ', and it may be running, or have upgraded only some of its branches. ' +
+          'Running the same upgrade again finishes and opens it. Open it to changes anyway?'
+        : 'Open ' + m.project + ' to changes?')) return;
+      const r = await api('/admin/maintenance/' + encodeURIComponent(m.project) + '/exit', 'POST');
+      if (r.status !== 200) { fail(r); return; }
+      toast(m.project + ' is open', 'good'); refreshMaintenance();
+    }
+
+    // --- Model upgrade: a preview lists the projects, and only what it listed can then be upgraded. ---
+    let migrations = [], previewed = null, previewRun = 0;
+
+    async function loadMigrations() {
+      const r = await api('/admin/migrations', 'GET');
+      const sel = document.getElementById('migrationSelect'), kept = sel.value;
+      migrations = r.status === 200 ? (r.json.migrations || []) : [];
+      if (r.status !== 200 && r.status !== 501) fail(r);
+      sel.innerHTML = '';
+      for (const m of migrations) {
+        const o = document.createElement('option');
+        o.value = m.name;
+        // Without a target it can only run one branch at a time, with the migrate command.
+        o.disabled = !m.target;
+        o.textContent = m.name + ': ' + (m.source || 'any version') + ' → ' + (m.target || 'not stated (use migrate)');
+        sel.appendChild(o);
+      }
+      if (migrations.some(m => m.name === kept && m.target)) sel.value = kept;
+      if (migrations.length === 0) {
+        const o = document.createElement('option'); o.value = ''; o.textContent = 'none on this node'; sel.appendChild(o);
+      }
+      onUpgradeInput();
+    }
+
+    function chosenMigration() {
+      return migrations.find(m => m.name === document.getElementById('migrationSelect').value && m.target);
+    }
+    function namedProjects() {
+      return document.getElementById('upgradeProjects').value.split('\n').map(p => p.trim()).filter(p => p);
+    }
+
+    // What was previewed is no longer what is asked for: forget it, along with any preview still on its way.
+    function onUpgradeInput() {
+      previewed = null; previewRun++;
+      const m = chosenMigration();
+      document.getElementById('previewBox').classList.add('hidden');
+      document.querySelector('#previewTable tbody').innerHTML = '';
+      document.getElementById('upgradeBtn').disabled = true;
+      document.getElementById('previewBtn').disabled = !m;
+      document.getElementById('upgradeInfo').textContent = m ? 'preview it first' : '';
+      document.getElementById('upgradeProjects').placeholder = m && !m.source
+        ? 'project ids, one per line' : 'project ids, one per line; empty for every project that needs it';
+    }
+
+    function counted(label, counts) {
+      const names = Object.keys(counts || {});
+      return names.length ? [label + ' ' + names.map(n => n + ' (' + counts[n] + ')').join(', ')] : [];
+    }
+
+    async function previewUpgrade() {
+      const m = chosenMigration();
+      if (!m) return;
+      onUpgradeInput();
+      const run = previewRun, named = namedProjects();
+      document.getElementById('previewBtn').disabled = true;
+      document.getElementById('upgradeInfo').textContent = 'trying it on every branch…';
+      const r = await api('/admin/migrations/' + encodeURIComponent(m.name) + '/preview', 'POST',
+        named.length ? { projects: named } : {});
+      if (run !== previewRun) return;
+      document.getElementById('previewBtn').disabled = false;
+      if (r.status !== 200) { document.getElementById('upgradeInfo').textContent = 'preview it first'; fail(r); return; }
+      renderPreview(m.name, r.json.projects || []);
+    }
+
+    function renderPreview(name, projects) {
+      document.getElementById('previewBox').classList.remove('hidden');
+      const body = document.querySelector('#previewTable tbody');
+      body.innerHTML = '';
+      if (projects.length === 0) rowOf('previewTable', 'no project needs this upgrade');
+      const ready = [];
+      let failing = 0;
+      for (const p of projects) {
+        if (p.branches.some(b => b.state === 'FAILS')) failing++;
+        if (p.branches.some(b => b.state === 'READY')) ready.push(p.project);
+        for (const b of p.branches) {
+          const notes = b.state === 'FAILS' ? [b.problem] : b.state === 'READY' ? [
+            ...counted('no longer holds values:', b.valuesGone), ...counted('now holds values:', b.valuesNew),
+            ...(b.repeatable ? [] : ["running it twice gives different results, so users' uncommitted changes can't be carried across"]),
+            ...(b.violations === null ? ['not checked against the new metamodel: this node has no rules for it']
+              : b.violations.map(v => 'breaks a rule of the new metamodel: ' + v))] : [];
+          const tr = document.createElement('tr');
+          tr.innerHTML = '<td class="mono">' + esc(p.project) + '</td><td class="mono">' + esc(b.branch) + '</td><td><span class="chip ' +
+            ({ READY: 'ok', FAILS: 'danger' }[b.state] || '') + '">' +
+            ({ READY: 'ready', UPGRADED: 'already upgraded', FAILS: 'fails' }[b.state] || esc(b.state)) + '</span></td><td class="mono">' +
+            (b.state === 'READY' ? b.elementsBefore + ' → ' + b.elementsAfter : '') + '</td><td>' +
+            notes.map(n => '<div>' + esc(n) + '</div>').join('') + '</td>';
+          body.appendChild(tr);
+        }
+      }
+      const possible = ready.length > 0 && failing === 0;
+      previewed = possible ? { name, projects: ready } : null;
+      document.getElementById('upgradeBtn').disabled = !possible;
+      document.getElementById('upgradeInfo').textContent = failing
+        ? failing + ' project(s) would fail; leave them out, or fix the migration'
+        : ready.length ? ready.length + ' project(s) ready' : 'nothing to upgrade';
+    }
+
+    async function startUpgrade() {
+      if (!previewed) return;
+      const { name, projects } = previewed, backup = document.getElementById('upgradeBackup').checked;
+      if (!confirm('Upgrade ' + projects.length + ' project(s) with ' + name + '? They are closed to changes while it runs, ' +
+        'and applications with the old model can no longer commit to them afterwards. ' +
+        (backup ? 'The store is backed up first.' : 'NO BACKUP is made first: only go on if you have your own.'))) return;
+      const r = await api('/admin/migrations/' + encodeURIComponent(name) + '/upgrade', 'POST', { projects, backup });
+      if (r.status !== 200) { fail(r); return; }
+      toast('upgrade started: ' + r.json.job, 'good');
+      onUpgradeInput(); // its preview no longer describes the projects
+      jobsActive = true; refreshJobs();
     }
 
     function onTenantIdInput() {

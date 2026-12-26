@@ -105,7 +105,8 @@ build before a web UI; a TUI needs none of it.
    the serving node (opt-in allowlisted CORS lets one console reach the fleet). Renders `nodeReadiness` /
    `listJobs` / `tenantStatus` and posts the commands. **Real-time push** is wired too — an `AdminEventBus`
    fed by each command, streamed over operator-gated SSE (`GET /admin/events`), with the console re-pulling on
-   each hint and showing a live/reconnect indicator.
+   each hint and showing a live/reconnect indicator. Project maintenance and model upgrades followed on 2026-12-26, with
+   `run-operator-console.mjs`, the first test that drives the page in a browser.
 3. **Grafana** stays the observability pane; the UI links to the PROD-08 dashboards rather than duplicating
    them.
 4. Optionally a **TUI over `AdminCli`** as a near-zero-cost interim while (1)+(2) are built — it needs no new

@@ -707,6 +707,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm --prefix vellum-client-web/e2e run test:model-upgrade
 
+      - name: 'Live: the operator console in a real browser'
+        if: ${{ !cancelled() }}
+        run: npm --prefix vellum-client-web/e2e run test:operator-console
+
       - name: 'Adapters: Svelte + Vue bindings, offline edit → commit'
         if: ${{ !cancelled() }}
         run: npm --prefix vellum-client-web/e2e run test:adapters
