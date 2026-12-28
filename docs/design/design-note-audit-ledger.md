@@ -50016,3 +50016,22 @@ stored is not repaired or detected. An operation made of several reads asks at e
 can still see both projects; it was not tested. The five fleet cases also passed on PostgreSQL, by hand: the test that stays runs on H2.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 61 ledger entries ago.
+
+## 2026-12-28 — Vellum 1.8.0 prepared: a reused project id, and a follower to depend on
+
+`mvn -Pbump -Dnewversion=1.8.0 validate` moved every stated version from 1.7.0 to 1.8.0, and
+`java tools/ReleaseGate.java --tag v1.8.0` agrees.
+
+**A minor**: `EmfFollower` and its types, a `SubscriptionListener`, and default methods on the store and authorization
+interfaces, with nothing removed. The database gains one column (V20), so a server older than this does not start on a database
+1.8.0 has opened. It carries PRs #100 to #104.
+
+**The two fixes for a reused project id lead the release notes.** Both are access defects, and both are in every release since
+1.0.0. The notes also say what upgrading does not do: roles that a reused id already passed on stay, and content that another
+node already replaced is neither found nor repaired.
+
+**Checked.** Each of the five pull requests passed all seven jobs of CI on its own head, and `main` passed them at `08293982`,
+which holds all five. No local sweep ran on it. This commit changes version strings only; its pull request's CI runs again, and
+a rehearsal of the release workflow runs before the release is started.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 62 ledger entries ago.
