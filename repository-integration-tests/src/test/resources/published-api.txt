@@ -2307,12 +2307,14 @@ public final class com.humanfactor.emf.repository.security.AclAuthorizationStrat
   public void revoke(java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.security.Role roleOf(java.lang.String, java.lang.String);
   public java.util.Map<java.lang.String, com.humanfactor.emf.repository.security.Role> grantsFor(java.lang.String);
+  public java.util.Set<java.lang.String> forgetProject(java.lang.String);
 }
 public interface com.humanfactor.emf.repository.security.AclStore {
   public abstract com.humanfactor.emf.repository.security.Role roleOf(java.lang.String, java.lang.String);
   public abstract void put(java.lang.String, java.lang.String, com.humanfactor.emf.repository.security.Role);
   public abstract void remove(java.lang.String, java.lang.String);
   public abstract java.util.Map<java.lang.String, com.humanfactor.emf.repository.security.Role> grantsFor(java.lang.String);
+  public default void removeAll(java.lang.String);
 }
 public final class com.humanfactor.emf.repository.security.Action extends java.lang.Enum<com.humanfactor.emf.repository.security.Action> {
   public static final com.humanfactor.emf.repository.security.Action READ;
@@ -2334,6 +2336,7 @@ public interface com.humanfactor.emf.repository.security.AuthorizationStrategy {
   public default void grant(java.lang.String, java.lang.String, com.humanfactor.emf.repository.security.Role);
   public default void revoke(java.lang.String, java.lang.String);
   public default java.util.Map<java.lang.String, com.humanfactor.emf.repository.security.Role> grantsFor(java.lang.String);
+  public default java.util.Set<java.lang.String> forgetProject(java.lang.String);
 }
 public final class com.humanfactor.emf.repository.security.BasicPasswordPolicy implements com.humanfactor.emf.repository.security.PasswordPolicy {
   public com.humanfactor.emf.repository.security.BasicPasswordPolicy(int, java.util.Set<java.lang.String>);
@@ -2369,6 +2372,7 @@ public final class com.humanfactor.emf.repository.security.InMemoryAclStore impl
   public void put(java.lang.String, java.lang.String, com.humanfactor.emf.repository.security.Role);
   public void remove(java.lang.String, java.lang.String);
   public java.util.Map<java.lang.String, com.humanfactor.emf.repository.security.Role> grantsFor(java.lang.String);
+  public void removeAll(java.lang.String);
 }
 public final class com.humanfactor.emf.repository.security.InMemoryAuthenticationStrategy implements com.humanfactor.emf.repository.security.AuthenticationStrategy {
   public com.humanfactor.emf.repository.security.InMemoryAuthenticationStrategy();

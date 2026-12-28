@@ -97,4 +97,15 @@ public final class JdbcTagStore implements TagStore {
         }
         return Map.copyOf(tags);
     }
+
+    @Override
+    public void removeAll(String projectId) {
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement("DELETE FROM tags WHERE project = ?")) {
+            ps.setString(1, projectId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("removing the tags of " + projectId + " failed", e);
+        }
+    }
 }

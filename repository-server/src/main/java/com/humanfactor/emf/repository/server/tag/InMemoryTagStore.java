@@ -29,4 +29,9 @@ public final class InMemoryTagStore implements TagStore {
         Map<String, VersionId> tags = byProject.get(projectId);
         return tags == null ? Map.of() : Map.copyOf(tags);
     }
+
+    @Override
+    public void removeAll(String projectId) {
+        byProject.remove(projectId);
+    }
 }

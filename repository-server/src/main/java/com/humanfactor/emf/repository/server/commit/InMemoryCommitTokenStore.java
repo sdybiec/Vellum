@@ -33,4 +33,9 @@ public final class InMemoryCommitTokenStore implements CommitTokenStore {
     public void record(String projectId, CommitToken token, VersionId versionId) {
         byProject.computeIfAbsent(projectId, k -> new ConcurrentHashMap<>()).putIfAbsent(token, versionId);
     }
+
+    @Override
+    public void forgetProject(String projectId) {
+        byProject.remove(projectId);
+    }
 }

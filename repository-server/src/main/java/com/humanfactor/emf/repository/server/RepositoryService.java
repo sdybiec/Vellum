@@ -343,6 +343,7 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
     public Version share(String projectId, Project initial, LogMessage log, String metamodelId, String contentType,
                          String containmentFeatures) {
         Version root = engine.share(projectId, initial, log);
+        forgetFormerProject(projectId);
         if (metamodelId != null) {
             engine.provider().setMetamodel(projectId, metamodelId);
             engine.provider().setVersionMetamodel(projectId, root.id(), metamodelId); // the root's, as every commit's
@@ -1579,9 +1580,10 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
         return engine.projects();
     }
 
-    /** Removes an entire project — its versions, branches, and registration. */
+    /** Removes an entire project — its versions, branches, tags, commit tokens and registration. */
     public void deleteProject(String projectId) {
         engine.deleteProject(projectId);
+        forgetFormerProject(projectId);
         if (maintenance != null) {
             maintenance.exit(projectId); // or a new project under this id would be born closed
         }
@@ -1612,6 +1614,30 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
         ProjectHistoryBundle.Decoded decoded = new ProjectHistoryBundle().decode(projectId, bundle);
         engine.importHistory(projectId, decoded.versions(), decoded.branches(), decoded.metamodelId(),
                 decoded.versionMetamodels(), decoded.versionCommitters());
+        forgetFormerProject(projectId);
+    }
+
+    /**
+     * Drops what is kept beside the version log under a project's id. Done when a project is deleted, and again when one
+     * is created: it may have been deleted by a server that left all this behind.
+     */
+    private void forgetFormerProject(String projectId) {
+        tags.removeAll(projectId);
+        commitTokens.forgetProject(projectId);
+        lastConformant.remove(projectId);
+    }
+
+    /**
+     * Runs {@code create}, which creates {@code projectId}, and {@code ifNew} before it unless the project exists. No other
+     * project of that id can be created in between, on any node sharing this one's commit coordinator.
+     */
+    <T> T creating(String projectId, Runnable ifNew, java.util.function.Supplier<T> create) {
+        return commitCoordinator.inCriticalSection(projectId, () -> {
+            if (!engine.provider().hasProject(projectId)) {
+                ifNew.run();
+            }
+            return create.get();
+        });
     }
 
     public Branch createBranch(String projectId, VersionId from, String name) {
