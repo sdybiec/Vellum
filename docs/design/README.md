@@ -439,7 +439,8 @@ same six-point structural contract (identity, type, features, containment, order
   snapshots. The central property is that the cache needs **no invalidation protocol at all** — history is
   append-only, so a cached version is never stale, eviction is purely for memory, and a per-node cache is
   fleet-coherent with no messaging — and that this is a property of the *data model* rather than of the cache.
-  Then the two places it is not true: retention pruning, which is housekeeping, and crypto-shred, which is not,
+  Then the three places it is not true: retention pruning, which is housekeeping; a deleted project's id used
+  again, which each node finds out by asking; and crypto-shred, which is not housekeeping,
   because the cache holds the **plaintext** behind the store's ciphertext — **a cache is a second copy, and
   every property that was true because there was one copy now has a second place to be false**. Also why the
   budget is bytes rather than entries (sizes vary ~45×, and an over-budget version is never admitted); why **a

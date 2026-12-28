@@ -102,7 +102,12 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
     // only ever one this node itself established or read. Writes are serialized by the per-project commit
     // critical section. A base that does not match -- a branch nobody validated, a changed artifact, a
     // different validator -- simply falls back to full validation, which is always correct.
-    private final Map<String, ConformanceWatermark> lastConformant = new ConcurrentHashMap<>();
+    private final Map<String, Remembered> lastConformant = new ConcurrentHashMap<>();
+
+    /** A watermark and the project it is of, since another project can come to have the id. */
+    private record Remembered(String incarnation, ConformanceWatermark watermark) {
+    }
+
     // Where FLAG's validation runs. Null is the default and means "on the committing thread", which is what
     // slices 1-4 did. Attached (ADR 0019 slice 5), the commit path resolves nothing, validates nothing and
     // hashes nothing under FLAG: it queues the version's id and returns. See ConformanceAudit for what that
@@ -1043,9 +1048,10 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
      * always correct, and a storage hiccup must not be able to fail a commit through it.
      */
     private boolean provenConformant(String projectId, VersionId base, String proof) {
-        ConformanceWatermark cached = lastConformant.get(projectId);
-        if (cached != null) {
-            return cached.proves(base, proof);
+        String incarnation = engine.incarnation(projectId);
+        Remembered cached = lastConformant.get(projectId);
+        if (cached != null && java.util.Objects.equals(incarnation, cached.incarnation())) {
+            return cached.watermark().proves(base, proof);
         }
         try {
             Optional<String[]> stored = engine.provider().conformanceWatermark(projectId);
@@ -1054,7 +1060,7 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
             }
             ConformanceWatermark durable =
                     new ConformanceWatermark(VersionId.of(stored.get()[0]), stored.get()[1]);
-            lastConformant.put(projectId, durable);
+            lastConformant.put(projectId, new Remembered(incarnation, durable));
             return durable.proves(base, proof);
         } catch (RuntimeException unreadable) {
             LOG.warn("could not read the conformance watermark for project={}; validating fully", projectId,
@@ -1074,7 +1080,8 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
         if (proof == null) {
             return; // nothing validated this commit, so there is nothing to claim
         }
-        lastConformant.put(projectId, new ConformanceWatermark(version, proof));
+        lastConformant.put(projectId,
+                new Remembered(engine.incarnation(projectId), new ConformanceWatermark(version, proof)));
         try {
             engine.provider().setConformanceWatermark(projectId, version.value(), proof);
         } catch (RuntimeException unwritable) {
@@ -1582,11 +1589,15 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
 
     /** Removes an entire project — its versions, branches, tags, commit tokens and registration. */
     public void deleteProject(String projectId) {
-        engine.deleteProject(projectId);
-        forgetFormerProject(projectId);
-        if (maintenance != null) {
-            maintenance.exit(projectId); // or a new project under this id would be born closed
-        }
+        // Coordinated like a commit, or one on another node could land in the middle and leave a version behind.
+        commitCoordinator.inCriticalSection(projectId, () -> {
+            engine.deleteProject(projectId);
+            forgetFormerProject(projectId);
+            if (maintenance != null) {
+                maintenance.exit(projectId); // or a new project under this id would be born closed
+            }
+            return null;
+        });
     }
 
     /**

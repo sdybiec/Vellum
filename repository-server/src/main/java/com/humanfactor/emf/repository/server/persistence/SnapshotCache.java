@@ -18,8 +18,10 @@ import com.humanfactor.emf.repository.version.VersionId;
  * migration.
  *
  * <p><b>Why caching versions is safe.</b> History is append-only, so a cached version is <em>never stale</em> —
- * the {@link VersionId} key is permanently valid and eviction is purely for memory, never for coherence
- * (which also makes a per-node cache coherent across a fleet with no invalidation). And sharing a decoded
+ * the {@link VersionId} key is valid for as long as its project exists and eviction is purely for memory, never for
+ * coherence. A project's id can come to mean another project, whose version ids start again. {@link
+ * PersistenceProvider#incarnationOf} is how a node finds that out, and {@link #invalidateProject} is what it does then,
+ * so the nodes of a fleet still send each other nothing. And sharing a decoded
  * version is safe because {@code resolve} reads {@code snapshot().state()}, which deep-copies per call, so a
  * cached snapshot is never mutated by replay.
  *

@@ -151,6 +151,12 @@ public final class FaultInjectingPersistenceProvider implements PersistenceProvi
     // ---- reads -----------------------------------------------------------------
 
     @Override
+    public String incarnationOf(String projectId) {
+        maybeFail(failReads, "incarnationOf");
+        return delegate.incarnationOf(projectId);
+    }
+
+    @Override
     public boolean hasProject(String projectId) {
         maybeFail(failReads, "hasProject");
         return delegate.hasProject(projectId);

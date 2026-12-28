@@ -21,6 +21,7 @@ import java.util.Set;
 public final class InMemoryPersistenceProvider implements PersistenceProvider {
 
     private static final class Store {
+        final String incarnation = java.util.UUID.randomUUID().toString();
         final Map<VersionId, Version> versions = new LinkedHashMap<>();
         final Map<String, Branch> branches = new LinkedHashMap<>();
         // version id → the metamodel id it was stored under. Synchronized, unlike its two neighbours, because a
@@ -83,6 +84,12 @@ public final class InMemoryPersistenceProvider implements PersistenceProvider {
         synchronized (projects) { // a synchronizedMap's iteration must hold the map's own monitor
             return new ArrayList<>(projects.keySet());
         }
+    }
+
+    @Override
+    public String incarnationOf(String projectId) {
+        Store s = projects.get(projectId);
+        return s == null ? null : s.incarnation;
     }
 
     @Override

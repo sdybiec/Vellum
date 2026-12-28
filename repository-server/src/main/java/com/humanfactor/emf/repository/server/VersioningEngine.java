@@ -5,6 +5,7 @@ import com.humanfactor.emf.repository.api.PartitionRead;
 import com.humanfactor.emf.repository.partition.PartitionScopedReads;
 import com.humanfactor.emf.repository.server.persistence.LazySnapshotReads;
 import com.humanfactor.emf.repository.server.persistence.PersistenceProvider;
+import com.humanfactor.emf.repository.server.persistence.ProjectIncarnations;
 import com.humanfactor.emf.repository.drift.HistoryChain;
 import com.humanfactor.emf.repository.drift.ProjectDigest;
 import com.humanfactor.emf.repository.server.snapshot.ConfigurableSnapshotPolicy;
@@ -38,7 +39,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Supplier;
 
@@ -51,7 +51,7 @@ import java.util.function.Supplier;
  * <p>This is the low-level engine. The optimistic {@code commit}/{@code update}/
  * {@code sync} protocols (spec §7) are layered on top in Phase 3.
  *
- * <p><b>Concurrency.</b> A <b>per-project</b> {@link ReadWriteLock} gives concurrent clients <b>snapshot-isolated</b>
+ * <p><b>Concurrency.</b> A <b>per-project</b> {@link ReentrantReadWriteLock} gives concurrent clients <b>snapshot-isolated</b>
  * reads: a mutation of project&nbsp;P ({@code commit}/{@code share}/…) holds P's write lock while it appends, and a read
  * of P ({@code resolve}/{@code getChanges}/{@code history}/…) holds P's read lock for its whole ancestor-chain walk, so
  * a reader never observes a half-applied append. Without this, a client's rebase reads (its {@code getChanges} chasing
@@ -81,7 +81,8 @@ public final class VersioningEngine {
 
     private final PersistenceProvider provider;
     private final SnapshotPolicy snapshotPolicy;
-    private final ConcurrentHashMap<String, ReadWriteLock> projectLocks = new ConcurrentHashMap<>();
+    private final ProjectIncarnations incarnations = new ProjectIncarnations();
+    private final ConcurrentHashMap<String, ReentrantReadWriteLock> projectLocks = new ConcurrentHashMap<>();
     private final AtomicLong preparedSnapshotFallbacks = new AtomicLong();
 
     /** One element-id set per project, at the version the commits are landing on. See {@link #elementIdsAt}. */
@@ -121,7 +122,7 @@ public final class VersioningEngine {
     }
 
     /** This project's read/write lock, created on first use. */
-    private ReadWriteLock lockFor(String projectId) {
+    private ReentrantReadWriteLock lockFor(String projectId) {
         return projectLocks.computeIfAbsent(projectId, k -> new ReentrantReadWriteLock());
     }
 
@@ -143,9 +144,13 @@ public final class VersioningEngine {
 
     /** Runs a read of {@code projectId} under its read lock (shared with other readers, excluded by a mutation of it). */
     private <T> T read(String projectId, Supplier<T> body) {
-        ReadWriteLock lock = lockFor(projectId);
+        ReentrantReadWriteLock lock = lockFor(projectId);
+        boolean outermost = lock.getReadHoldCount() == 0 && !lock.isWriteLockedByCurrentThread();
         lock.readLock().lock();
         try {
+            if (outermost) {
+                forgetIfAnother(projectId);
+            }
             return body.get();
         } finally {
             lock.readLock().unlock();
@@ -154,13 +159,34 @@ public final class VersioningEngine {
 
     /** Runs a mutation of {@code projectId} under its write lock (exclusive of that project's readers and mutations). */
     private <T> T write(String projectId, Supplier<T> body) {
-        ReadWriteLock lock = lockFor(projectId);
+        ReentrantReadWriteLock lock = lockFor(projectId);
+        boolean outermost = !lock.isWriteLockedByCurrentThread();
         lock.writeLock().lock();
         try {
+            if (outermost) {
+                forgetIfAnother(projectId);
+            }
             return body.get();
         } finally {
             lock.writeLock().unlock();
         }
+    }
+
+    /**
+     * Drops what this node remembers of {@code projectId} if that is another project now: another node may have deleted the
+     * one it knew and shared a new one, whose version ids are the same. Asked once per operation, at its start, and the
+     * provider drops its cached versions on the same question.
+     */
+    private void forgetIfAnother(String projectId) {
+        incarnations.check(projectId, () -> provider.incarnationOf(projectId), () -> {
+            idIndex.remove(projectId);
+            operationsSinceSnapshot.remove(projectId);
+        });
+    }
+
+    /** The {@link PersistenceProvider#incarnationOf incarnation} that this node's last operation on the project found. */
+    String incarnation(String projectId) {
+        return incarnations.known(projectId);
     }
 
     /** Shares a project: creates its history with v0 (always snapshotted). */
@@ -489,13 +515,14 @@ public final class VersioningEngine {
     }
 
     private IdIndex indexAt(String projectId, VersionId version) {
+        String incarnation = read(projectId, () -> incarnations.known(projectId));
         IdIndex entry = idIndex.get(projectId);
-        if (entry != null && version.equals(entry.at)) {
+        if (entry != null && version.equals(entry.at) && Objects.equals(incarnation, entry.incarnation)) {
             return entry;
         }
         elementIdIndexMisses.incrementAndGet();
         Project resolved = resolve(projectId, version);
-        IdIndex built = new IdIndex(version);
+        IdIndex built = new IdIndex(version, incarnation);
         for (ModelElementId id : resolved.elementIds()) {
             built.put(id, resolved.elementForReading(id).type());
         }
@@ -560,7 +587,7 @@ public final class VersioningEngine {
         if (entry == null) {
             return;
         }
-        if (!from.equals(entry.at)) {
+        if (!from.equals(entry.at) || !Objects.equals(incarnations.known(projectId), entry.incarnation)) {
             idIndex.remove(projectId);
             return;
         }
@@ -599,12 +626,14 @@ public final class VersioningEngine {
      */
     private static final class IdIndex {
         private VersionId at;
+        private final String incarnation; // of the project it was built from; an id can come to mean another
         private final Map<ModelElementId, String> types = new HashMap<>();
         /** One string per type name, so the map's values cost a reference each rather than a string each. */
         private final Map<String, String> names = new HashMap<>();
 
-        IdIndex(VersionId at) {
+        IdIndex(VersionId at, String incarnation) {
             this.at = at;
+            this.incarnation = incarnation;
         }
 
         void put(ModelElementId id, String type) {

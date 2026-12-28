@@ -25,7 +25,8 @@ import java.util.function.Predicate;
  * hits decoded versions in memory instead of re-reading and re-decoding them from the datastore, recovering
  * the in-memory provider's speed for the working set while keeping the store's flat baseline heap.
  *
- * <p>Only {@code version} (cache lookup, populate on miss) and {@code remove} (invalidate a pruned version)
+ * <p>Only {@code version} (cache lookup, populate on miss), {@code incarnationOf} and {@code deleteProject} (invalidate a
+ * project) and {@code remove} (invalidate a pruned version)
  * touch the cache; every other <em>operation</em> passes straight through.
  *
  * <p><b>It caches versions in two entries, and that is the one thing to know before wrapping a store in
@@ -64,6 +65,7 @@ public final class CachingPersistenceProvider
     private final PersistenceProvider delegate;
     private final SnapshotCache cache;
     private final VersionCodec weightCodec;
+    private final ProjectIncarnations incarnations = new ProjectIncarnations();
     private ReuseDistanceProfiler reuseProfiler; // optional diagnostic (spec §13.3.1)
     private Predicate<String> cacheableProject = projectId -> true; // per-tenant toggle (default: cache all)
 
@@ -135,6 +137,7 @@ public final class CachingPersistenceProvider
             }
             return cached;
         }
+        String incarnation = incarnations.known(projectId);
         Version fetched = delegate.version(projectId, id);
         if (fetched != null) {
             // The blob's size, not the blob: weighing an entry used to encode a whole version and read its
@@ -144,7 +147,7 @@ public final class CachingPersistenceProvider
             if (reuseProfiler != null) {
                 reuseProfiler.access(key(projectId, id), weight);
             }
-            cache.put(projectId, id, fetched, weight);
+            incarnations.unlessChanged(projectId, incarnation, () -> cache.put(projectId, id, fetched, weight));
         }
         return fetched;
     }
@@ -293,12 +296,15 @@ public final class CachingPersistenceProvider
         }
         Snapshot held = cache.lazySnapshot(projectId, id);
         if (held == null) {
+            String incarnation = incarnations.known(projectId);
             java.util.Optional<Snapshot> fetched = store.lazySnapshotAt(projectId, id);
             if (fetched.isEmpty()) {
                 return fetched;
             }
-            held = fetched.get();
-            cache.putLazySnapshot(projectId, id, held, blobBytesOf(held));
+            Snapshot read = fetched.get();
+            incarnations.unlessChanged(projectId, incarnation,
+                    () -> cache.putLazySnapshot(projectId, id, read, blobBytesOf(read)));
+            held = read;
         }
         return java.util.Optional.of(Snapshot.restored(held.state(), held.stateDigest()));
     }
@@ -322,6 +328,19 @@ public final class CachingPersistenceProvider
             cache.invalidate(projectId, v.id()); // no deleted version may linger in the cache
         }
         delegate.deleteProject(projectId);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Asks the store every time, and drops the cached versions when another project has the id: one that another node
+     * deleted and shared again. {@code VersioningEngine} asks at the start of each operation, which is what makes the lookups
+     * in this class safe. A caller that reads versions here without the engine has to ask first.
+     */
+    @Override
+    public String incarnationOf(String projectId) {
+        incarnations.check(projectId, () -> delegate.incarnationOf(projectId), () -> cache.invalidateProject(projectId));
+        return incarnations.known(projectId);
     }
 
     // ---- pass-through (no cached state to touch) ------------------------------

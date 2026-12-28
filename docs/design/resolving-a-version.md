@@ -64,15 +64,21 @@ substitute.
 One more piece makes sharing safe: `resolve` reads the snapshot's state through a call that **deep-copies per
 invocation**, so replay mutates a copy and a cached version is never written through.
 
-## 4. Except twice — and the second one is a security property
+## 4. Except three times — and the last one is a security property
 
-Two places genuinely have to reach into the cache, and they are worth separating because only one of them is an
+Three places genuinely have to reach into the cache, and they are worth separating because only one of them is an
 optimisation.
 
 **Retention pruning.** When a version is pruned, its cache entry is invalidated so the cache does not pin bytes
 the store has dropped. Housekeeping.
 
-**Crypto-shred, which is not.** The cache holds **decoded** versions. With encryption at rest on, the database
+**A project id used again.** §3 holds within one project. Delete the project and share another under its id, and
+`v0` is another version. This section used to leave that out, and so did the code: a node that had not done the
+deletion served the old project's content to the new one's members, and a commit through it could store that
+content as the new project's state. Each project now has a random token, and a node compares it at the start of an
+operation (`PersistenceProvider.incarnationOf`). That is a question to the store, and still no message between nodes.
+
+**Crypto-shred, which is not an optimisation either.** The cache holds **decoded** versions. With encryption at rest on, the database
 holds ciphertext and the cache holds the plaintext behind it. Destroying a tenant's key therefore makes the
 store unreadable and leaves that tenant's history being served from memory until eviction or restart — a
 plaintext copy standing entirely outside the reach of the erasure, which is precisely the property the erasure

@@ -170,14 +170,33 @@ public final class JdbcPersistenceProvider
         return ids;
     }
 
+    /** Empty for a project shared by a node older than the column. */
+    @Override
+    public String incarnationOf(String projectId) {
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT incarnation FROM projects WHERE id = ?")) {
+            ps.setString(1, projectId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                String incarnation = rs.getString(1);
+                return incarnation == null ? "" : incarnation;
+            }
+        } catch (SQLException e) {
+            throw fail("incarnationOf", e);
+        }
+    }
+
     @Override
     public void createProject(String projectId, Version root) {
         if (hasProject(projectId)) {
             throw AlreadyExistsException.project(projectId);
         }
         try (Connection c = dataSource.getConnection()) {
-            try (PreparedStatement ps = c.prepareStatement("INSERT INTO projects (id) VALUES (?)")) {
+            try (PreparedStatement ps = c.prepareStatement("INSERT INTO projects (id, incarnation) VALUES (?, ?)")) {
                 ps.setString(1, projectId);
+                ps.setString(2, java.util.UUID.randomUUID().toString());
                 ps.executeUpdate();
             }
             insertVersion(c, projectId, root);

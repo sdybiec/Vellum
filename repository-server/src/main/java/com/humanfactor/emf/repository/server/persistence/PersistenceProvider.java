@@ -19,6 +19,17 @@ public interface PersistenceProvider {
 
     boolean hasProject(String projectId);
 
+    /**
+     * A token that names this project and no other that ever has its id; null if there is no such project.
+     *
+     * <p>An id can be used again once its project is deleted, and the version ids then start again too. Whoever remembers
+     * anything under a project's id compares this before using it. The empty string means that the store cannot tell, as for
+     * a project stored before it could. A store that several nodes share has to implement this.
+     */
+    default String incarnationOf(String projectId) {
+        return "";
+    }
+
     /** The ids of all stored projects. */
     List<String> projectIds();
 
