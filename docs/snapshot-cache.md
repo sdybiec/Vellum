@@ -189,8 +189,8 @@ The cache is **per-node**, and the nodes send each other nothing about it. Versi
 entry is right for as long as its project exists. When a project is deleted and its id is used again, the version
 ids start again too. Every project therefore has a random token, `projects.incarnation` (schema V20), and a node
 reads it at the start of each operation and drops the project's entries when it has changed. That is a
-primary-key lookup: on an H2 database in the same process about 5 µs, two for a checkout and four for a commit. A
-database across a network adds a round trip for each.
+primary-key lookup, two for a checkout and four for a commit. One takes about 5 µs on an H2 database in the same
+process and about 80 µs on PostgreSQL over a local connection. Across a network each is a round trip.
 
 A node older than V20 neither writes the token nor reads it. Until every node is newer, don't share or import a
 project under a deleted one's id.

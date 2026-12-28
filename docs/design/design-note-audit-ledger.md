@@ -50007,11 +50007,12 @@ in the middle of it.
 
 **What it costs.** One primary-key lookup per outermost operation: two for a checkout, four for a commit. On H2 in the same process
 one takes about 5 µs, and a cached checkout of 1,000 elements went from about 8 µs to 18. The commit's difference was within the
-drift between rounds. Across a network each lookup is a round trip, which was not measured.
+drift between rounds. On PostgreSQL 16 over a local connection one takes about 80 µs. Across a network each is a round trip, which
+was not measured.
 
 **What it does not say.** A node older than V20 neither writes the token nor asks. Two projects that such nodes shared under one
 id look the same to a new node, so an id must not be used again until the fleet is upgraded. State that the old defect already
 stored is not repaired or detected. An operation made of several reads asks at each, so one that spans a deletion and a new share
-can still see both projects; it was not tested. PostgreSQL was not run here.
+can still see both projects; it was not tested. The five fleet cases also passed on PostgreSQL, by hand: the test that stays runs on H2.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 61 ledger entries ago.
