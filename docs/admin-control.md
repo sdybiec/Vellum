@@ -61,7 +61,8 @@ guards this surface is distinct from the project ACL it edits — an operator ad
 a grant on the project itself.
 
 Grant roles on a project after it is shared. Sharing or importing a project ends every grant already made on its id,
-because those of a deleted project's members look the same.
+because those of a deleted project's members look the same. In a fleet, use a deleted project's id again only once every
+node has schema V20: an older one can still serve the deleted project's versions under it.
 
 **Quota reconcile (leaked-reservation crash recovery, §13.2).** A commit quota holds capacity with a
 **two-phase reservation**: `reserve` before the model commit, then `confirm` (book it) or `cancel` (refund it)

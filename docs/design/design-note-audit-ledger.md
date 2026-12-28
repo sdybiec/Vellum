@@ -49984,3 +49984,34 @@ from a leftover. In a fleet, only the node that deletes a project drops its vers
 still hold the old `v0` and serve it for the new project. That was found by reading and is not fixed here.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 60 ledger entries ago.
+
+## 2026-12-28 — A node notices that a project id stands for another project
+
+The entry before this one left it open, found by reading. **Reproduced** with two nodes over one H2 database, each with its own
+snapshot cache: after one deleted a project and shared another under its id, the other served the old project's `v0` to the new
+project's owner, who had never had access to it. A commit through that node was accepted. With a snapshot on every commit, the old
+content was then stored as the new project's state, and a node started afterwards read it too. The code is the same in 1.0.0.
+
+**"Never stale" was true of a version and was said of a key.** `SnapshotCache`, the specification, the operator guide and
+`resolving-a-version.md` §3 all argued from an append-only history. Version ids start again with every project, so the key, an id
+of a project and one of a version, is only good while the project exists. All four say so now.
+
+**Now** every project has a random token, `projects.incarnation` (schema V20). `VersioningEngine` asks for it at the start of each
+outermost read or write, and drops the id index and snapshot count when it has changed; `CachingPersistenceProvider` drops the
+cached versions on the same question. The conformance watermark carries the token it was proven under. A read that began before the
+change and ends after it is not cached. Deleting a project takes the commit section, so that a commit on another node cannot land
+in the middle of it.
+
+**Checked** by `AReusedProjectIdInAFleetTest` (five cases, four over HTTP with two nodes on H2), `ProjectIncarnationsTest` and a case in
+`ConformanceWatermarkTest`. **Falsified by hand**, nine injections, one at a time, all caught. They are not in the manifest.
+
+**What it costs.** One primary-key lookup per outermost operation: two for a checkout, four for a commit. On H2 in the same process
+one takes about 5 µs, and a cached checkout of 1,000 elements went from about 8 µs to 18. The commit's difference was within the
+drift between rounds. Across a network each lookup is a round trip, which was not measured.
+
+**What it does not say.** A node older than V20 neither writes the token nor asks. Two projects that such nodes shared under one
+id look the same to a new node, so an id must not be used again until the fleet is upgraded. State that the old defect already
+stored is not repaired or detected. An operation made of several reads asks at each, so one that spans a deletion and a new share
+can still see both projects; it was not tested. PostgreSQL was not run here.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 61 ledger entries ago.

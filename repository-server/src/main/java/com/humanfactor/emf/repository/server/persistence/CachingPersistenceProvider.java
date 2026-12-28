@@ -25,7 +25,8 @@ import java.util.function.Predicate;
  * hits decoded versions in memory instead of re-reading and re-decoding them from the datastore, recovering
  * the in-memory provider's speed for the working set while keeping the store's flat baseline heap.
  *
- * <p>Only {@code version} (cache lookup, populate on miss) and {@code remove} (invalidate a pruned version)
+ * <p>Only {@code version} (cache lookup, populate on miss), {@code incarnationOf} and {@code deleteProject} (invalidate a
+ * project) and {@code remove} (invalidate a pruned version)
  * touch the cache; every other <em>operation</em> passes straight through.
  *
  * <p><b>It caches versions in two entries, and that is the one thing to know before wrapping a store in

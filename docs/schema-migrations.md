@@ -85,6 +85,11 @@ During a rolling upgrade both old and new nodes run against the same store, so m
   the rest, which is the pre-existing behaviour rather than a regression the migration introduces. The
   containment guarantee holds once the fleet is upgraded, not partway through it.
 
+- `V20` (`projects.incarnation`) is the same kind. It lets a node notice that a project's id was deleted and shared
+  again by another node, and nodes older than it do not look. A project that was there before has no token, which
+  counts as different from any token, so nothing is backfilled. Don't use a deleted project's id again until the
+  whole fleet is upgraded.
+
 ## Adding a migration
 
 Append to `VellumSchema.MIGRATIONS` with the next version number and idempotent SQL; add a golden expectation

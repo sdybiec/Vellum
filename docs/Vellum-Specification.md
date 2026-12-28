@@ -1148,9 +1148,11 @@ versioning engine and the store, serving decoded versions from a `SnapshotCache`
 is the missing middle between the two provider extremes: the in-memory provider keeps the whole history
 resident (heap grows with history), the database provider keeps nothing resident (a decode per read), and
 the cache keeps a **bounded hot set** — the store's flat baseline heap plus the working set. Correctness is
-free from the append-only model: a cached version is **never stale**, so the version id is a permanently
-valid key, eviction is purely for memory (never coherence), and a per-node cache needs no cross-node
-invalidation; sharing a cached version is safe because `resolve` reads `snapshot().state()`, which copies
+free from the append-only model: a cached version is **never stale** while its project exists, so eviction is
+purely for memory (never coherence), and the nodes of a fleet send each other no invalidations. A project's id
+can be used again after a deletion, and the version ids then start again: each node reads the project's
+`projects.incarnation` (schema V20, a random token) at the start of an operation, and drops what it remembers when
+the token has changed. Sharing a cached version is safe because `resolve` reads `snapshot().state()`, which copies
 per call. Because cached versions are **decoded (plaintext) in heap**, caching is togglable per project, so
 an **encryption-sensitive tenant can opt out** — its versions bypass the cache and keep decoded state only
 for a resolve's transient lifetime. A hot-head resolve is ~9× faster cached than raw JDBC (§14.9), and the cache's **hit ratio** and

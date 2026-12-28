@@ -51,7 +51,7 @@ metrics.trackReuseDistance(profiler);              // export the reuse-distance 
 
 The byte budget is the primary knob. It is **hot-reloadable**: `cache.resize(newBytes)` retunes it live —
 shrinking evicts LRU-first to fit, growing admits more — so an operator can react to the signals without a
-restart. There is deliberately **no TTL** (versions are immutable, never stale) and **no entry-count cap**
+restart. There is deliberately **no TTL** (versions are immutable, never stale while their project exists) and **no entry-count cap**
 (the byte budget is the ceiling, correct given snapshot sizes vary ~45× across models).
 
 ## What the cache holds, and what that means for a `resolve`
@@ -185,7 +185,16 @@ provider.withCachePolicy(p -> !sensitiveTenants.contains(tenantOf.apply(p)));
 
 ## Fleet notes
 
-The cache is **per-node** and coherent by construction — versions are immutable, so a cached entry is never
-stale and needs no cross-node invalidation. But each node warms its own hot set, so **route a project's
+The cache is **per-node**, and the nodes send each other nothing about it. Versions are immutable, so a cached
+entry is right for as long as its project exists. When a project is deleted and its id is used again, the version
+ids start again too. Every project therefore has a random token, `projects.incarnation` (schema V20), and a node
+reads it at the start of each operation and drops the project's entries when it has changed. That is a
+primary-key lookup: on an H2 database in the same process about 5 µs, two for a checkout and four for a commit. A
+database across a network adds a round trip for each.
+
+A node older than V20 neither writes the token nor reads it. Until every node is newer, don't share or import a
+project under a deleted one's id.
+
+Each node warms its own hot set, so **route a project's
 clients with some stickiness** (session affinity by project) or every node caches everything: lower aggregate
 hit ratio and wasted memory. Without stickiness, expect lower per-node hit ratios and budget accordingly.
