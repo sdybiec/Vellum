@@ -632,6 +632,7 @@ same six-point structural contract (identity, type, features, containment, order
   which branches on one question about your metamodel: with a feature map, keeping a typed EMF view in step costs
   ~93 µs per operation and the option set earns its keep; without one, 0.4–0.7 µs, and a single live projection is
   the whole answer. Runnable companion: `ModelFollower` / `ReadOnlyFollowerTour` in `vellum-sdk-emf-sample`, with
+  the supported class `EmfFollower` in `repository-clientkit-emf` for applications that read EMF objects, and
   `TypicalModelCostBenchmark` and `BufferedProjectionCeilingBenchmark -Dshape=` behind that split.
 - **[projection-cache-reference-implementations.md](projection-cache-reference-implementations.md)** — (**built** — phases 1–6) How those caching patterns became code an adopter depends on rather than reimplements: one seam,
   `ProjectionCache<T>` in `clientkit.projection`, with a conformance contract in the testkit and the

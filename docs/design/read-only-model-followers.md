@@ -9,6 +9,8 @@ projection is not the answer to this question · **Related:** [history-audit-pro
 **Grounded in** `client/SynchronizationController.java`, `clientkit/realtime/{AutoUpdater,SseCommitNotifier,UpdateGuard}.java`,
 `transport/http/server/RepositoryHttpServer.java`, `event/InMemoryNotificationTransport.java`.
 **Runnable companion:** `vellum-sdk-emf-sample` — `ModelFollower`, `ReadOnlyFollowerTour` and `ProjectionTour`.
+**Supported class:** `clientkit/emf/follow/EmfFollower`, for applications that read the model as EMF objects; see
+§"The supported follower".
 
 ## The question
 
@@ -294,6 +296,47 @@ flowchart LR
   class V store
   class curator,F1,F2,R1,R2 proc
 ```
+
+## The supported follower
+
+`EmfFollower` in `repository-clientkit-emf` is this pattern as a class to depend on. `ModelFollower` stays the sample: it
+is metamodel-neutral, counts everything the measurements above need, and assumes a server that never changes its past.
+What `EmfFollower` adds is what happens when that assumption fails.
+
+```java
+try (EmfFollower library = EmfFollower.of(client, "library", LibraryPackage.eINSTANCE)
+        .signingInAs("reader", password).keptIn(folder).telling(listener).open()) {
+    int books = library.read(model -> ((Library) model.resource().getContents().get(0)).getBooks().size());
+}
+```
+
+**One model, not two.** `ModelFollower` with a `LiveEmfProjection` holds the project twice, neutral and as EMF objects.
+`EmfFollower` applies operations straight to the EMF model through `EmfProject`, as an editing workspace does. The lock
+discipline is the one above: fetch outside the readers' lock, replay inside it. It does not use `GuardedReplica`, whose
+replica cannot be exchanged for another one, and that is what loading the model again does.
+
+**It checks before it applies.** `update(base)` is only right if the server's `base` is the version the follower holds, and
+version ids are a counter: a restored backup reaches `v7` again with other content. So it compares the digest of `v0` and
+folds the span onto its own history chain. If either differs from the server's, it checks the project out again.
+
+| What happened | What it does |
+|---|---|
+| The server is unreachable | keeps the last version; tries again after 1 s, doubling to 1 min |
+| The server was restored, or the project replaced by another of the same name | loads the model again |
+| An operation cannot be applied | loads the model again before any reader sees it; if that fails, `read` throws until it succeeds |
+| The state differs from the digest the server has stored for the version | loads the model again |
+| The project was upgraded to another metamodel | keeps the last version |
+| Signing in or reading is refused | keeps the last version; tries again after 15 min, or at `refresh()` |
+| The project is gone | keeps the last version, tells the listener, and stops |
+
+**A lost event stream.** `subscribeVersionEvents` reconnects by itself, and what was committed in between is not reported.
+Its new `SubscriptionListener` says when that happened and when the subscription has given up, which it does after ten
+failed attempts. The follower asks at once in the first case and subscribes again in the second.
+
+**What it does not do.** It does not compare the cost of a long catch-up with that of a checkout (§"The catch-up cliff").
+It keeps no second copy of the model, so an update waits for readers and new readers wait for it. A migration that keeps
+the metamodel's id, followed by another commit before the follower asked, is noticed only at the next version with a stored
+digest. And a user whose access ended together with the project is told that they may not read it, not that it is gone.
 
 ## Gaps to close before running this at volume
 

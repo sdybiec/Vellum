@@ -625,7 +625,7 @@
         </div>
         <div class="note">
           <div class="top"><span class="name"><a href="../read-only-model-followers.md">Read-only model followers</a></span><span class="src">read-only-model-followers.md</span> <span class="v built">built</span></div>
-          <p>Serving high-volume, near-realtime reads without the CQRS projection: check out once and tail the deltas. The cost model, the per-node follower ceilings, the lock-versus-snapshot choice, and why pull staying authoritative makes a dropped stream a non-event. The caching decision turns on one question about your metamodel: with a feature map a typed EMF view costs ~93&nbsp;&micro;s per operation, without one 0.4&ndash;0.7&nbsp;&micro;s.</p>
+          <p>Serving high-volume, near-realtime reads without the CQRS projection: check out once and tail the deltas. The cost model, the per-node follower ceilings, the lock-versus-snapshot choice, and why pull staying authoritative makes a dropped stream a non-event. The caching decision turns on one question about your metamodel: with a feature map a typed EMF view costs ~93&nbsp;&micro;s per operation, without one 0.4&ndash;0.7&nbsp;&micro;s. For applications that read EMF objects, <code>EmfFollower</code> is the supported class.</p>
         </div>
         <div class="note">
           <div class="top"><span class="name"><a href="../projection-cache-reference-implementations.md">Reference implementations for cached projections</a></span><span class="src">projection-cache-reference-implementations.md</span> <span class="v built">built</span></div>

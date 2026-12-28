@@ -49928,3 +49928,34 @@ check fails.
 falls on a periodic snapshot has the same two fields.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 58 ledger entries ago.
+
+## 2026-12-28 — `EmfFollower`: the follower pattern as a class to depend on
+
+The read-only follower was a pattern, a sample and a set of building blocks. Bindery's replicas need it as a class: one EMF
+model, kept at the head, that is never wrong for long when the server is restarted, restored, upgraded or refuses it.
+`EmfFollower` in `repository-clientkit-emf` is that. [read-only-model-followers.md](read-only-model-followers.md)
+§"The supported follower" says what it does in each case and what it does not do.
+
+**Version ids do not name a state.** `update(base)` answers for the server's `base`. After a restored backup that is another
+state under the same id, and the operations apply to the wrong model without a word. The follower compares the digest of `v0`
+and folds each span onto its own history chain first. Both checks are needed: two projects seeded differently have the same
+chain while neither has a commit.
+
+**A subscription lost events in silence.** `subscribeVersionEvents` reconnects by itself, and the commits in between are never
+reported. After ten failed attempts it ended without telling anyone. A caller can pass a `SubscriptionListener` now and hears of
+both. The existing overload is unchanged.
+
+**Checked** by `EmfFollowerTest`: 28 tests against a real HTTP server that is stopped, restarted, restored and upgraded
+under it. **Falsified by hand**, twelve injections, one at a time. Five were not caught at first, and each has a test now.
+Reading the code for them showed a defect: after an update that failed halfway, the follower had nothing to compare the project's metamodel with
+and could have taken an upgraded one. All twelve are caught now. They are not in the manifest, since each costs a build and a
+40-second suite.
+
+**A wrong turn.** A refused password looked as if the event subscription would go on trying it, and a line was added to end it.
+Removing the line changed nothing, because the subscription already stops at a refusal. The line is gone.
+
+**What it does not say.** Nothing here measures it: the numbers in the design note are the sample's. It was not run against
+a JDBC store or a server behind a proxy. Digests exist only for versions with a snapshot, so a model that went wrong for a
+reason the chain cannot see is noticed at the next of those, not at once.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 59 ledger entries ago.
