@@ -292,6 +292,8 @@ public final class EmfFollower implements AutoCloseable {
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock(true);
     /** Null when an update failed halfway and the model could not be loaded again. Written under both locks. */
     private Held held;
+    /** The metamodel of the model readers saw last, also while there is none. Null before there was one. */
+    private String shown;
 
     private volatile VersionId version;
     private volatile Instant lastCurrent;
@@ -353,6 +355,7 @@ public final class EmfFollower implements AutoCloseable {
                 }
                 problem = failed;
             }
+            shown = held.metamodelId;
             keep();
             opened = true;
         } finally {
@@ -805,6 +808,7 @@ public final class EmfFollower implements AutoCloseable {
         lock.writeLock().lock();
         try {
             held = loaded;
+            shown = loaded.metamodelId;
             version = loaded.version;
         } finally {
             lock.writeLock().unlock();
@@ -813,9 +817,8 @@ public final class EmfFollower implements AutoCloseable {
     }
 
     private void requireAccepted(String metamodelId) {
-        Held now = held;
-        boolean another = now != null && now.metamodelId != null && !now.metamodelId.equals(metamodelId)
-                && version != null && thread.isAlive();
+        // The copy in the folder may be of an older metamodel, but readers have not seen that one yet.
+        boolean another = shown != null && !shown.equals(metamodelId);
         if (another || accepting != null && !accepting.test(metamodelId)) {
             throw new MetamodelNotAcceptedException(projectId, metamodelId);
         }

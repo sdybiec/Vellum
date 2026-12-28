@@ -159,6 +159,21 @@ class EmfFollowerTest {
         assertTrue(deleted.elementIds().contains("b1"), deleted::toString);
         assertTrue(types(deleted).contains("Book"), deleted::toString);
         assertEquals(third + ":Three:PAPER, b2:Two:PAPER", books(follower));
+
+        commit(library -> {
+            EObject book = EcoreUtil.create(books(library).get(0).eClass());
+            parts(book).add(EcoreUtil.create(book.eClass()));
+            books(library).add(book);
+        });
+        Change nested = next();
+        String part = follower.read(model -> model.id(
+                parts(books(model.resource().getContents().get(0)).get(2)).get(0)));
+        assertTrue(nested.elementIds().contains(part), nested::toString);
+
+        commit(library -> EcoreUtil.delete(books(library).get(2)));
+        Change withItsPart = next();
+        assertTrue(withItsPart.elementIds().contains(part), withItsPart::toString);
+        assertEquals(third + ":Three:PAPER, b2:Two:PAPER", books(follower));
     }
 
     @Test
@@ -344,6 +359,24 @@ class EmfFollowerTest {
     }
 
     @Test
+    void aModelThatDiffersFromTheServersIsLoadedAgain() throws Exception {
+        down();
+        engine = new VersioningEngine(new InMemoryPersistenceProvider(), 1); // a digest with every version
+        share(engine -> { });
+        up();
+        EmfFollower follower = open(follower());
+        // Again what readers must not do, and no change of the server's touches it.
+        follower.read(model -> {
+            set(book(model.resource().getContents().get(0), "b1"), "title", "Wrong");
+            return null;
+        });
+
+        commit(library -> set(book(library, "b2"), "title", "Zwei"));
+
+        await("the server's model", () -> books(follower).equals("b1:One:PAPER, b2:Zwei:PAPER"));
+    }
+
+    @Test
     void aChangeThatCannotBeAppliedIsNeverSeenHalfDone() throws Exception {
         EmfFollower follower = open(follower().askingEvery(NEVER));
         awaitListening(follower);
@@ -377,9 +410,10 @@ class EmfFollowerTest {
         up();
 
         await("the refusal", () -> follower.problem() instanceof AuthenticationException);
+        Thread.sleep(500); // for a try of the event stream that was under way
         int tried = logins.get();
-        Thread.sleep(2500);
-        assertTrue(logins.get() <= tried + 1, () -> logins.get() - tried + " more tries in 2.5 seconds");
+        Thread.sleep(6000);
+        assertEquals(tried, logins.get(), "tries with the old password");
         assertEquals("b1:One:PAPER, b2:Two:PAPER", books(follower));
     }
 
@@ -439,6 +473,21 @@ class EmfFollowerTest {
         await("the refusal", () -> follower.problem() != null);
         assertEquals("b1:One:PAPER, b2:Two:PAPER", books(follower));
         assertTrue(changes.isEmpty());
+    }
+
+    @Test
+    void anotherProjectOfAnotherMetamodelIsNotTaken() throws Exception {
+        EmfFollower follower = open(follower());
+
+        down();
+        engine = new VersioningEngine(new InMemoryPersistenceProvider());
+        InMemoryProject another = seed();
+        another.element(ModelElementId.fromString("b1")).setAttribute("title", "Another");
+        new RepositoryService(engine).share(P, another, LOG, V2_URI);
+        up();
+
+        await("the refusal", () -> follower.problem() instanceof MetamodelNotAcceptedException);
+        assertEquals("b1:One:PAPER, b2:Two:PAPER", books(follower));
     }
 
     @Test
@@ -504,6 +553,18 @@ class EmfFollowerTest {
         }
         down();
         assertEquals("b1:One:PAPER, b2:Two:PAPER", books(open(follower().keptIn(dir))));
+    }
+
+    @Test
+    void aDamagedFileIsNotShownWithoutTheServer() throws Exception {
+        open(follower().keptIn(dir)).close();
+        try (Stream<Path> files = Files.list(dir)) {
+            Path model = files.filter(f -> f.getFileName().toString().startsWith("model-")).findFirst().orElseThrow();
+            Files.writeString(model, Files.readString(model).replace("One", "0ne"));
+        }
+        down();
+
+        assertThrows(RuntimeException.class, () -> open(follower().keptIn(dir)));
     }
 
     @Test
@@ -671,6 +732,11 @@ class EmfFollowerTest {
         return (EList<EObject>) get(library, "books");
     }
 
+    @SuppressWarnings("unchecked")
+    private static EList<EObject> parts(EObject book) {
+        return (EList<EObject>) get(book, "parts");
+    }
+
     private static EObject book(EObject library, String id) {
         Resource resource = library.eResource();
         return resource.getEObject(id);
@@ -735,6 +801,12 @@ class EmfFollowerTest {
         kind.setName("format");
         kind.setEType(format);
         book.getEStructuralFeatures().addAll(List.of(title, kind));
+        EReference parts = f.createEReference();
+        parts.setName("parts");
+        parts.setEType(book);
+        parts.setContainment(true);
+        parts.setUpperBound(-1);
+        book.getEStructuralFeatures().add(parts);
         EReference books = f.createEReference();
         books.setName("books");
         books.setEType(book);
