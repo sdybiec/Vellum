@@ -49959,3 +49959,28 @@ a JDBC store or a server behind a proxy. Digests exist only for versions with a 
 reason the chain cannot see is noticed at the next of those, not at once.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 59 ledger entries ago.
+
+## 2026-12-28 — A new project inherits nothing from a deleted one of the same id
+
+`SecuredRepositoryService.deleteProject` said that a project's grants went with it. Nothing removed them, since 1.0.0. A
+project shared later under the same id was open to every member of the old one: over HTTP, a former reader checked it out and
+the former owner deleted it. The old tags showed on it as well.
+
+**Now** `share` and `importHistory` drop the grants on an id before a project of that id exists, inside the section that
+commits use, and sever the former members' live channels. Deleting a project drops its tags, commit tokens and snapshot
+setting, and what the node remembers of it, the conformance watermark included. Tags and tokens go again when an id is reused,
+which covers projects that an older server deleted.
+
+**The grants stay until the id is reused, on purpose.** Without them a member who still has the project open is told that they may
+not read it, and not that it is gone. Clients rely on the difference: `EmfFollower` reports one as a refusal, the other as a
+missing project.
+
+**Checked** by `ANewProjectOwesNothingToADeletedOneTest`: eight cases over HTTP, each on the in-memory stores and on H2.
+**Falsified by hand**, eight injections, one at a time, all caught. They are not in the manifest. Dropping the watermark has no
+test of its own.
+
+**What it does not say.** A grant that an operator makes ahead of a project ends when the project is shared: nothing tells it
+from a leftover. In a fleet, only the node that deletes a project drops its versions from its snapshot cache. Another node may
+still hold the old `v0` and serve it for the new project. That was found by reading and is not fixed here.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 60 ledger entries ago.

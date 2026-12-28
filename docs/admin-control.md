@@ -60,6 +60,9 @@ READER`); each grant/revoke is operator-gated and audited (`acl-grant` / `acl-re
 guards this surface is distinct from the project ACL it edits — an operator administers grants without needing
 a grant on the project itself.
 
+Grant roles on a project after it is shared. Sharing or importing a project ends every grant already made on its id,
+because those of a deleted project's members look the same.
+
 **Quota reconcile (leaked-reservation crash recovery, §13.2).** A commit quota holds capacity with a
 **two-phase reservation**: `reserve` before the model commit, then `confirm` (book it) or `cancel` (refund it)
 as the commit settles. A node that dies **mid-commit**, between reserve and settle, leaves the reservation

@@ -60,7 +60,8 @@ listProjects(sid) -> List<ProjectInfo>:
 deleteProject(sid, projectId, confirmation) -> void:
     guard(sid, projectId, ADMINISTER)                       // project owner, NOT server-operator
     require confirmation == projectId                        // typed confirm (mirrors deleteTenant)
-    versioning.deleteProject(projectId)                     // drop the version log + branches + ACL
+    versioning.deleteProject(projectId)                     // drop the version log, branches and tags;
+                                                             // the ACL goes before the id is used again
     // blob GC reachability drops with the versions (M9 §7)
     audit("project-delete", projectId)
     // wire: POST /projects/{id}/delete {confirm} ; client: deleteProject(id, confirm)
@@ -193,7 +194,8 @@ classDiagram
 ## 11. Testing (M4)
 
 - **Server/SDK:** `listProjects` filters by READ; `deleteProject` needs ADMINISTER + confirmation, drops
-  versions/branches/ACL, and lets GC reclaim the blobs (M9).
+  versions/branches/tags, and lets GC reclaim the blobs (M9). A later project of the same id does not inherit
+  the ACL.
 - **Integration:** share → another client `projects()` sees it → checkout → equal graph (ids preserved, M2);
   checkout a non-default branch; delete → checked-out copy becomes orphaned.
 - **UI (SWTBot):** Share dialog, repository tree populate/login, Checkout + Checkout-Branch, Delete-on-server
