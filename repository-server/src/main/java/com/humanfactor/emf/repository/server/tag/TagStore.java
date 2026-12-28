@@ -29,4 +29,11 @@ public interface TagStore {
 
     /** The tags of {@code projectId} as an immutable {@code name → version} map (empty if none). */
     Map<String, VersionId> tags(String projectId);
+
+    /** Removes every tag of {@code projectId}, because the project they name versions of is gone. */
+    default void removeAll(String projectId) {
+        for (String name : tags(projectId).keySet()) {
+            removeTag(projectId, name);
+        }
+    }
 }

@@ -1210,6 +1210,12 @@ public final class VersioningEngine {
     public void deleteProject(String projectId) {
         write(projectId, () -> {
             provider.deleteProject(projectId);
+            // What this engine knows of it by its id, which another project may have next.
+            idIndex.remove(projectId);
+            operationsSinceSnapshot.remove(projectId);
+            if (snapshotPolicy instanceof ConfigurableSnapshotPolicy configured) {
+                configured.clear(projectId);
+            }
             return null;
         });
     }

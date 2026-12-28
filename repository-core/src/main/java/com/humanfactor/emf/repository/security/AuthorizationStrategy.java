@@ -29,4 +29,15 @@ public interface AuthorizationStrategy {
     default java.util.Map<String, Role> grantsFor(String projectId) {
         throw new UnsupportedOperationException("this strategy does not support ACL administration");
     }
+
+    /**
+     * Forgets everyone's rights on a project that does not exist, because a new one is about to take its id. Grants
+     * outlive the project they were made on, so that its members can be told that it is gone rather than that they may
+     * not read it; whoever creates the next project of that name must not inherit them.
+     *
+     * @return the users who had rights, whose live channels on the project are severed
+     */
+    default java.util.Set<String> forgetProject(String projectId) {
+        return java.util.Set.of(); // nothing stored by default
+    }
 }

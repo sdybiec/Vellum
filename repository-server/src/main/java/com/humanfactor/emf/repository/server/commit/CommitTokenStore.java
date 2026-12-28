@@ -35,4 +35,12 @@ public interface CommitTokenStore {
 
     /** Records that {@code token} committed {@code versionId} (first record wins). */
     void record(String projectId, CommitToken token, VersionId versionId);
+
+    /**
+     * Forgets the tokens of a project that is gone. Otherwise a retry of a commit to it would be answered with a version
+     * of the next project of that name, as if it had been committed there. A store that keeps them must implement this.
+     */
+    default void forgetProject(String projectId) {
+        // a store that is not asked again has nothing to forget
+    }
 }

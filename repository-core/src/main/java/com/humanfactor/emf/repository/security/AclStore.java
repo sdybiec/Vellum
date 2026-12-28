@@ -21,4 +21,11 @@ public interface AclStore {
 
     /** Every grant on a project — {@code username → role} — for operator ACL administration; empty if none. */
     Map<String, Role> grantsFor(String projectId);
+
+    /** Removes every grant on a project; a no-op if there are none. */
+    default void removeAll(String projectId) {
+        for (String username : grantsFor(projectId).keySet()) {
+            remove(projectId, username);
+        }
+    }
 }

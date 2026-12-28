@@ -36,4 +36,9 @@ public final class InMemoryAclStore implements AclStore {
         Map<String, Role> project = acl.get(projectId);
         return project == null ? Map.of() : new TreeMap<>(project); // a sorted snapshot
     }
+
+    @Override
+    public void removeAll(String projectId) {
+        acl.remove(projectId);
+    }
 }

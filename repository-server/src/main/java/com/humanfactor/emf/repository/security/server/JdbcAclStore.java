@@ -110,4 +110,15 @@ public final class JdbcAclStore implements AclStore {
             ps.executeUpdate();
         }
     }
+
+    @Override
+    public void removeAll(String projectId) {
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement("DELETE FROM acl WHERE project_id = ?")) {
+            ps.setString(1, projectId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("removing the grants of " + projectId + " failed", e);
+        }
+    }
 }

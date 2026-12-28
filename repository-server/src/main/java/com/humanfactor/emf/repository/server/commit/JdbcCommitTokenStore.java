@@ -68,4 +68,15 @@ public final class JdbcCommitTokenStore implements CommitTokenStore {
             // First record wins — a duplicate (project, token) means the version is already stored.
         }
     }
+
+    @Override
+    public void forgetProject(String projectId) {
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement("DELETE FROM commit_tokens WHERE project = ?")) {
+            ps.setString(1, projectId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("forgetting the commit tokens of " + projectId + " failed", e);
+        }
+    }
 }

@@ -55,4 +55,13 @@ public final class AclAuthorizationStrategy implements AuthorizationStrategy {
     public java.util.Map<String, Role> grantsFor(String projectId) {
         return store.grantsFor(projectId);
     }
+
+    @Override
+    public java.util.Set<String> forgetProject(String projectId) {
+        java.util.Set<String> users = java.util.Set.copyOf(store.grantsFor(projectId).keySet());
+        if (!users.isEmpty()) {
+            store.removeAll(projectId);
+        }
+        return users;
+    }
 }

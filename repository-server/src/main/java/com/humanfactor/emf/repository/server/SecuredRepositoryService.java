@@ -479,11 +479,26 @@ public final class SecuredRepositoryService {
                          String contentType, String containmentFeatures) {
         Session session = sessions.resolve(sid); // must be authenticated
         refuseWhileDraining();
-        Version root = delegate.share(projectId, initial, log, metamodelId, contentType, containmentFeatures);
-        // Who shared it, from the session -- not log.author(), which is whatever the client wrote.
-        delegate.recordCommitter(projectId, root.id(), session.username());
-        authorization.grantOwner(projectId, session.username());
-        return root;
+        return delegate.creating(projectId, () -> forgetMembers(projectId, session.username()), () -> {
+            Version root = delegate.share(projectId, initial, log, metamodelId, contentType, containmentFeatures);
+            // Who shared it, from the session -- not log.author(), which is whatever the client wrote.
+            delegate.recordCommitter(projectId, root.id(), session.username());
+            authorization.grantOwner(projectId, session.username());
+            return root;
+        });
+    }
+
+    /**
+     * Ends the rights that users have on an id no project has: those of a deleted project's members, which would
+     * otherwise hold on the project now being created. Before it exists, so that there is no moment at which they do.
+     * Rights that an operator granted ahead of the project end too; nothing tells them apart.
+     */
+    private void forgetMembers(String projectId, String newOwner) {
+        for (String username : authorization.forgetProject(projectId)) {
+            if (!username.equals(newOwner)) {
+                severChannels(projectId, username);
+            }
+        }
     }
 
     /** The project's recorded metamodel id (ADR 0008), or empty for a legacy project; requires READ. */
@@ -993,11 +1008,17 @@ public final class SecuredRepositoryService {
             throw new LastAdminException("cannot revoke the last ADMIN of project '" + projectId + "'");
         }
         authorization.revoke(projectId, targetUser);
-        // Every live channel the revoked user holds on this project is severed here. Listeners are independent and
-        // a failing one must not stop the others: a half-applied revocation is the failure this exists to prevent.
+        severChannels(projectId, targetUser);
+    }
+
+    /**
+     * Severs every live channel a user holds on this project. Listeners are independent and a failing one must not stop
+     * the others: a half-applied revocation is the failure this exists to prevent.
+     */
+    private void severChannels(String projectId, String username) {
         for (java.util.function.BiConsumer<String, String> listener : revocationListeners) {
             try {
-                listener.accept(projectId, targetUser);
+                listener.accept(projectId, username);
             } catch (RuntimeException failed) {
                 // best-effort per channel; the grant is already gone, so the next handshake denies regardless
             }
@@ -1050,7 +1071,11 @@ public final class SecuredRepositoryService {
     /**
      * Deletes a project on the server (M4 extension): requires ADMINISTER (the project owner, not a
      * server-operator) and a typed confirmation equal to the project id, mirroring {@code deleteTenant}. Drops
-     * the version log, branches, and — with them — the project's grants and blob reachability.
+     * the version log, branches, tags, and — with them — the project's blob reachability.
+     *
+     * <p>The grants stay until the id is used again. Without them, everyone who had the project open would be told that
+     * they may not read it, not that it is gone. {@link #share} and {@link #importHistory} drop them before a new
+     * project of that id exists.
      */
     public void deleteProject(SessionId sid, String projectId, String confirmation) {
         guard(sid, projectId, Action.ADMINISTER);
@@ -1102,13 +1127,16 @@ public final class SecuredRepositoryService {
             throw overBudget;
         }
         try {
-            delegate.importHistory(projectId, bundle);
+            delegate.creating(projectId, () -> forgetMembers(projectId, user), () -> {
+                delegate.importHistory(projectId, bundle);
+                authorization.grantOwner(projectId, user);
+                return null;
+            });
             reservations.forEach(CommitQuota.Reservation::confirm);
         } catch (RuntimeException e) {
             reservations.forEach(CommitQuota.Reservation::cancel);
             throw e;
         }
-        authorization.grantOwner(projectId, session.username());
     }
 
     /**
