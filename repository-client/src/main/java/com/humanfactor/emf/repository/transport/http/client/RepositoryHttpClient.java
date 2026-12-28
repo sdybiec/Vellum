@@ -1112,7 +1112,32 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
      */
     public AutoCloseable subscribeVersionEvents(String projectId,
                                                 java.util.function.Consumer<com.humanfactor.emf.repository.event.VersionEvent> listener) {
-        VersionEventSubscription subscription = new VersionEventSubscription(projectId, listener);
+        return subscribeVersionEvents(projectId, listener, new SubscriptionListener() { });
+    }
+
+    /** Told when a version-event subscription may have missed something. Called on the subscription's reader thread. */
+    public interface SubscriptionListener {
+        /** The stream was lost and is there again. What was committed in between was not reported. */
+        default void reconnected() {
+        }
+
+        /**
+         * The subscription has given up, after a prolonged run of failures or because its session can no longer be
+         * re-established, and reports nothing more. Not called when the caller closed it.
+         */
+        default void ended() {
+        }
+    }
+
+    /**
+     * {@link #subscribeVersionEvents(String, java.util.function.Consumer)}, telling the caller when it may have missed
+     * events. A caller that lives longer than an outage would otherwise take silence for "nothing new".
+     */
+    public AutoCloseable subscribeVersionEvents(String projectId,
+                                                java.util.function.Consumer<com.humanfactor.emf.repository.event.VersionEvent> listener,
+                                                SubscriptionListener about) {
+        VersionEventSubscription subscription = new VersionEventSubscription(projectId, listener,
+                java.util.Objects.requireNonNull(about, "about"));
         subscription.connectInitial(); // blocks until connected; throws if the very first connect cannot be made
         subscription.start();
         return subscription;
@@ -1168,15 +1193,18 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
 
         private final String projectId;
         private final java.util.function.Consumer<com.humanfactor.emf.repository.event.VersionEvent> listener;
+        private final SubscriptionListener about;
         private final Thread reader;
         private volatile boolean closed;
         private volatile BufferedReader current;
 
         VersionEventSubscription(String projectId,
-                                 java.util.function.Consumer<com.humanfactor.emf.repository.event.VersionEvent> listener) {
+                                 java.util.function.Consumer<com.humanfactor.emf.repository.event.VersionEvent> listener,
+                                 SubscriptionListener about) {
+            this.about = about;
             this.projectId = projectId;
             this.listener = listener;
-            this.reader = new Thread(this::run, "vellum-version-sse");
+            this.reader = new Thread(this::runToTheEnd, "vellum-version-sse");
             this.reader.setDaemon(true);
         }
 
@@ -1186,6 +1214,16 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
 
         void start() {
             reader.start();
+        }
+
+        private void runToTheEnd() {
+            try {
+                run();
+            } finally {
+                if (!closed) {
+                    about.ended();
+                }
+            }
         }
 
         private void run() {
@@ -1224,6 +1262,7 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
                 in = next;
                 current = next;
                 failures = 0;
+                about.reconnected();
             }
         }
 

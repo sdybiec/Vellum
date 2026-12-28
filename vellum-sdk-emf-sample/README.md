@@ -97,7 +97,8 @@ project's version-event stream, fetches each span **outside** the reader lock an
 periodic reconcile as the safety net, and exposes `read(Function<Project,T>)` for the application's own read traffic.
 It installs **no change recorder**, so its `ProjectSpace` never has pending work and every update is a pure
 fast-forward — a follower can never conflict. It is metamodel-neutral; the Extended Library is just the model the
-tour happens to replicate.
+tour happens to replicate. An application that reads EMF objects should use `EmfFollower` from
+`repository-clientkit-emf` instead, which also copes with a restored server, a refused sign-in and a restart of its own.
 
 That lock scoping is the load-bearing detail when change packages get large, and it is why the follower does not use
 `AutoUpdater`: `AutoUpdater` applies through an `UpdateGuard` wrapped around the whole of `update()`, which puts two

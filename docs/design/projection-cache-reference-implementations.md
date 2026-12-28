@@ -38,7 +38,7 @@ Worth stating plainly, because the gap is larger than it looks from the publishe
 
 | Artefact | What it is | Reusable? |
 |---|---|---|
-| `ModelFollower` | The follower — checkout once, tail deltas, fetch off-lock, replay under the write lock | **Sample code.** Not in the kit, no API stability |
+| `ModelFollower` | The follower — checkout once, tail deltas, fetch off-lock, replay under the write lock | **Sample code.** Not in the kit, no API stability. For EMF objects the kit has `EmfFollower` since |
 | `ReadOnlyFollowerTour` | Three followers against a live server, with assertions | Teaching artefact |
 | `FollowerDelayProbe` | Staleness-versus-stall diagnostic | Diagnostic |
 | `BufferedProjectionCeilingBenchmark` | A lockstep D+F pair, driven to saturation | **Explicitly not a component.** Its own javadoc says a real D+F follower needs version stamping, failure handling and a reader path, none of which it has |

@@ -4111,6 +4111,7 @@ public final class com.humanfactor.emf.repository.transport.http.client.Reposito
   public byte[] exportHistory(java.lang.String);
   public void importHistory(java.lang.String, byte[]);
   public java.lang.AutoCloseable subscribeVersionEvents(java.lang.String, java.util.function.Consumer<com.humanfactor.emf.repository.event.VersionEvent>);
+  public java.lang.AutoCloseable subscribeVersionEvents(java.lang.String, java.util.function.Consumer<com.humanfactor.emf.repository.event.VersionEvent>, com.humanfactor.emf.repository.transport.http.client.RepositoryHttpClient$SubscriptionListener);
   public com.humanfactor.emf.repository.transport.http.client.RepositoryHttpClient$PresenceConnection openPresenceChannel(java.lang.String, java.util.function.Consumer<java.lang.String>, java.lang.Runnable);
   public com.humanfactor.emf.repository.transport.http.client.RepositoryHttpClient$PresenceConnection openSpeculationChannel(java.lang.String, java.util.function.Consumer<java.lang.String>, java.lang.Runnable);
   public java.util.Map<java.lang.String, com.humanfactor.emf.repository.security.Role> listGrants(java.lang.String);
@@ -4136,6 +4137,10 @@ public interface com.humanfactor.emf.repository.transport.http.client.Repository
 public interface com.humanfactor.emf.repository.transport.http.client.RepositoryHttpClient$ReauthenticationListener {
   public default void onReauthenticating();
   public default void onReauthenticated(boolean);
+}
+public interface com.humanfactor.emf.repository.transport.http.client.RepositoryHttpClient$SubscriptionListener {
+  public default void reconnected();
+  public default void ended();
 }
 === repository-clientkit ===
 public final class com.humanfactor.emf.repository.clientkit.ProjectSpaceView {
@@ -6497,6 +6502,61 @@ public class com.humanfactor.emf.repository.clientkit.emf.VellumReflectiveItemPr
 public final class com.humanfactor.emf.repository.clientkit.emf.VellumUris {
   public static final java.lang.String SCHEME;
   public static boolean isVellum(org.eclipse.emf.common.util.URI);
+}
+public final class com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower implements java.lang.AutoCloseable {
+  public static com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Builder of(com.humanfactor.emf.repository.transport.http.client.RepositoryHttpClient, java.lang.String, org.eclipse.emf.ecore.EPackage);
+  public <T, E extends java.lang.Exception> T read(com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Reader<T, E>) throws E;
+  public java.lang.String projectId();
+  public com.humanfactor.emf.repository.version.VersionId version();
+  public java.time.Instant lastCurrent();
+  public java.lang.RuntimeException problem();
+  public void refresh();
+  public void close();
+  public java.lang.String toString();
+}
+public final class com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Builder {
+  public com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Builder branch(java.lang.String);
+  public com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Builder signingInAs(java.lang.String, java.lang.String);
+  public com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Builder keptIn(java.nio.file.Path);
+  public com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Builder askingEvery(java.time.Duration);
+  public com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Builder waitingForMore(java.time.Duration);
+  public com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Builder accepting(java.util.function.Predicate<java.lang.String>);
+  public com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Builder telling(com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Listener);
+  public com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower open();
+}
+public final class com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Change extends java.lang.Record {
+  public com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Change(com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, boolean, java.util.Set<java.lang.String>, java.util.Set<org.eclipse.emf.ecore.EClass>);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public com.humanfactor.emf.repository.version.VersionId previous();
+  public com.humanfactor.emf.repository.version.VersionId version();
+  public boolean reloaded();
+  public java.util.Set<java.lang.String> elementIds();
+  public java.util.Set<org.eclipse.emf.ecore.EClass> types();
+}
+public interface com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Listener {
+  public default void changed(com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower, com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Change);
+  public default void deleted(com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower);
+}
+public interface com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Model {
+  public abstract org.eclipse.emf.ecore.xmi.XMIResource resource();
+  public abstract com.humanfactor.emf.repository.version.VersionId version();
+  public default org.eclipse.emf.ecore.EObject element(java.lang.String);
+  public default java.lang.String id(org.eclipse.emf.ecore.EObject);
+}
+public interface com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Reader<T, E extends java.lang.Exception> {
+  public abstract T read(com.humanfactor.emf.repository.clientkit.emf.follow.EmfFollower$Model) throws E;
+}
+public final class com.humanfactor.emf.repository.clientkit.emf.follow.FollowerFolderException extends java.lang.RuntimeException {
+  public com.humanfactor.emf.repository.clientkit.emf.follow.FollowerFolderException(java.lang.String, java.lang.Throwable);
+}
+public final class com.humanfactor.emf.repository.clientkit.emf.follow.MetamodelNotAcceptedException extends java.lang.RuntimeException {
+  public com.humanfactor.emf.repository.clientkit.emf.follow.MetamodelNotAcceptedException(java.lang.String, java.lang.String);
+  public java.lang.String metamodelId();
+}
+public final class com.humanfactor.emf.repository.clientkit.emf.follow.ProjectNotFoundException extends java.lang.RuntimeException {
+  public com.humanfactor.emf.repository.clientkit.emf.follow.ProjectNotFoundException(java.lang.String, java.lang.Throwable);
 }
 public final class com.humanfactor.emf.repository.clientkit.emf.workspace.CarriedAcross extends java.lang.Record {
   public com.humanfactor.emf.repository.clientkit.emf.workspace.CarriedAcross(com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject, java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
