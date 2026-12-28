@@ -50035,3 +50035,24 @@ which holds all five. No local sweep ran on it. This commit changes version stri
 a rehearsal of the release workflow runs before the release is started.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 62 ledger entries ago.
+
+## 2026-12-28 — `ModelUpgradedException` says which metamodel the project has now
+
+The type carried only its message, and its comment said that a client could ask `metamodelOf` instead. Bindery's replicas read the
+id out of the prose with a pattern, because `EmfFollower` hands on the exception it got and a listener is no place for another
+round trip. Rewording the message would have broken them. `metamodelId()` carries it now, and the message is for people.
+
+**On the wire** it is an additional field everywhere: `X-Vellum-Metamodel` over HTTP, percent-encoded since an id may be any string,
+and a `metamodel` key in the Hessian map wire's error envelope. The RPC transport, which the hybrid uses for updates, sends the
+exception itself. An older client ignores it. With
+an older server it is null, which the accessor says. The browser client does not read it, and the header is not on the CORS
+expose list: a browser app can ask for the project's metamodel, and nothing there needed it.
+
+**Checked** by the test that already ran one scenario over all five ways in, whose new id has a query, a plus sign, a percent sign, a
+space and two scripts in it. **Falsified by hand**: with the server-side additions removed, HTTP and the Hessian map wire fail, and
+the three that pass the exception itself still pass. A third addition, to the hybrid's streaming protocol, was expected to fail
+too and did not: that protocol carries commits and changes, which never raise this. It was taken out.
+
+**What it does not say.** No test runs against a real older server; null is what a missing header and a missing key give.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 63 ledger entries ago.

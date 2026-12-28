@@ -104,6 +104,7 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
     /** Which kind of unavailability a 503 carries; absent from a server that predates it. */
     private static final String UNAVAILABLE_KIND_HEADER = "X-Vellum-Unavailable";
     /** The three parts of a 451, so routing on a residency refusal does not mean parsing the message. */
+    private static final String METAMODEL_HEADER = "X-Vellum-Metamodel";
     private static final String RESIDENCY_TENANT_HEADER = "X-Vellum-Residency-Tenant";
     private static final String RESIDENCY_PINNED_HEADER = "X-Vellum-Residency-Pinned-Region";
     private static final String RESIDENCY_NODE_HEADER = "X-Vellum-Residency-Node-Region";
@@ -2081,6 +2082,15 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
         return headers == null ? null : headers.firstValue(name).orElse(null);
     }
 
+    /** A percent-encoded header's value; null for one that is absent or that a proxy has mangled. */
+    private static String decoded(String value) {
+        try {
+            return value == null ? null : java.net.URLDecoder.decode(value, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException mangled) {
+            return null;
+        }
+    }
+
     private static RuntimeException mapError(int status, String message, String quotaScope,
             String conflictKind, String unavailableKind, long retryAfterMillis,
             java.net.http.HttpHeaders headers) {
@@ -2115,7 +2125,7 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
             case 409 -> switch (conflictKind == null ? "commit-rejected" : conflictKind) {
                 case "last-admin" -> new LastAdminException(message);
                 case "already-exists" -> new AlreadyExistsException(message);
-                case "model-upgraded" -> new ModelUpgradedException(message);
+                case "model-upgraded" -> new ModelUpgradedException(message, decoded(header(headers, METAMODEL_HEADER)));
                 // The versions are deliberately not carried: the reason is what a client branches on, and shipping
                 // ids it cannot resolve against its own history would invite comparisons that mean nothing. A
                 // client that needs the head asks for it.
