@@ -303,6 +303,8 @@ public interface com.humanfactor.emf.repository.api.MetamodelEndpoint {
 }
 public final class com.humanfactor.emf.repository.api.ModelUpgradedException extends java.lang.RuntimeException {
   public com.humanfactor.emf.repository.api.ModelUpgradedException(java.lang.String);
+  public com.humanfactor.emf.repository.api.ModelUpgradedException(java.lang.String, java.lang.String);
+  public java.lang.String metamodelId();
   public static com.humanfactor.emf.repository.api.ModelUpgradedException of(java.lang.String, java.lang.String, java.lang.String, java.lang.String);
 }
 public final class com.humanfactor.emf.repository.api.PartitionCheckout extends java.lang.Record {

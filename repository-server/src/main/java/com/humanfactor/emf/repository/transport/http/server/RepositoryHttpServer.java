@@ -142,6 +142,8 @@ public final class RepositoryHttpServer {
      * the remedy for this refusal is to send the request somewhere else, and the address is one of the values.
      * The message carries all three too; a client that reads neither still gets a typed exception.
      */
+    /** The metamodel a project was upgraded to, percent-encoded because an id may be any string. */
+    private static final String METAMODEL_HEADER = "X-Vellum-Metamodel";
     private static final String RESIDENCY_TENANT_HEADER = "X-Vellum-Residency-Tenant";
     private static final String RESIDENCY_PINNED_HEADER = "X-Vellum-Residency-Pinned-Region";
     private static final String RESIDENCY_NODE_HEADER = "X-Vellum-Residency-Node-Region";
@@ -910,6 +912,10 @@ public final class RepositoryHttpServer {
             String conflictKind = conflictKind(e);
             if (conflictKind != null) {
                 exchange.setResponseHeader(CONFLICT_KIND_HEADER, conflictKind);
+            }
+            if (e instanceof ModelUpgradedException upgraded && upgraded.metamodelId() != null) {
+                exchange.setResponseHeader(METAMODEL_HEADER,
+                        java.net.URLEncoder.encode(upgraded.metamodelId(), StandardCharsets.UTF_8));
             }
             if (e instanceof com.humanfactor.emf.repository.security.ResidencyViolationException refused
                     && refused.tenant() != null) {

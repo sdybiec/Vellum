@@ -51,7 +51,8 @@ between them.
 The refusal has a type of its own, `ModelUpgradedException`. It is not a stale base, whose remedy is the update that was just
 refused, and not metamodel skew, which says the *application* is the wrong version: an up-to-date application with an old
 copy is refused too, and only needs a new checkout. Nothing is changed on the client: the copy, its base and its pending
-edits stay as they were.
+edits stay as they were. `metamodelId()` names the metamodel the project has now, over every transport, so that a client can say
+whether its application knows it without reading the message; a server older than 1.9.0 leaves it null.
 
 ## 4. Carrying uncommitted edits
 

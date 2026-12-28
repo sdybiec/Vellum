@@ -203,13 +203,15 @@ public final class RemoteRepositoryService implements RepositoryEndpoint {
         Object error = body.get("error");
         if (error != null) {
             Map<String, Object> details = (Map<String, Object>) error;
-            throw mapError(String.valueOf(details.get("type")), String.valueOf(details.get("message")));
+            throw mapError(details);
         }
         return (Map<String, Object>) body.get("result");
     }
 
     /** Reconstructs the server-side exception type from the error envelope. */
-    private static RuntimeException mapError(String type, String message) {
+    private static RuntimeException mapError(Map<String, Object> details) {
+        String type = String.valueOf(details.get("type"));
+        String message = String.valueOf(details.get("message"));
         return switch (type) {
             case "commit-rejected" -> new CommitRejectedException(message); // older server: Reason.UNKNOWN
             case "commit-rejected:stale-base" -> new CommitRejectedException(
@@ -220,7 +222,7 @@ public final class RemoteRepositoryService implements RepositoryEndpoint {
                     message, CommitRejectedException.Reason.METAMODEL_SKEW, null, null);
             case "lock-unavailable" -> new LockUnavailableException(message);
             case "already-exists" -> new AlreadyExistsException(message);
-            case "model-upgraded" -> new ModelUpgradedException(message);
+            case "model-upgraded" -> new ModelUpgradedException(message, (String) details.get("metamodel"));
             case "maintenance" -> new ProjectInMaintenanceException(message);
             case "validation" -> new ValidationException(message);
             case "illegal-argument" -> new IllegalArgumentException(message);

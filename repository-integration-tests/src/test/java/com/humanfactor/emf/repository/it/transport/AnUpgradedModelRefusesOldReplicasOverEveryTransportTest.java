@@ -60,7 +60,8 @@ class AnUpgradedModelRefusesOldReplicasOverEveryTransportTest {
 
     private static final String PROJECT = "library";
     private static final String OLD = "http://example.org/library/1.0.0";
-    private static final String NEW = "http://example.org/library/2.0.0";
+    /** Any string can be an id, so this one has what a header or a URL would mangle. */
+    private static final String NEW = "http://example.org/library/2.0.0?a=b+c%20d é 図";
     private static final ModelElementId BOOK = ModelElementId.fromString("book");
     private static final LogMessage LOG = new LogMessage("alice", Instant.EPOCH, "edit");
 
@@ -119,6 +120,7 @@ class AnUpgradedModelRefusesOldReplicasOverEveryTransportTest {
                                             String wire) {
         ModelUpgradedException refused = assertThrows(ModelUpgradedException.class, controller::update, wire);
         assertTrue(refused.getMessage().contains(OLD) && refused.getMessage().contains(NEW), refused.getMessage());
+        assertEquals(NEW, refused.metamodelId(), wire);
         assertEquals(SyncRefusal.Kind.MODEL_UPGRADED, SyncRefusal.of(refused).orElseThrow().kind());
         assertEquals(root, space.baseVersion(), wire + ": the replica claims a version it does not hold");
         assertEquals("mine", space.project().element(BOOK).getAttribute("title"), wire);
