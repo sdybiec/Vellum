@@ -123,7 +123,9 @@ public final class VellumSchema {
                 // token saying what proved it. Two columns rather than one so neither half can be read without
                 // the other; both null means "no watermark", which falls to full validation.
                 "ALTER TABLE projects ADD COLUMN IF NOT EXISTS conformant_version VARCHAR",
-                "ALTER TABLE projects ADD COLUMN IF NOT EXISTS conformant_proof VARCHAR"));
+                "ALTER TABLE projects ADD COLUMN IF NOT EXISTS conformant_proof VARCHAR",
+                // V20: tells this project from any other that has had, or will have, its id.
+                "ALTER TABLE projects ADD COLUMN IF NOT EXISTS incarnation VARCHAR"));
         // The header columns (D-207) are a denormalised copy of six fields that are also inside `data`, and
         // `data` stays authoritative. They exist because the commit path needs three of them and the blob can
         // be hundreds of megabytes: reading it to learn a branch name is what exhausted a heap twice. A row
@@ -422,7 +424,13 @@ public final class VellumSchema {
             // one of them closed, and a restart in the middle of an upgrade does not open it. A node older than this
             // does not look: finish rolling a fleet forward before relying on it.
             Migration.sql(19, "add project_maintenance, the projects closed to changes",
-                    TABLE_DDL.get("project_maintenance").toArray(new String[0])));
+                    TABLE_DDL.get("project_maintenance").toArray(new String[0])),
+            // V20: projects.incarnation, a random token written when a project is created, so that a node notices when an id
+            // it remembers has been deleted and shared again by another node. Additive and nullable, and nothing is
+            // backfilled: a project without one differs from any that comes after it, which has one. A node older than
+            // this neither writes it nor looks: finish rolling a fleet forward before an id is used again.
+            Migration.sql(20, "add projects.incarnation, which tells a project from a later one of the same id",
+                    "ALTER TABLE projects ADD COLUMN IF NOT EXISTS incarnation VARCHAR"));
 
     private static Migration baselineV1() {
         List<String> stmts = new ArrayList<>();

@@ -169,6 +169,24 @@ class ConformanceWatermarkTest {
     // ---- the claim ------------------------------------------------------------------------------------------
 
     @Test
+    void aProofOfADeletedProjectSaysNothingOfTheNextOneOfItsId() {
+        PersistenceProvider store = new InMemoryPersistenceProvider();
+        Recording here = new Recording();
+        Recording elsewhere = new Recording();
+        RepositoryService node = node(store, here);
+        VersionId proven = shareAndProve(node, here);
+
+        RepositoryService other = node(store, elsewhere); // deletes it and shares another, which reaches the same version id
+        other.deleteProject(P);
+        assertEquals(proven, shareAndProve(other, elsewhere));
+        other.forgetConformanceWatermark(P); // so that only what the first node remembers could vouch for the base
+
+        node.commit(P, Branch.DEFAULT, proven, setName("first", "second"), LOG, "owner");
+
+        assertEquals(0, here.incremental.get(), "nothing has proven this project's base");
+    }
+
+    @Test
     void aProvenBaseSurvivesARestart() {
         PersistenceProvider store = new InMemoryPersistenceProvider();
         Recording before = new Recording();
