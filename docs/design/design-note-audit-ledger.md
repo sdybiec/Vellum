@@ -50257,3 +50257,23 @@ which holds all eight. No local sweep ran on it. This commit changes version str
 a rehearsal of the release workflow runs before the release is started.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 71 ledger entries ago.
+
+## 2026-12-29 — A closed project's refusal carries the operator's reason
+
+The last thing Bindery read out of a message, on the desktop and in the browser: a pattern looked for the parentheses in "is closed
+for maintenance (…). Nothing was changed". `ProjectInMaintenanceException.reason()` has it now, and `UnavailableError.reason` in the browser
+client, across the worker boundary too. Null, or undefined, when the operator gave none or the server is older.
+
+**In the body and not in a header**, unlike the metamodel id. The text is an operator's, of any length and on any number of lines, and
+nothing limits it; a proxy limits headers. It is `reason` beside `error` in the JSON, which also leaves the CORS list alone. Hessian has a
+key in its error envelope, on the map wire and in the hybrid's stream: a commit goes over the stream, so there it is needed.
+
+**Checked** by the test that runs one scenario over all five ways in, with a reason of 20,000 characters on two lines that contains
+the message's own ". Nothing was changed", and with a blank one; by the browser client's transport test, across the worker boundary;
+and in a real browser's console tier, which closes a project and reads the refusal of a real server. **Falsified by hand**: with the three
+server-side additions removed, HTTP, the Hessian map wire and the hybrid fail.
+
+**What it does not say.** `SyncRefusal` still shows the whole message. The testkit's in-memory server cannot close a project, so an app
+cannot try this against it.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 72 ledger entries ago.

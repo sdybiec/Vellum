@@ -2107,7 +2107,12 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
         } else {
             reportHealth(h -> h.exchangeAnswered());
         }
-        throw mapError(status, String.valueOf(json.getOrDefault("error", "HTTP " + status)), quotaScope,
+        String message = String.valueOf(json.getOrDefault("error", "HTTP " + status));
+        if (status == 503 && "maintenance".equals(unavailableKind)) {
+            // Here and not in mapError, which has no body: only a write is refused so, and every write is answered here.
+            throw new ProjectInMaintenanceException(message, (String) json.get("reason"));
+        }
+        throw mapError(status, message, quotaScope,
                 conflictKind, unavailableKind, retryAfterMillis(resp), resp.headers());
     }
 

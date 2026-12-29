@@ -223,7 +223,7 @@ public final class RemoteRepositoryService implements RepositoryEndpoint {
             case "lock-unavailable" -> new LockUnavailableException(message);
             case "already-exists" -> new AlreadyExistsException(message);
             case "model-upgraded" -> new ModelUpgradedException(message, (String) details.get("metamodel"));
-            case "maintenance" -> new ProjectInMaintenanceException(message);
+            case "maintenance" -> new ProjectInMaintenanceException(message, (String) details.get("reason"));
             case "validation" -> new ValidationException(message);
             case "illegal-argument" -> new IllegalArgumentException(message);
             default -> new TransportException("remote error: " + message);

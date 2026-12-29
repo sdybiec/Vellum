@@ -99,7 +99,7 @@ describe("VellumTransport", () => {
   it("says which 503 it was, here and across the worker boundary", async () => {
     const mf = mockFetch({
       status: 503,
-      json: { error: "project library is closed for maintenance (back at noon)." },
+      json: { error: "project library is closed for maintenance (back at noon).", reason: "back at noon" },
       headers: { "X-Vellum-Unavailable": "maintenance" },
     });
     const err = await transport(mf).request("GET", "/x").catch((e: unknown) => e);
@@ -109,6 +109,8 @@ describe("VellumTransport", () => {
     expect(crossed).toBeInstanceOf(UnavailableError);
     expect((crossed as UnavailableError).kind).toBe("maintenance");
     expect((crossed as UnavailableError).message).toContain("back at noon");
+    expect((err as UnavailableError).reason).toBe("back at noon");
+    expect((crossed as UnavailableError).reason).toBe("back at noon");
   });
 
   it("carries the three residency facts on a 451, and stays typed without them", async () => {

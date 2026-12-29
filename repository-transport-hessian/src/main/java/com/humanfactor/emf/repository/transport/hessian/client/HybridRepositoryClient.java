@@ -398,7 +398,7 @@ public final class HybridRepositoryClient implements RepositoryEndpoint {
             case "lock-unavailable" -> new LockUnavailableException(message);
             case "already-exists" -> new AlreadyExistsException(message);
             case "model-upgraded" -> new ModelUpgradedException(message);
-            case "maintenance" -> new ProjectInMaintenanceException(message);
+            case "maintenance" -> new ProjectInMaintenanceException(message, (String) error.get("reason"));
             case "validation" -> new ValidationException(message);
             case "illegal-argument" -> new IllegalArgumentException(message);
             default -> new TransportException("remote error: " + message);

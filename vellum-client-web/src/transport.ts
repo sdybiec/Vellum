@@ -386,7 +386,9 @@ function toError(response: Response, parsed: unknown): VellumError {
       const header = response.headers.get("Retry-After");
       const retryAfter = header ? Number(header) : undefined;
       const kind = (response.headers.get("X-Vellum-Unavailable") ?? undefined) as UnavailableKind | undefined;
-      return new UnavailableError(message, status, Number.isFinite(retryAfter) ? retryAfter : undefined, correlationId, kind);
+      const reason = parsed && typeof parsed === "object" ? (parsed as { reason?: unknown }).reason : undefined;
+      return new UnavailableError(message, status, Number.isFinite(retryAfter) ? retryAfter : undefined, correlationId, kind,
+        typeof reason === "string" ? reason : undefined);
     }
     default:
       return new VellumError(message, status, correlationId);

@@ -62,6 +62,7 @@ export class QuotaError extends VellumError {
  * 429 / 503 — rate-limited, overloaded, draining, or the project is closed for maintenance. {@link retryAfterSeconds} is the
  * server's `Retry-After`, if given. {@link kind} says which 503 it was, from `X-Vellum-Unavailable`: `"maintenance"` means
  * an operator closed this one project for a while, so tell the user their edits are kept and try again later.
+ * {@link reason} is then what the operator wrote; undefined when nothing was, or when the server is older than 1.10.0.
  */
 export class UnavailableError extends VellumError {
   constructor(
@@ -70,6 +71,7 @@ export class UnavailableError extends VellumError {
     readonly retryAfterSeconds?: number,
     correlationId?: string,
     readonly kind?: UnavailableKind,
+    readonly reason?: string,
   ) {
     super(message, status, correlationId);
   }
@@ -238,7 +240,11 @@ const WIRE_TYPES: Record<
     revive: (w) => new QuotaError(w.message, w.status ?? 402, w.extra?.scope as string | undefined, w.correlationId),
   },
   UnavailableError: {
-    extra: (e) => ({ retryAfterSeconds: (e as UnavailableError).retryAfterSeconds, kind: (e as UnavailableError).kind }),
+    extra: (e) => ({
+      retryAfterSeconds: (e as UnavailableError).retryAfterSeconds,
+      kind: (e as UnavailableError).kind,
+      reason: (e as UnavailableError).reason,
+    }),
     revive: (w) =>
       new UnavailableError(
         w.message,
@@ -246,6 +252,7 @@ const WIRE_TYPES: Record<
         w.extra?.retryAfterSeconds as number | undefined,
         w.correlationId,
         w.extra?.kind as UnavailableKind | undefined,
+        w.extra?.reason as string | undefined,
       ),
   },
   ResidencyError: {
