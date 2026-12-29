@@ -169,7 +169,8 @@ public final class VellumSchema {
                 // V10. version_data stays declared because V1 created it and an applied migration is
                 // never edited; nothing writes it any more. The id is what idempotency needs, and the
                 // blob was a whole serialized project per token.
-                "ALTER TABLE commit_tokens ADD COLUMN IF NOT EXISTS version_id VARCHAR"));
+                "ALTER TABLE commit_tokens ADD COLUMN IF NOT EXISTS version_id VARCHAR",
+                "ALTER TABLE commit_tokens ADD COLUMN IF NOT EXISTS created_at BIGINT"));
         ddl.put("sessions", List.of(
                 "CREATE TABLE IF NOT EXISTS sessions (id VARCHAR PRIMARY KEY, username VARCHAR, "
                         + "issued_at BIGINT, expires_at BIGINT)"));
@@ -440,7 +441,11 @@ public final class VellumSchema {
             // record. A node older than this counts versions instead and would give a number out twice: finish rolling a
             // fleet forward before an id is used again.
             Migration.sql(21, "add version_numbers, so that no version number is given twice under one project id",
-                    TABLE_DDL.get("version_numbers").toArray(new String[0])));
+                    TABLE_DDL.get("version_numbers").toArray(new String[0])),
+            // V22: when a commit token was recorded, so that old ones can go. Nullable and not backfilled here: the first
+            // sweep dates what has no time, which also covers what an older node writes later.
+            Migration.sql(22, "add commit_tokens.created_at, so that old tokens can be forgotten",
+                    "ALTER TABLE commit_tokens ADD COLUMN IF NOT EXISTS created_at BIGINT"));
 
     private static Migration baselineV1() {
         List<String> stmts = new ArrayList<>();

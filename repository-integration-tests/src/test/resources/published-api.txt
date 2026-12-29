@@ -813,6 +813,7 @@ public final class com.humanfactor.emf.repository.config.VellumConfigKeys {
   public static final java.lang.String CAMPAIGN_MAX_ATTEMPTS;
   public static final java.lang.String STORE_REENCODE_ON_READ;
   public static final java.lang.String SYNC_LOCK_LEASE;
+  public static final java.lang.String COMMIT_TOKEN_RETENTION;
   public static final java.lang.String DB_FORCE_WRITES;
   public static final com.humanfactor.emf.repository.config.ConfigSchema SCHEMA;
 }

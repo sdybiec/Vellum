@@ -50195,3 +50195,24 @@ began. The server answers with the first version's when there is no `v0`, for th
 node older than V21 still counts versions; `docs/schema-migrations.md` says what not to do until it is gone.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 68 ledger entries ago.
+
+## 2026-12-29 — The Java client puts a token on every commit
+
+Step 2 of [lessons-from-emfstore.md](lessons-from-emfstore.md). `RepositoryHttpClient` sends a commit a second time in some cases, and
+the server knew the second one again only if the caller had passed a token. Without one, a commit that had landed was reported as stale,
+or, since the entry two above, as one that may have been carried out. The client now makes a token when it gets none.
+
+**A decision taken back.** `FleetSeamsTest.anUntokenedCommitWritesNoTokenRow` held that the table should not grow with every commit.
+It does now, and has a limit: tokens go after `vellum.commit.token-retention`, 30 days, in an hourly sweep on its own thread. Before,
+no token was ever forgotten while its project was there. V22 adds the time.
+
+**What the limit costs.** Measured with a workspace whose answer was lost and whose token was then forgotten: the retry is stale, and the
+update shows the workspace its own change as a conflict. Nothing is committed twice. `0s` keeps tokens as before.
+
+**Checked.** `ClosedConnectionRetryTest`: a commit without a token whose answer is cut at six places is sent again under the same
+key, and the next call has another; a write that is no commit is still sent once. `OldCommitTokensAreForgottenTest` on both stores,
+with rows that have no time. `TunableSettingsWiringTest`: a node with the key at `1s`, at `0s` and without it.
+
+**What it does not say.** The browser and Hessian clients never send a commit twice on their own and make no token.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 69 ledger entries ago.

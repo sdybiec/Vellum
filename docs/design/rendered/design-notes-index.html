@@ -335,7 +335,7 @@
         </div>
         <div class="note">
           <div class="top"><span class="name"><a href="../lessons-from-emfstore.md">What EMFStore&rsquo;s design would have prevented</a></span><span class="src">lessons-from-emfstore.md</span></div>
-          <p><strong>Partly built.</strong> Compares the client-visible bugs fixed since 1.2.0 with EMFStore 2.11.0. Built: no version number is given twice under one project id, so a client with a deleted project open can neither update onto nor commit to a new one of the same id. Proposed: ask the server before a large body is sent, measured on both HTTP servers, and a token on every commit.</p>
+          <p><strong>Partly built.</strong> Compares the client-visible bugs fixed since 1.2.0 with EMFStore 2.11.0. Built: no version number is given twice under one project id, so a client with a deleted project open can neither update onto nor commit to a new one of the same id; and the Java client puts a token on every commit. Proposed: ask the server before a large body is sent, measured on both HTTP servers.</p>
         </div>
         <div class="note">
           <div class="top"><span class="name"><a href="../server-metamodel-understanding.md">How far the server should understand the metamodel</a></span><span class="src">server-metamodel-understanding.md</span> <span class="v prop">not built</span></div>
@@ -374,7 +374,7 @@
         </div>
         <div class="note spot">
           <div class="top"><span class="name"><a href="../the-durability-setting.md">The durability setting</a></span><span class="src">the-durability-setting.md</span> <span class="v built">built</span></div>
-          <p>One boolean out of 78, and why it behaves unlike the rest: <strong>it changes a guarantee rather
+          <p>One boolean out of 79, and why it behaves unlike the rest: <strong>it changes a guarantee rather
           than a behaviour</strong>, so a node with it on and one with it off are indistinguishable &mdash; same
           throughput, metrics and tests &mdash; until a machine loses power. Every choice follows from
           having to make an invisible setting legible by other means: why the key stays binary while the answer

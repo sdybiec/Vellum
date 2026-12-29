@@ -333,17 +333,34 @@ public final class ServerLauncher {
                  *                             under a live holder breaks the mutual exclusion sync exists for.
                  * @param maxImportBytes     largest history bundle the JSON port's importHistoryBinary reads --
                  *                             see RepositoryHttpServer.maxImportBytes
+                 * @param commitTokenRetentionMillis  how long a commit is known again by its token, 0 = until its project
+                 *                             is deleted -- spec 14.3
                  */
                 public record Tunables(int drainTimeoutSeconds, int maxEventStreams,
                                        long reauthorizationIntervalMillis, long campaignLeaseMillis,
                                        int campaignMaxAttempts, boolean reencodeOnRead,
-                                       long maxRequestBytes, long syncLockLeaseMillis, long maxImportBytes) {
+                                       long maxRequestBytes, long syncLockLeaseMillis, long maxImportBytes,
+                                       long commitTokenRetentionMillis) {
+
+                    /** The default of {@code vellum.commit.token-retention}: 30 days. */
+                    public static final long DEFAULT_COMMIT_TOKEN_RETENTION_MILLIS =
+                            java.time.Duration.ofDays(30).toMillis();
 
                     /** Every component's own default, so an embedder that names none is unaffected. */
                     public static Tunables defaults() {
                         return new Tunables(0, 256, 20_000L, 30_000L, 3, false,
                                 EmbeddedServerPolicy.DEFAULT_MAX_REQUEST_BYTES,
                                 LockManager.DEFAULT_LEASE_MILLIS, RepositoryHttpServer.DEFAULT_MAX_IMPORT_BYTES);
+                    }
+
+                    /** The shape before commit tokens had a limit; it takes the documented default. */
+                    public Tunables(int drainTimeoutSeconds, int maxEventStreams,
+                                    long reauthorizationIntervalMillis, long campaignLeaseMillis,
+                                    int campaignMaxAttempts, boolean reencodeOnRead, long maxRequestBytes,
+                                    long syncLockLeaseMillis, long maxImportBytes) {
+                        this(drainTimeoutSeconds, maxEventStreams, reauthorizationIntervalMillis,
+                                campaignLeaseMillis, campaignMaxAttempts, reencodeOnRead, maxRequestBytes,
+                                syncLockLeaseMillis, maxImportBytes, DEFAULT_COMMIT_TOKEN_RETENTION_MILLIS);
                     }
 
                     /** The shape before the history-import ceiling got a key; it takes the documented default. */
@@ -791,7 +808,10 @@ public final class ServerLauncher {
                                             java.time.Duration.ofMillis(
                                                     LockManager.DEFAULT_LEASE_MILLIS)).toMillis(),
                                     cfg.getBytes(VellumConfigKeys.IMPORT_MAX_BYTES,
-                                            RepositoryHttpServer.DEFAULT_MAX_IMPORT_BYTES)),
+                                            RepositoryHttpServer.DEFAULT_MAX_IMPORT_BYTES),
+                                    cfg.getDuration(VellumConfigKeys.COMMIT_TOKEN_RETENTION,
+                                            java.time.Duration.ofMillis(Tuning.Operations.Tunables
+                                                    .DEFAULT_COMMIT_TOKEN_RETENTION_MILLIS)).toMillis()),
                             new Tuning.Operations.SoftConflicts(
                                     cfg.find(VellumConfigKeys.SOFT_CONFLICT_INTERVAL).filter(v -> !v.isBlank())
                                             .map(v -> cfg.getDuration(VellumConfigKeys.SOFT_CONFLICT_INTERVAL,
@@ -1826,6 +1846,28 @@ public final class ServerLauncher {
                     ops.retentionIntervalMillis(), ops.retentionIntervalMillis(),
                     java.util.concurrent.TimeUnit.MILLISECONDS);
             closers.add(sweeper::shutdownNow);
+        }
+
+        // Old commit tokens (spec §14.3) go every hour, or more often when they are kept for less. On its own thread and
+        // not on a commit's: the first time, everything older than the upgrade goes at once.
+        long tokenRetention = ops.tunables().commitTokenRetentionMillis();
+        if (tokenRetention > 0) {
+            java.util.concurrent.ScheduledExecutorService tokenSweeper =
+                    java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                        Thread t = new Thread(r, "vellum-commit-tokens");
+                        t.setDaemon(true);
+                        return t;
+                    });
+            long every = Math.min(tokenRetention, java.time.Duration.ofHours(1).toMillis());
+            tokenSweeper.scheduleWithFixedDelay(() -> {
+                try {
+                    repositoryService.forgetCommitTokensOlderThan(java.time.Duration.ofMillis(tokenRetention));
+                } catch (RuntimeException e) { // thrown on, it would end the schedule
+                    audit.record(new AuditEvent("retention", System.currentTimeMillis(), "commit-token-sweep-failed",
+                            "<store>", String.valueOf(e.getMessage())));
+                }
+            }, every, every, java.util.concurrent.TimeUnit.MILLISECONDS);
+            closers.add(tokenSweeper::shutdownNow);
         }
 
         // The scheduled soft-conflict sweep (spec §8.5), when an interval is configured. Same shape as the

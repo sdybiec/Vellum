@@ -3,6 +3,7 @@ package com.humanfactor.emf.repository.server.commit;
 import com.humanfactor.emf.repository.protocol.CommitToken;
 import com.humanfactor.emf.repository.version.VersionId;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -15,27 +16,37 @@ import java.util.concurrent.ConcurrentHashMap;
  * retainer in a reported out-of-memory failure: 495 MB of a 2 GB heap, one complete copy of the
  * library per commit, none of it ever released. See {@link CommitTokenStore#find}.
  *
- * <p>It is still unbounded in the number of tokens, which is now a few dozen bytes each rather than
- * a project each. Bounding it is a separate decision, because evicting a token trades exactly-once
- * for memory and the memory is no longer the problem.
+ * <p>A token stays until its project is deleted or {@link #forgetOlderThan} is called, as {@code ServerLauncher} does
+ * every hour. Nothing else bounds their number; each is a few dozen bytes, less than the version it names.
  */
 public final class InMemoryCommitTokenStore implements CommitTokenStore {
 
-    private final Map<String, Map<CommitToken, VersionId>> byProject = new ConcurrentHashMap<>();
+    private final Map<String, Map<CommitToken, Recorded>> byProject = new ConcurrentHashMap<>();
 
     @Override
     public VersionId find(String projectId, CommitToken token) {
-        Map<CommitToken, VersionId> tokens = byProject.get(projectId);
-        return tokens == null ? null : tokens.get(token);
+        Map<CommitToken, Recorded> tokens = byProject.get(projectId);
+        Recorded recorded = tokens == null ? null : tokens.get(token);
+        return recorded == null ? null : recorded.version();
     }
 
     @Override
     public void record(String projectId, CommitToken token, VersionId versionId) {
-        byProject.computeIfAbsent(projectId, k -> new ConcurrentHashMap<>()).putIfAbsent(token, versionId);
+        byProject.computeIfAbsent(projectId, k -> new ConcurrentHashMap<>())
+                .putIfAbsent(token, new Recorded(versionId, System.currentTimeMillis()));
     }
 
     @Override
     public void forgetProject(String projectId) {
         byProject.remove(projectId);
+    }
+
+    @Override
+    public void forgetOlderThan(Duration age) {
+        long limit = System.currentTimeMillis() - age.toMillis();
+        byProject.values().forEach(tokens -> tokens.values().removeIf(recorded -> recorded.at() <= limit));
+    }
+
+    private record Recorded(VersionId version, long at) {
     }
 }

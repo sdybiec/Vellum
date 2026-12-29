@@ -1,5 +1,7 @@
 package com.humanfactor.emf.repository.it.launch;
 
+import com.humanfactor.emf.repository.change.ChangePackage;
+import com.humanfactor.emf.repository.operation.AttributeOperation;
 import com.humanfactor.emf.repository.security.Role;
 import com.humanfactor.emf.repository.api.LockUnavailableException;
 import com.humanfactor.emf.repository.api.admin.AuditEvent;
@@ -27,7 +29,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -285,6 +289,35 @@ class TunableSettingsWiringTest {
             assertTrue(refused.remainingLeaseMillis() > 5_000,
                     "the unset default is not well above 5s, so the test above may be reading a value the key "
                             + "did not set. Saw " + refused.remainingLeaseMillis() + " ms");
+        }
+    }
+
+    // ---- vellum.commit.token-retention (spec 14.3) --------------------------------------------------------
+
+    /** Tokens go once they are as old as the setting says, without a commit asking for it, and stay by default. */
+    @Test
+    void commitTokensAreForgottenWhenTheSettingSays() throws Exception {
+        for (String retention : new String[] {"1s", "0s", null}) {
+            String url = freshUrl("commit-tokens");
+            try (ServerLauncher.Node node = ServerLauncher.launch(config(url,
+                    retention == null ? Map.of() : Map.of("VELLUM_COMMIT_TOKEN_RETENTION", retention)), datasource(url))) {
+                seed(node, "p");
+                client(node).commit("p", Branch.DEFAULT, VersionId.of("v0"), new ChangePackage(
+                        List.of(new AttributeOperation(BOOK, "note", null, "n")), LOG), LOG);
+                long deadline = System.nanoTime() + (retention != null && retention.equals("1s") ? 20_000_000_000L : 3_000_000_000L);
+                while (tokens(url) > 0 && System.nanoTime() < deadline) {
+                    Thread.sleep(100);
+                }
+                assertEquals("1s".equals(retention) ? 0 : 1, tokens(url), "with " + retention);
+            }
+        }
+    }
+
+    private static int tokens(String url) throws SQLException {
+        try (Connection c = datasource(url).getConnection(); Statement s = c.createStatement();
+             ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM commit_tokens")) {
+            rs.next();
+            return rs.getInt(1);
         }
     }
 
