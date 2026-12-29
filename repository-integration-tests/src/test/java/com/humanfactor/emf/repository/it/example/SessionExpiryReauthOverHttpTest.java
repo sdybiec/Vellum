@@ -134,6 +134,53 @@ class SessionExpiryReauthOverHttpTest {
     }
 
     @Test
+    void anUploadAfterTheSessionExpiresSendsAllOfTheContentAgain() throws Exception {
+        java.util.Set<String> before = uploadFiles();
+        // The server answers a small upload with a 401 and breaks the connection of a large one. What was sent of a
+        // stream is kept in memory, or beyond 1 MiB in a temporary file.
+        for (int size : new int[] {0, 21, 300_000, 5_000_000}) {
+            for (boolean streamed : new boolean[] {true, false}) {
+                RepositoryHttpClient client = new RepositoryHttpClient(baseUri, HttpClient.newHttpClient())
+                        .withAutoReauthentication("alice", "pw");
+                client.login("alice", "pw");
+                byte[] payload = new byte[size];
+                new java.util.Random(size + (streamed ? 1 : 0)).nextBytes(payload);
+                String what = size + " bytes, " + (streamed ? "streamed" : "from an array");
+
+                clockMillis.addAndGet(TTL_MILLIS + 1); // session expires before the upload
+
+                BlobRef ref = streamed ? client.putBlob(new java.io.ByteArrayInputStream(payload))
+                        : client.putBlob(payload);
+
+                assertArrayEquals(payload, client.getBlob(ref), what + ": all of it arrived");
+                assertEquals(client.putBlob(payload), ref, what + ": under the reference of the whole content");
+            }
+        }
+        assertEquals(before, uploadFiles(), "no temporary file is left behind");
+    }
+
+    @Test
+    void withoutAutoReauthAnUploadAfterTheSessionExpiresFails() {
+        RepositoryHttpClient client = new RepositoryHttpClient(baseUri, HttpClient.newHttpClient());
+        client.login("alice", "pw");
+        clockMillis.addAndGet(TTL_MILLIS + 1);
+
+        assertThrows(AuthenticationException.class,
+                () -> client.putBlob(new java.io.ByteArrayInputStream(new byte[21])));
+        assertThrows(RuntimeException.class,
+                () -> client.putBlob(new java.io.ByteArrayInputStream(new byte[5_000_000])));
+    }
+
+    private static java.util.Set<String> uploadFiles() throws java.io.IOException {
+        java.util.Set<String> names = new java.util.TreeSet<>();
+        try (java.nio.file.DirectoryStream<java.nio.file.Path> files = java.nio.file.Files.newDirectoryStream(
+                java.nio.file.Path.of(System.getProperty("java.io.tmpdir")), "vellum-upload*")) {
+            files.forEach(file -> names.add(file.getFileName().toString()));
+        }
+        return names;
+    }
+
+    @Test
     void theReauthenticationListenerObservesTheRecoveryForTheClientSessionStateMachine() {
         // The ClientSession state machine (ADR 0006) reflects a "reconnecting" blip by observing the transport's
         // re-auth. Assert the listener fires onReauthenticating then onReauthenticated(true) across an expiry.

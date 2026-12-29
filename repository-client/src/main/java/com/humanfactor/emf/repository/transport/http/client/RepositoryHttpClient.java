@@ -1612,12 +1612,47 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
         return putBlob(HttpRequest.BodyPublishers.ofByteArray(data));
     }
 
-    /** Streams a blob upload from an {@link InputStream} without buffering it whole (spec §3.2). */
+    /**
+     * Streams a blob upload from an {@link InputStream} without holding it whole in memory (spec §3.2). What has been
+     * sent is kept until the upload ends, in a temporary file if it is large, so that all of it can be sent again when
+     * the session turns out to have expired ({@link #withAutoReauthentication}). The stream is not closed.
+     */
     public BlobRef putBlob(InputStream data) {
-        return putBlob(HttpRequest.BodyPublishers.ofInputStream(() -> data));
+        try (ReplayableBody body = new ReplayableBody(data)) {
+            return putBlob(HttpRequest.BodyPublishers.ofInputStream(body));
+        }
     }
 
+    /**
+     * Uploads, and once more if the session had expired without the client being told. The server refuses an expired
+     * session before it reads the content, and then closes the connection. {@link #send} sees the 401 of a small
+     * upload; a large one is still being written, so all the client sees is that the connection broke. A small call
+     * tells the two apart: only if that had to sign in again was the session the reason. Uploading twice is safe,
+     * because a blob is stored under the hash of its content.
+     */
     private BlobRef putBlob(HttpRequest.BodyPublisher body) {
+        String carried = sessionId;
+        try {
+            return upload(body);
+        } catch (TransportException broken) {
+            if (carried == null || reauthUsername == null || !(broken.getCause() instanceof IOException)
+                    || broken.getCause() instanceof HttpTimeoutException) {
+                throw broken;
+            }
+            try {
+                listProjects();
+            } catch (RuntimeException stillUnavailable) {
+                broken.addSuppressed(stillUnavailable);
+                throw broken;
+            }
+            if (carried.equals(sessionId)) {
+                throw broken; // the session was good, so the connection broke for another reason
+            }
+            return upload(body);
+        }
+    }
+
+    private BlobRef upload(HttpRequest.BodyPublisher body) {
         HttpRequest.Builder builder = HttpRequest.newBuilder(base.resolve("/blobs"))
                 .header("Content-Type", "application/octet-stream")
                 .POST(body);

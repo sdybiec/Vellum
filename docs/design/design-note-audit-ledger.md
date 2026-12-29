@@ -50056,3 +50056,34 @@ too and did not: that protocol carries commits and changes, which never raise th
 **What it does not say.** No test runs against a real older server; null is what a missing header and a missing key give.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 63 ledger entries ago.
+
+## 2026-12-29 — An upload repeated after signing in again sends all of the content
+
+`RepositoryHttpClient.putBlob(InputStream)` gave the HTTP client the caller's stream each time it asked for the body. When the session
+had expired, the first attempt read the stream, the 401 came back, the client signed in, and the second attempt uploaded what was
+left of it. **For a small file that was nothing, and it succeeded**: the server stored an empty blob and the caller got its reference.
+`BlobService` compares the hash and so threw; whoever calls `putBlob` directly was told nothing. Found from Bindery, which had been
+checking the session before each upload to avoid it.
+
+**A large upload failed in another way, from an array too.** The server refuses an expired session before it reads the body, and
+closing the connection on unread content resets it, so the client saw a broken connection and never the 401. Reading the
+content first would let anybody without a session make the server do so, and that stays refused.
+
+**Now** `ReplayableBody` keeps what was sent, up to 1 MiB in memory and beyond that in a temporary file, and each attempt starts from the
+beginning. An attempt that is replaced gets an error if it reads on, since the HTTP client may still do so on another thread. When
+an upload's connection breaks and re-authentication is on, `putBlob` makes one small call, and uploads again only if that call had
+to sign in. Repeating is safe because a blob is stored under the hash of its content.
+
+**Checked** over HTTP in `SessionExpiryReauthOverHttpTest`: 0, 21, 300,000 and 5,000,000 bytes, each streamed and from an array; and in
+`ReplayableBodyTest`. **Falsified by hand**, not in the manifest: the old client, a temporary file left behind, the start of the content
+lost when it moves to a file, and a replaced attempt that reads on. The third passed over HTTP, because the server refuses before
+1 MiB is sent. That is why the second test exists.
+
+**What it costs.** A streamed upload over 1 MiB is written to the temporary folder as it is sent, whether or not the session expires.
+That was not measured.
+
+**What it does not say.** Another large request that meets an expired session, such as a commit or an imported history, can still
+fail with a broken connection. A commit that broke off may have been stored, so it is not simply repeated here. The browser client
+was not looked at.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 64 ledger entries ago.
