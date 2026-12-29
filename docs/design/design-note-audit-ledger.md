@@ -50142,3 +50142,28 @@ comment says it does so only when no byte of the answer had arrived; the test sh
 the middle. That was so before and was left. The browser client has no automatic sign-in, so none of this applies to it.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 66 ledger entries ago.
+
+## 2026-12-29 — A write is not sent again when its answer breaks off
+
+`RepositoryHttpClient` sends a request once more when a pooled connection turns out to be closed. Its comment gave the condition that
+makes this safe for a write: not a single byte of a response had come. The code asked for something else, an `EOFException` among the
+causes, and the JDK has one wherever a response ends: in the status line, in or after the headers, and in the body. So every write
+whose answer broke off was made twice.
+
+**What that did.** Not a second commit: the base was stale by then, and the server refused it. But without a token the caller was told
+"stale base" about a commit that had landed. A lock, a grant or an import could be refused in the same way after it had worked.
+
+A request is sent again now if nothing of an answer had come, as before, or if making it twice does no harm: a read, and a commit
+with an idempotency token, which gets the version it had made. Any other caller is told that the connection ended in the middle of the
+answer and that the request may have been carried out. The head's arrival is seen in the body handler. A break inside the head is told
+only by the JDK's message, and the test has three such places, so it says when a JDK words it differently.
+
+**Checked.** `ClosedConnectionRetryTest`, two tests added: an answer cut at six places, for a plain and a streamed commit, with and
+without a token, and for a read. **Falsified by hand**: the client before this change, and one that misses the head's arrival or a break
+inside the head, fail the first; one that never sends again fails the second.
+
+**What it does not say.** A login or an upload whose answer breaks off is a write here, and fails where it was repeated before; its
+caller can make it again. A server that did the work and closed without a byte still looks like one that did nothing; the token is for
+that. The breaks were made over HTTP/1.1, and HTTP/2 was not tried.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 67 ledger entries ago.

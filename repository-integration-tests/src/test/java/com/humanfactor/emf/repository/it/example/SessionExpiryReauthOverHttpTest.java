@@ -243,8 +243,7 @@ class SessionExpiryReauthOverHttpTest {
 
             assertThrows(com.humanfactor.emf.repository.transport.TransportException.class,
                     () -> client.importHistory("P", new byte[21]));
-            // Two, because the client sends any request a second time when its connection ends early.
-            assertEquals(2, imports.get(), "the session was good, so it was not the reason to import again");
+            assertEquals(1, imports.get(), "the session was good, so it was not the reason to import again");
             assertEquals(1, logins.get());
         } finally {
             breaking.stop(0);

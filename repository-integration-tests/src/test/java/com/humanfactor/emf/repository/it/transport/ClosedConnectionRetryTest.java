@@ -1,10 +1,13 @@
 package com.humanfactor.emf.repository.it.transport;
 
 import com.humanfactor.emf.repository.api.LockToken;
+import com.humanfactor.emf.repository.change.ChangePackage;
+import com.humanfactor.emf.repository.change.LogMessage;
+import com.humanfactor.emf.repository.model.ModelElementId;
+import com.humanfactor.emf.repository.operation.AttributeOperation;
+import com.humanfactor.emf.repository.protocol.CommitToken;
 import com.humanfactor.emf.repository.transport.http.client.RepositoryHttpClient;
-
-import org.junit.jupiter.api.Test;
-
+import com.humanfactor.emf.repository.version.VersionId;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -13,9 +16,11 @@ import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -75,8 +80,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ClosedConnectionRetryTest {
 
     /**
-     * A minimal HTTP/1.1 server that answers every request with {@code {}} except the ones it is told to drop,
-     * which it closes without writing a byte.
+     * A minimal HTTP/1.1 server that answers every request with a version except the ones it is told to drop,
+     * which it closes without writing a byte, or after a part of the answer.
      *
      * <p>Hand-rolled rather than a Jetty handler because the fault is <em>below</em> what a servlet API can
      * express: "close the socket without producing a response" is not a response, and every server framework
@@ -88,8 +93,15 @@ class ClosedConnectionRetryTest {
         private final AtomicInteger served = new AtomicInteger();
         private final List<Integer> dropped = new CopyOnWriteArrayList<>();
         private final Thread accepting;
+        private final String cutAnswer;
 
         RudeServer(int... dropRequestNumbers) throws IOException {
+            this("", dropRequestNumbers);
+        }
+
+        /** Writes {@code cutAnswer} to the requests it drops, before it closes the connection. */
+        RudeServer(String cutAnswer, int... dropRequestNumbers) throws IOException {
+            this.cutAnswer = cutAnswer;
             for (int n : dropRequestNumbers) {
                 dropped.add(n);
             }
@@ -130,11 +142,14 @@ class ClosedConnectionRetryTest {
                     }
                     int n = served.incrementAndGet();
                     if (dropped.contains(n)) {
-                        continue; // the fault: close with no status line, no headers, nothing
+                        // the fault: close with no status line, no headers, nothing, or in the middle of the answer
+                        connection.getOutputStream().write(cutAnswer.getBytes(StandardCharsets.UTF_8));
+                        connection.getOutputStream().flush();
+                        continue;
                     }
                     OutputStream out = connection.getOutputStream();
                     out.write(("HTTP/1.1 200 OK\r\nConnection: close\r\n"
-                            + "Content-Type: application/json\r\nContent-Length: 2\r\n\r\n{}")
+                            + "Content-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"version\":\"v1\"}")
                             .getBytes(StandardCharsets.UTF_8));
                     out.flush();
                 } catch (IOException closed) {
@@ -143,7 +158,7 @@ class ClosedConnectionRetryTest {
             }
         }
 
-        /** Reads the request head and any {@code Content-Length} body; false when the peer hung up first. */
+        /** Reads the request head and the body; false when the peer hung up first. */
         private boolean readRequest(InputStream in) throws IOException {
             StringBuilder head = new StringBuilder();
             int b;
@@ -152,6 +167,14 @@ class ClosedConnectionRetryTest {
             }
             if (head.length() == 0) {
                 return false;
+            }
+            if (head.toString().toLowerCase(java.util.Locale.ROOT).contains("transfer-encoding: chunked")) {
+                // To the end: closing with something unread resets the connection, which is another fault.
+                StringBuilder body = new StringBuilder();
+                while (!body.toString().endsWith("\r\n0\r\n\r\n") && (b = in.read()) >= 0) {
+                    body.append((char) b);
+                }
+                return true;
             }
             long length = contentLength(head.toString());
             for (long i = 0; i < length; i++) {
@@ -232,5 +255,62 @@ class ClosedConnectionRetryTest {
                     "the failure must say a retry happened, or the same symptom now hides one extra round trip "
                             + "against a dead server: " + failure.getMessage());
         }
+    }
+
+    /** Every place at which an answer can end: in the status line, after it, in and after the headers, in the body. */
+    private static final List<String> CUT_ANSWERS = List.of(
+            "HTT",
+            "HTTP/1.1 200 OK\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Length: 16\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Length: 16\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Length: 16\r\n\r\n{\"ver",
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n10\r\n{\"ver");
+
+    /**
+     * An answer that breaks off means that the server had done what was asked, so a write is not sent again and its
+     * caller is told. It was once: the JDK reports the end of the connection in the same way wherever it comes.
+     */
+    @Test
+    void aWriteIsNotSentAgainWhenItsAnswerBreaksOff() throws Exception {
+        for (String cut : CUT_ANSWERS) {
+            for (boolean streamed : new boolean[] {false, true}) {
+                try (RudeServer server = new RudeServer(cut, 1)) {
+                    RepositoryHttpClient client = new RepositoryHttpClient(server.uri(), HttpClient.newHttpClient());
+
+                    RuntimeException failure = org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class,
+                            () -> commit(client, streamed, null), cut);
+
+                    assertEquals(1, server.received(), "sent again after: " + cut);
+                    assertTrue(failure.getMessage().contains("may have been carried out"), failure.getMessage());
+                }
+            }
+        }
+    }
+
+    /** What does no harm when it is made twice is still sent again: a read, and a commit the server knows again. */
+    @Test
+    void aReadAndACommitWithATokenAreSentAgainWhenTheirAnswerBreaksOff() throws Exception {
+        for (String cut : CUT_ANSWERS) {
+            try (RudeServer server = new RudeServer(cut, 1)) {
+                new RepositoryHttpClient(server.uri(), HttpClient.newHttpClient()).metamodelOf("p");
+                assertEquals(2, server.received(), "a read after: " + cut);
+            }
+            for (boolean streamed : new boolean[] {false, true}) {
+                try (RudeServer server = new RudeServer(cut, 1)) {
+                    VersionId version = commit(new RepositoryHttpClient(server.uri(), HttpClient.newHttpClient()),
+                            streamed, CommitToken.create());
+                    assertEquals(VersionId.of("v1"), version);
+                    assertEquals(2, server.received(), "a commit with a token after: " + cut);
+                }
+            }
+        }
+    }
+
+    private static VersionId commit(RepositoryHttpClient client, boolean streamed, CommitToken token) {
+        LogMessage log = new LogMessage("alice", Instant.ofEpochSecond(1_700), "edit");
+        ChangePackage change = new ChangePackage(List.of(
+                new AttributeOperation(ModelElementId.fromString("x"), "name", null, "new")), log);
+        return streamed ? client.commitStream("p", "main", VersionId.of("v0"), change, log, token)
+                : client.commit("p", "main", VersionId.of("v0"), change, log, token);
     }
 }
