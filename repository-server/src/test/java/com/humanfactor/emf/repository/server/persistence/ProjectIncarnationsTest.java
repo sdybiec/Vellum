@@ -65,6 +65,7 @@ class ProjectIncarnationsTest {
             caching.incarnationOf(P);
             meanwhile.set(() -> { // after the store was read and before the version is cached
                 store.deleteProject(P);
+                store.numberFrom(P, 0); // as when a node from before schema V21 deleted it
                 share(store, "new");
                 caching.incarnationOf(P);
             });

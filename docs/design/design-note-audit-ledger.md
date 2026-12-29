@@ -50187,8 +50187,8 @@ No test had committed after a prune.
 **Checked.** `AVersionNumberIsNeverGivenTwiceTest` on both stores; `ANewProjectOwesNothingToADeletedOneTest`, a copy opened before
 the deletion against a new project behind it, level with it and past it, over HTTP; `AHandleResumesFromWhatItKeptTest`, a kept
 copy of either project. **Falsified by hand**, five ways: no count on a removal, the import and the restore not continuing, a new project
-starting at `v0`, and no answer for `v0`; each fails its own test. `AReusedProjectIdInAFleetTest` relied on the numbers being the
-same and now makes that so, as when an older node deleted the project.
+starting at `v0`, and no answer for `v0`; each fails its own test. `AReusedProjectIdInAFleetTest`, `ConformanceWatermarkTest` and
+`ProjectIncarnationsTest` relied on the numbers being the same and now make that so, as when an older node deleted the project.
 
 **What it does not say.** `v0` was a constant in two places of the EMF client, which asks for that version's digest to learn how a history
 began. The server answers with the first version's when there is no `v0`, for the clients in use as much as for these. In a fleet a
