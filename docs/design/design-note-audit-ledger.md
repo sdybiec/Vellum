@@ -50115,3 +50115,30 @@ the remove and returns with the add, so it never sees that reference change in b
 change of a single-valued containment, and a contained object replaced in its list by `set`, as it did before. No local sweep ran.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 65 ledger entries ago.
+
+## 2026-12-29 — A history import and a metamodel upload are sent again when the session had expired
+
+The entry on repeated uploads left open that "another large request", such as a commit or an imported history, could still fail with a
+broken connection. Measured now, request by request, on an expired session with 21, 300,000 and 5,000,000 bytes that don't compress.
+
+**A commit, a streamed commit and a share were never affected.** The server reads and decodes their body before it asks for the session,
+so the client always gets its 401 and `withAutoReauthentication` does what it says. The earlier entry was wrong to name a commit.
+
+**Four routes were.** `importHistoryBinary`, `importHistory`, `metamodelContent` and the catalog's `/metamodels` ask for the session before
+they read, for good reasons that stay. The server then closes a connection the client is still writing to, and the caller got "transport
+failure" where a sign-in was all that was missing. Whether the client sees the 401 or the broken connection is a race, so it failed
+only sometimes, and only for large content.
+
+The recovery that `putBlob` had is one method now, `againIfTheSessionHadExpired`, and the four use it: after a broken connection the
+client makes a small call, and repeats the request only if that call had to sign in again. All of them bear being made twice. A blob
+and a metamodel are stored again as they are, and a second import is refused because the project exists.
+
+**Checked.** `SessionExpiryReauthOverHttpTest`, two tests added: six kinds of request in three sizes, and a connection that breaks with a
+good session does not repeat the import. **Falsified by hand**: on the client before this change the import and the catalog upload fail;
+with the check for a new session taken out, the import is made four times and not two.
+
+**What it does not say.** Two and not one, because `exchangeOrFail` sends any request a second time when its connection ends early. Its
+comment says it does so only when no byte of the answer had arrived; the test shows that it also does when the answer breaks off in
+the middle. That was so before and was left. The browser client has no automatic sign-in, so none of this applies to it.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 66 ledger entries ago.

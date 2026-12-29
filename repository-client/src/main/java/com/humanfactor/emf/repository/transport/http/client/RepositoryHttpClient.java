@@ -352,8 +352,8 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
 
     /** Uploads the project's metamodel content (Option B(i)) — opaque {@code .ecore} bytes; requires ADMINISTER. */
     public void uploadMetamodel(String projectId, byte[] ecore) {
-        post("/projects/" + seg(projectId) + "/metamodelContent",
-                Json.obj("content", java.util.Base64.getEncoder().encodeToString(ecore)));
+        Map<String, Object> body = Json.obj("content", java.util.Base64.getEncoder().encodeToString(ecore));
+        againIfTheSessionHadExpired(() -> post("/projects/" + seg(projectId) + "/metamodelContent", body));
     }
 
     /** The project's metamodel content (Option B(i)), or {@code null} when none was uploaded; requires READ. */
@@ -367,8 +367,9 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
      * content hash. Requires an authenticated session.
      */
     public String putCatalogMetamodel(String nsUri, byte[] ecore) {
-        Map<String, Object> resp = post("/metamodels",
-                Json.obj("nsUri", nsUri, "content", java.util.Base64.getEncoder().encodeToString(ecore)));
+        Map<String, Object> body =
+                Json.obj("nsUri", nsUri, "content", java.util.Base64.getEncoder().encodeToString(ecore));
+        Map<String, Object> resp = againIfTheSessionHadExpired(() -> post("/metamodels", body));
         return (String) resp.get("hash");
     }
 
@@ -1072,18 +1073,22 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
      * <p>A server from before that route answers {@code no route}, and only then does this fall back to the JSON
      * route, which is what such a server has always taken. Any other refusal is the server's answer about the
      * import and is thrown as it is.
+     *
+     * <p>Repeated if the session had expired ({@link #withAutoReauthentication}). A server that had imported the
+     * bundle after all refuses the second one, because the project exists.
      */
     public void importHistory(String projectId, byte[] bundle) {
         try {
-            send(HttpRequest.newBuilder(base.resolve("/projects/" + seg(projectId) + "/importHistoryBinary"))
+            againIfTheSessionHadExpired(() -> send(HttpRequest.newBuilder(
+                            base.resolve("/projects/" + seg(projectId) + "/importHistoryBinary"))
                     .header("Content-Type", "application/octet-stream")
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(bundle)));
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(bundle))));
         } catch (IllegalArgumentException refused) {
             if (refused.getMessage() == null || !refused.getMessage().contains("no route:")) {
                 throw refused;
             }
-            post("/projects/" + seg(projectId) + "/importHistory",
-                    Json.obj("bundle", java.util.Base64.getEncoder().encodeToString(bundle)));
+            Map<String, Object> body = Json.obj("bundle", java.util.Base64.getEncoder().encodeToString(bundle));
+            againIfTheSessionHadExpired(() -> post("/projects/" + seg(projectId) + "/importHistory", body));
         }
     }
 
@@ -1623,33 +1628,9 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
         }
     }
 
-    /**
-     * Uploads, and once more if the session had expired without the client being told. The server refuses an expired
-     * session before it reads the content, and then closes the connection. {@link #send} sees the 401 of a small
-     * upload; a large one is still being written, so all the client sees is that the connection broke. A small call
-     * tells the two apart: only if that had to sign in again was the session the reason. Uploading twice is safe,
-     * because a blob is stored under the hash of its content.
-     */
+    /** Uploading twice is safe, because a blob is stored under the hash of its content. */
     private BlobRef putBlob(HttpRequest.BodyPublisher body) {
-        String carried = sessionId;
-        try {
-            return upload(body);
-        } catch (TransportException broken) {
-            if (carried == null || reauthUsername == null || !(broken.getCause() instanceof IOException)
-                    || broken.getCause() instanceof HttpTimeoutException) {
-                throw broken;
-            }
-            try {
-                listProjects();
-            } catch (RuntimeException stillUnavailable) {
-                broken.addSuppressed(stillUnavailable);
-                throw broken;
-            }
-            if (carried.equals(sessionId)) {
-                throw broken; // the session was good, so the connection broke for another reason
-            }
-            return upload(body);
-        }
+        return againIfTheSessionHadExpired(() -> upload(body));
     }
 
     private BlobRef upload(HttpRequest.BodyPublisher body) {
@@ -1739,6 +1720,38 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
         }
         Map<String, Object> json = Json.parseObject(body.toString());
         return String.valueOf(json.getOrDefault("error", "HTTP " + status));
+    }
+
+    /**
+     * Makes {@code request}, and once more if the session had expired without the client being told. For the routes on
+     * which the server refuses an expired session <em>before</em> it reads the content, and then closes the
+     * connection: {@link #send} sees the 401 of a small request; a large one is still being written, so all the client
+     * sees is that the connection broke. A small call tells the two apart: only if that had to sign in again was the
+     * session the reason.
+     *
+     * <p>The connection can also have broken after the server did what was asked, just before the session expired. So
+     * this is only for a request that does no harm when it is made twice.
+     */
+    private <T> T againIfTheSessionHadExpired(java.util.function.Supplier<T> request) {
+        String carried = sessionId;
+        try {
+            return request.get();
+        } catch (TransportException broken) {
+            if (carried == null || reauthUsername == null || !(broken.getCause() instanceof IOException)
+                    || broken.getCause() instanceof HttpTimeoutException) {
+                throw broken;
+            }
+            try {
+                listProjects();
+            } catch (RuntimeException stillUnavailable) {
+                broken.addSuppressed(stillUnavailable);
+                throw broken;
+            }
+            if (carried.equals(sessionId)) {
+                throw broken; // the session was good, so the connection broke for another reason
+            }
+            return request.get();
+        }
     }
 
     private Map<String, Object> get(String pathAndQuery) {

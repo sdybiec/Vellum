@@ -3,6 +3,7 @@ package com.humanfactor.emf.repository.it.example;
 import com.humanfactor.emf.repository.api.BlobRef;
 import com.humanfactor.emf.repository.api.CheckoutResult;
 import com.humanfactor.emf.repository.blob.InMemoryBlobStore;
+import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.change.LogMessage;
 import com.humanfactor.emf.repository.client.ProjectSpace;
 import com.humanfactor.emf.repository.client.SyncResults.CommitResult;
@@ -157,6 +158,104 @@ class SessionExpiryReauthOverHttpTest {
             }
         }
         assertEquals(before, uploadFiles(), "no temporary file is left behind");
+    }
+
+    @Test
+    void aLargeRequestAfterTheSessionExpiresIsSentAgain() {
+        RepositoryHttpClient client = new RepositoryHttpClient(baseUri, HttpClient.newHttpClient())
+                .withAutoReauthentication("alice", "pw");
+        java.util.Map<String, String> failed = new java.util.TreeMap<>();
+        for (int size : new int[] {21, 300_000, 5_000_000}) {
+            client.login("alice", "pw");
+            String text = incompressible(size);
+            InMemoryProject small = new InMemoryProject();
+            small.addElement(ModelElement.create(X, "Thing"));
+            InMemoryProject large = new InMemoryProject();
+            large.addElement(ModelElement.create(X, "Thing"));
+            large.element(X).setAttribute("name", text);
+            ChangePackage change = new ChangePackage(
+                    java.util.List.of(new AttributeOperation(X, "name", null, text)), LOG);
+            VersionId plain = client.share("plain" + size, small, LOG);
+            VersionId streamed = client.share("streamed" + size, small, LOG);
+            client.share("source" + size, large, LOG);
+            byte[] history = client.exportHistory("source" + size);
+
+            java.util.Map<String, Runnable> requests = new java.util.LinkedHashMap<>();
+            requests.put("plain", () -> client.commit("plain" + size, Branch.DEFAULT, plain, change, LOG));
+            requests.put("streamed",
+                    () -> client.commitStream("streamed" + size, Branch.DEFAULT, streamed, change, LOG, null));
+            requests.put("shared", () -> client.share("shared" + size, large, LOG));
+            requests.put("imported", () -> client.importHistory("imported" + size, history));
+            byte[] ecore = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            requests.put("described", () -> {
+                client.uploadMetamodel("source" + size, ecore);
+                assertArrayEquals(ecore, client.downloadMetamodel("source" + size));
+            });
+            requests.put("catalogued", () -> {
+                client.putCatalogMetamodel("urn:" + size, ecore);
+                assertArrayEquals(ecore, client.catalogMetamodel("urn:" + size));
+            });
+            requests.forEach((name, request) -> {
+                clockMillis.addAndGet(TTL_MILLIS + 1); // session expires before the request
+                try {
+                    request.run();
+                    if (!name.equals("described") && !name.equals("catalogued")) {
+                        assertEquals(text, client.checkout(name + size, Branch.DEFAULT).project().element(X)
+                                .getAttribute("name"), name + " " + size);
+                    }
+                } catch (RuntimeException e) {
+                    failed.put(name + " " + size, e + " / " + e.getCause());
+                }
+            });
+        }
+        assertEquals(java.util.Map.of(), failed);
+    }
+
+    @Test
+    void aRequestIsNotMadeAgainWhenTheConnectionBreaksWithAGoodSession() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger logins = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger imports = new java.util.concurrent.atomic.AtomicInteger();
+        com.sun.net.httpserver.HttpServer breaking = com.sun.net.httpserver.HttpServer.create(
+                new java.net.InetSocketAddress("localhost", 0), 0);
+        breaking.createContext("/", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            String path = exchange.getRequestURI().getPath();
+            if (path.endsWith("/importHistoryBinary")) {
+                imports.incrementAndGet();
+                exchange.sendResponseHeaders(200, 100);
+                exchange.getResponseBody().write('{'); // the answer breaks off
+                exchange.getResponseBody().flush();
+                exchange.close();
+                return;
+            }
+            byte[] answer = (path.equals("/login") ? "{\"sessionId\":\"s" + logins.incrementAndGet() + "\"}"
+                    : "{\"projects\":[]}").getBytes();
+            exchange.sendResponseHeaders(200, answer.length);
+            exchange.getResponseBody().write(answer);
+            exchange.close();
+        });
+        breaking.start();
+        try {
+            RepositoryHttpClient client = new RepositoryHttpClient(
+                    URI.create("http://localhost:" + breaking.getAddress().getPort()), HttpClient.newHttpClient())
+                    .withAutoReauthentication("alice", "pw");
+            client.login("alice", "pw");
+
+            assertThrows(com.humanfactor.emf.repository.transport.TransportException.class,
+                    () -> client.importHistory("P", new byte[21]));
+            // Two, because the client sends any request a second time when its connection ends early.
+            assertEquals(2, imports.get(), "the session was good, so it was not the reason to import again");
+            assertEquals(1, logins.get());
+        } finally {
+            breaking.stop(0);
+        }
+    }
+
+    /* Random, because the client compresses what it sends. */
+    private static String incompressible(int size) {
+        byte[] random = new byte[size * 3 / 4];
+        new java.util.Random(size).nextBytes(random);
+        return java.util.Base64.getEncoder().encodeToString(random);
     }
 
     @Test
