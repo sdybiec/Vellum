@@ -321,6 +321,11 @@ same six-point structural contract (identity, type, features, containment, order
   EMF workspace can carry uncommitted edits across: it upgrades two states, with the edits and without, and records their
   difference. A browser workspace without edits reloads itself. An
   operator can close projects, try an upgrade, and run it over every branch behind a checked backup.
+- **[lessons-from-emfstore.md](lessons-from-emfstore.md)** — *What EMFStore's design would have prevented.* (**not built**)
+  **A proposal, nothing built.** Compares the client-visible bugs fixed since 1.2.0 with EMFStore 2.11.0 and proposes three of
+  its choices: ask the server before a large body is sent, a token on every commit, and project ids that nobody chooses. Measures
+  the first on both HTTP servers, and a hole that is open: a client with a deleted project open updates onto a new one of
+  the same id without noticing, and can commit to it.
 - **[server-metamodel-understanding.md](server-metamodel-understanding.md)** — *How far the server should understand
   the metamodel.* (**not built**) **A proposal, nothing built.** States what the server does with metamodels today —
   stores them as bytes, parses them only to project a neutral `ConformanceSchema` it validates against, and stamps
