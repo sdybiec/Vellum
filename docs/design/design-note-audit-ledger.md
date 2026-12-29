@@ -50303,3 +50303,20 @@ server-side additions removed, HTTP, the Hessian map wire and the hybrid fail.
 cannot try this against it.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 73 ledger entries ago.
+
+## 2026-12-29 — Vellum 1.10.0 prepared: a merge that never landed, and the maintenance reason
+
+`mvn -Pbump -Dnewversion=1.10.0 validate` moved every stated version from 1.9.0 to 1.10.0, and
+`java tools/ReleaseGate.java --tag v1.10.0` agrees. It is the first version with two digits in the middle.
+
+**A minor**: `ProjectInMaintenanceException.reason()` and `UnavailableError.reason`, and nothing removed. The database does not
+change. It carries PRs #115 and #116.
+
+**What the notes say with care.** That a workspace already stuck on the merge defect recovers at its next sync follows from the
+change and was not tried, so the notes say "should".
+
+**Checked.** Each of the two pull requests passed all seven jobs of CI on its own head, #116 with #115 merged into it. No local
+sweep ran. This commit changes version strings only; its pull request's CI runs again, and a rehearsal of the release workflow
+runs before the release is started.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 74 ledger entries ago.
