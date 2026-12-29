@@ -22,8 +22,7 @@ public interface PersistenceProvider {
     /**
      * A token that names this project and no other that ever has its id; null if there is no such project.
      *
-     * <p>An id can be used again once its project is deleted, and the version ids then start again too. Whoever remembers
-     * anything under a project's id compares this before using it. The empty string means that the store cannot tell, as for
+     * <p>An id can be used again once its project is deleted. Whoever remembers anything under a project's id compares this before using it. The empty string means that the store cannot tell, as for
      * a project stored before it could. A store that several nodes share has to implement this.
      */
     default String incarnationOf(String projectId) {
@@ -141,8 +140,45 @@ public interface PersistenceProvider {
     /** All versions of a project (unordered). */
     List<Version> versions(String projectId);
 
-    /** Number of versions stored for a project (drives version numbering/snapshots). */
+    /** Number of versions stored for a project. Not the next version's number: see {@link #nextVersionNumber}. */
     int versionCount(String projectId);
+
+    /**
+     * The number the next version stored under this id gets; for an id with no project, the one its first version gets.
+     *
+     * <p>A number is never given twice under one id, also when its version was {@linkplain #remove removed} or its project
+     * {@linkplain #deleteProject deleted}. A client says which version it is on and nothing else, so if a new project
+     * started at v0 again, a client that still has a deleted one open could update from it and commit to it. A store that
+     * keeps this default does so only as long as nothing is removed or deleted.
+     */
+    default int nextVersionNumber(String projectId) {
+        return hasProject(projectId) ? versionCount(projectId) : 0;
+    }
+
+    /**
+     * Makes {@link #nextVersionNumber} answer {@code next}. For a history written with the numbers it had elsewhere, which
+     * need not be as many as its versions. The caller sees to it that the number and those after it are unused.
+     */
+    default void numberFrom(String projectId, int next) {
+    }
+
+    /** The version of a project that has no predecessor; null if that was removed, or there is no such project. */
+    default VersionId firstVersion(String projectId) {
+        if (!hasProject(projectId)) {
+            return null;
+        }
+        Branch any = branches(projectId).get(0);
+        VersionId at = any.head();
+        try {
+            for (VersionId before = headerOf(projectId, at).previous(); before != null;
+                    before = headerOf(projectId, at).previous()) {
+                at = before;
+            }
+            return at;
+        } catch (IllegalArgumentException removed) {
+            return null;
+        }
+    }
 
     /** The branches of a project. */
     List<Branch> branches(String projectId);

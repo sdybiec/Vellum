@@ -334,6 +334,10 @@
           <p>An upgrade adds a version with a new state and no operations, so a client's update used to replay changes that do not join up and show old data as current. The server now refuses that update with a type of its own, and an EMF workspace can carry uncommitted edits across: it upgrades two states, with the edits and without, and records their difference. A browser workspace without edits reloads itself. An operator can close projects, try an upgrade, and run it over every branch behind a checked backup.</p>
         </div>
         <div class="note">
+          <div class="top"><span class="name"><a href="../lessons-from-emfstore.md">What EMFStore&rsquo;s design would have prevented</a></span><span class="src">lessons-from-emfstore.md</span></div>
+          <p><strong>Partly built.</strong> Compares the client-visible bugs fixed since 1.2.0 with EMFStore 2.11.0. Built: no version number is given twice under one project id, so a client with a deleted project open can neither update onto nor commit to a new one of the same id. Proposed: ask the server before a large body is sent, measured on both HTTP servers, and a token on every commit.</p>
+        </div>
+        <div class="note">
           <div class="top"><span class="name"><a href="../server-metamodel-understanding.md">How far the server should understand the metamodel</a></span><span class="src">server-metamodel-understanding.md</span> <span class="v prop">not built</span></div>
           <p><strong>Not built.</strong> A proposal. The server already understands metamodels at its edges and through a neutral projection it validates against; this weighs six ways to go further and recommends keeping EMF off the commit path and doing metamodel evolution first: a versioned schema, recorded on every change, and uploads checked for compatibility. Since written, the server can run a migration an embedder registers (model-evolution &sect;6).</p>
         </div>

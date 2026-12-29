@@ -186,8 +186,8 @@ provider.withCachePolicy(p -> !sensitiveTenants.contains(tenantOf.apply(p)));
 ## Fleet notes
 
 The cache is **per-node**, and the nodes send each other nothing about it. Versions are immutable, so a cached
-entry is right for as long as its project exists. When a project is deleted and its id is used again, the version
-ids start again too. Every project therefore has a random token, `projects.incarnation` (schema V20), and a node
+entry is right for as long as its project exists. A project shared under a deleted one's id continues its version numbers
+(schema V21), but one deleted by an older node leaves no record of them, and then the version ids start again. Every project therefore has a random token, `projects.incarnation` (schema V20), and a node
 reads it at the start of each operation and drops the project's entries when it has changed. That is a
 primary-key lookup, two for a checkout and four for a commit. One takes about 5 µs on an H2 database in the same
 process and about 80 µs on PostgreSQL over a local connection. Across a network each is a round trip.

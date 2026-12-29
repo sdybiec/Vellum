@@ -178,6 +178,7 @@ class ConformanceWatermarkTest {
 
         RepositoryService other = node(store, elsewhere); // deletes it and shares another, which reaches the same version id
         other.deleteProject(P);
+        store.numberFrom(P, 0); // as when a node from before schema V21 deleted it
         assertEquals(proven, shareAndProve(other, elsewhere));
         other.forgetConformanceWatermark(P); // so that only what the first node remembers could vouch for the base
 

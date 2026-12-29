@@ -197,6 +197,10 @@ public final class VellumSchema {
         ddl.put("project_maintenance", List.of(
                 "CREATE TABLE IF NOT EXISTS project_maintenance ("
                         + "project VARCHAR PRIMARY KEY, reason VARCHAR, entered_by VARCHAR, entered_at BIGINT)"));
+        // How far an id's version numbers are ahead of the count of its versions. The row outlives the project: that is
+        // what it is for. No row means not ahead.
+        ddl.put("version_numbers", List.of(
+                "CREATE TABLE IF NOT EXISTS version_numbers (project VARCHAR PRIMARY KEY, ahead INTEGER)"));
         // A tag is (project, name) → version, and the name is unique within the project because re-tagging a
         // name MOVES it. That uniqueness is the primary key rather than something the store enforces in Java,
         // so two nodes racing to tag the same name cannot both succeed.
@@ -430,7 +434,13 @@ public final class VellumSchema {
             // backfilled: a project without one differs from any that comes after it, which has one. A node older than
             // this neither writes it nor looks: finish rolling a fleet forward before an id is used again.
             Migration.sql(20, "add projects.incarnation, which tells a project from a later one of the same id",
-                    "ALTER TABLE projects ADD COLUMN IF NOT EXISTS incarnation VARCHAR"));
+                    "ALTER TABLE projects ADD COLUMN IF NOT EXISTS incarnation VARCHAR"),
+            // V21: which version numbers an id has used up, so that a project shared under a deleted one's id does not
+            // start at v0 again and a client with the deleted one open is refused. A project deleted before this left no
+            // record. A node older than this counts versions instead and would give a number out twice: finish rolling a
+            // fleet forward before an id is used again.
+            Migration.sql(21, "add version_numbers, so that no version number is given twice under one project id",
+                    TABLE_DDL.get("version_numbers").toArray(new String[0])));
 
     private static Migration baselineV1() {
         List<String> stmts = new ArrayList<>();

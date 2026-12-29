@@ -14,7 +14,7 @@
 #engine	7e12c9fa3a427369
 #
 # id	commit	row-fingerprint
-already-exists-has-its-own-type	4567d21f17d5ce896a19eda19b02ef53b43b9669	c694c8c42aeb0c3d
+already-exists-has-its-own-type	f148033014877faa3b430730f1a5d986a1a42341	1588af1b7f831f53
 already-exists-is-a-conflict-not-a-fault	777fe55cc65a4917433aef350f4caa1d5cc0d8cb	266342ebefbd8319
 an-accepted-reparent-survives-the-incoming-move	880a6dc378281da7db2e320cb74d1d729d64aeb1	10589dc5bb1d491d
 anonymous-endpoint-covers-every-surface	77eb08bc0b95dd8d1affddd49bfc2e4527009c1f	6a30f9f489b7251b

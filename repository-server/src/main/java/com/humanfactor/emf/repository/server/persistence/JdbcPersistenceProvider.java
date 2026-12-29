@@ -146,7 +146,7 @@ public final class JdbcPersistenceProvider
 
     private void init() {
         VellumSchema.ensure(dataSource, "projects", "versions", "branches",
-                "catalog_blobs", "catalog_ns_uris");
+                "catalog_blobs", "catalog_ns_uris", "version_numbers");
     }
 
     @Override
@@ -551,26 +551,42 @@ public final class JdbcPersistenceProvider
 
     @Override
     public void remove(String projectId, VersionId id) {
-        try (Connection c = dataSource.getConnection();
-             PreparedStatement ps = c.prepareStatement(
-                     "DELETE FROM versions WHERE project = ? AND id = ?")) {
-            ps.setString(1, projectId);
-            ps.setString(2, id.value());
-            ps.executeUpdate(); // absent row → 0 rows affected → no-op
-        } catch (SQLException e) {
-            throw fail("remove", e);
-        }
+        inTransaction("remove", c -> {
+            try (PreparedStatement ps = c.prepareStatement("DELETE FROM versions WHERE project = ? AND id = ?")) {
+                ps.setString(1, projectId);
+                ps.setString(2, id.value());
+                numbersAhead(c, projectId, ps.executeUpdate()); // absent row → 0 rows affected → no-op
+            }
+        });
     }
 
     @Override
     public void deleteProject(String projectId) {
+        inTransaction("deleteProject", c -> {
+            numbersAhead(c, projectId, deleteFrom(c, "DELETE FROM versions WHERE project = ?", projectId));
+            deleteFrom(c, "DELETE FROM branches WHERE project = ?", projectId);
+            deleteFrom(c, "DELETE FROM projects WHERE id = ?", projectId);
+        });
+    }
+
+    /** How many rows went; absent rows are 0, a no-op. */
+    private static int deleteFrom(Connection c, String sql, String key) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, key);
+            return ps.executeUpdate();
+        }
+    }
+
+    private interface Statements {
+        void run(Connection c) throws SQLException;
+    }
+
+    private void inTransaction(String what, Statements statements) {
         try (Connection c = dataSource.getConnection()) {
             boolean autoCommit = c.getAutoCommit();
             c.setAutoCommit(false);
             try {
-                deleteFrom(c, "DELETE FROM versions WHERE project = ?", projectId);
-                deleteFrom(c, "DELETE FROM branches WHERE project = ?", projectId);
-                deleteFrom(c, "DELETE FROM projects WHERE id = ?", projectId);
+                statements.run(c);
                 c.commit();
             } catch (SQLException e) {
                 c.rollback();
@@ -579,14 +595,26 @@ public final class JdbcPersistenceProvider
                 c.setAutoCommit(autoCommit);
             }
         } catch (SQLException e) {
-            throw fail("deleteProject", e);
+            throw fail(what, e);
         }
     }
 
-    private static void deleteFrom(Connection c, String sql, String key) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, key);
-            ps.executeUpdate(); // absent rows → 0 affected → no-op
+    /** Puts a project's version numbers {@code more} further ahead of the count of its versions. */
+    private static void numbersAhead(Connection c, String projectId, int more) throws SQLException {
+        if (more == 0) {
+            return;
+        }
+        try (PreparedStatement ps = c.prepareStatement("UPDATE version_numbers SET ahead = ahead + ? WHERE project = ?")) {
+            ps.setInt(1, more);
+            ps.setString(2, projectId);
+            if (ps.executeUpdate() > 0) {
+                return;
+            }
+        }
+        try (PreparedStatement ps = c.prepareStatement("INSERT INTO version_numbers (project, ahead) VALUES (?, ?)")) {
+            ps.setString(1, projectId);
+            ps.setInt(2, more);
+            ps.executeUpdate();
         }
     }
 
@@ -1080,6 +1108,36 @@ public final class JdbcPersistenceProvider
                 ps -> ps.setString(1, projectId),
                 rs -> count[0] = rs.getInt(1));
         return count[0];
+    }
+
+    @Override
+    public int nextVersionNumber(String projectId) {
+        int[] next = {0};
+        query("SELECT (SELECT COUNT(*) FROM versions WHERE project = ?)"
+                        + " + COALESCE((SELECT ahead FROM version_numbers WHERE project = ?), 0)",
+                ps -> {
+                    ps.setString(1, projectId);
+                    ps.setString(2, projectId);
+                },
+                rs -> next[0] = rs.getInt(1));
+        return next[0];
+    }
+
+    @Override
+    public VersionId firstVersion(String projectId) {
+        // A row from before the header columns has no branch, and its null predecessor says nothing. Its project's first
+        // version is v0, which nobody needs to look for.
+        VersionId[] first = {null};
+        query("SELECT id FROM versions WHERE project = ? AND prev IS NULL AND branch IS NOT NULL",
+                ps -> ps.setString(1, projectId),
+                rs -> first[0] = VersionId.of(rs.getString(1)));
+        return first[0];
+    }
+
+    @Override
+    public void numberFrom(String projectId, int next) {
+        int more = next - nextVersionNumber(projectId);
+        inTransaction("numberFrom", c -> numbersAhead(c, projectId, more));
     }
 
     @Override

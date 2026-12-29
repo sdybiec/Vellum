@@ -66,6 +66,9 @@ public final class InMemoryPersistenceProvider implements PersistenceProvider {
     private final Map<String, byte[]> catalogBlobs = new LinkedHashMap<>(); // content hash → .ecore bytes (B(ii))
     private final Map<String, String> catalogByNsUri = new LinkedHashMap<>(); // nsURI → content hash (B(ii))
 
+    // projectId → how far its version numbers are ahead of the count of its versions; kept when the project is deleted.
+    private final Map<String, Integer> numbersAhead = Collections.synchronizedMap(new LinkedHashMap<>());
+
     private Store store(String projectId) {
         Store s = projects.get(projectId);
         if (s == null) {
@@ -117,7 +120,10 @@ public final class InMemoryPersistenceProvider implements PersistenceProvider {
 
     @Override
     public void deleteProject(String projectId) {
-        projects.remove(projectId);
+        Store gone = projects.remove(projectId);
+        if (gone != null) {
+            numbersAhead.merge(projectId, gone.versions.size(), Integer::sum);
+        }
         metamodels.remove(projectId);
         contentTypes.remove(projectId);
         containment.remove(projectId);
@@ -357,6 +363,9 @@ public final class InMemoryPersistenceProvider implements PersistenceProvider {
     public void remove(String projectId, VersionId id) {
         Store s = store(projectId);
         Version removed = s.versions.remove(id);
+        if (removed != null) {
+            numbersAhead.merge(projectId, 1, Integer::sum);
+        }
         s.versionMetamodels.remove(id.value());
         if (removed != null && removed.previous() != null) {
             Version parent = s.versions.get(removed.previous());
@@ -383,6 +392,17 @@ public final class InMemoryPersistenceProvider implements PersistenceProvider {
     @Override
     public int versionCount(String projectId) {
         return store(projectId).versions.size();
+    }
+
+    @Override
+    public int nextVersionNumber(String projectId) {
+        Store s = projects.get(projectId);
+        return (s == null ? 0 : s.versions.size()) + numbersAhead.getOrDefault(projectId, 0);
+    }
+
+    @Override
+    public void numberFrom(String projectId, int next) {
+        numbersAhead.merge(projectId, next - nextVersionNumber(projectId), Integer::sum);
     }
 
     @Override

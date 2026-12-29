@@ -223,6 +223,24 @@ public final class FaultInjectingPersistenceProvider implements PersistenceProvi
     }
 
     @Override
+    public int nextVersionNumber(String projectId) {
+        maybeFail(failReads, "nextVersionNumber");
+        return delegate.nextVersionNumber(projectId);
+    }
+
+    @Override
+    public void numberFrom(String projectId, int next) {
+        maybeFail(failWrites, "numberFrom");
+        delegate.numberFrom(projectId, next);
+    }
+
+    @Override
+    public VersionId firstVersion(String projectId) {
+        maybeFail(failReads, "firstVersion");
+        return delegate.firstVersion(projectId);
+    }
+
+    @Override
     public List<Branch> branches(String projectId) {
         maybeFail(failReads, "branches");
         return delegate.branches(projectId);

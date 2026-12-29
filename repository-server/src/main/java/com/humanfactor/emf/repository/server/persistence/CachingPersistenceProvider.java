@@ -506,6 +506,21 @@ public final class CachingPersistenceProvider
     }
 
     @Override
+    public int nextVersionNumber(String projectId) {
+        return delegate.nextVersionNumber(projectId);
+    }
+
+    @Override
+    public void numberFrom(String projectId, int next) {
+        delegate.numberFrom(projectId, next);
+    }
+
+    @Override
+    public VersionId firstVersion(String projectId) {
+        return delegate.firstVersion(projectId);
+    }
+
+    @Override
     public List<Branch> branches(String projectId) {
         return delegate.branches(projectId);
     }
