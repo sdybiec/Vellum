@@ -330,6 +330,8 @@ public final class com.humanfactor.emf.repository.api.PartitionRead extends java
 }
 public final class com.humanfactor.emf.repository.api.ProjectInMaintenanceException extends java.lang.RuntimeException {
   public com.humanfactor.emf.repository.api.ProjectInMaintenanceException(java.lang.String);
+  public com.humanfactor.emf.repository.api.ProjectInMaintenanceException(java.lang.String, java.lang.String);
+  public java.lang.String reason();
   public static com.humanfactor.emf.repository.api.ProjectInMaintenanceException of(java.lang.String, java.lang.String);
 }
 public interface com.humanfactor.emf.repository.api.ProjectManagementEndpoint {

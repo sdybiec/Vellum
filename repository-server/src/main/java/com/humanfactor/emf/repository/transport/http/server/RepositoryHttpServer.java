@@ -938,7 +938,10 @@ public final class RepositoryHttpServer {
                 long seconds = (refused.remainingLeaseMillis() + 999) / 1000;
                 exchange.setResponseHeader("Retry-After", Long.toString(Math.max(1, seconds)));
             }
-            respond(exchange, statusFor(e), Json.obj("error", String.valueOf(e.getMessage())));
+            // The reason is free text of any length, so it goes in the body and not in a header. A client older than it ignores it.
+            respond(exchange, statusFor(e), e instanceof ProjectInMaintenanceException closed && closed.reason() != null
+                    ? Json.obj("error", String.valueOf(e.getMessage()), "reason", closed.reason())
+                    : Json.obj("error", String.valueOf(e.getMessage())));
         } finally {
             exchange.close();
         }

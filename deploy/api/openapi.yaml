@@ -63,7 +63,8 @@ components:
         load-shedder) and "event-stream-capacity" (the follower budget) mean this node is at capacity right now,
         so wait out Retry-After and come back rather than moving the load to a peer that is usually just as busy.
         "maintenance" means an operator has closed this one project to changes, on every node: reads still work, nothing
-        was changed, and it can last minutes, so tell the user and do not retry in a loop.
+        was changed, and it can last minutes, so tell the user and do not retry in a loop. The body's "reason", beside
+        "error", is then what the operator wrote, if anything.
         A client that cannot read the header should treat the response as draining, which is what one predating
         the header does.
       headers:

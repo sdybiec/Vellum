@@ -182,6 +182,9 @@ public final class HessianRepositoryServer {
         if (e instanceof LockUnavailableException refused && refused.hasRemainingLease()) {
             envelope.put("retryAfterMillis", refused.remainingLeaseMillis());
         }
+        if (e instanceof ProjectInMaintenanceException closed && closed.reason() != null) {
+            envelope.put("reason", closed.reason()); // absent from an older server, as the lease is
+        }
         if (e instanceof ModelUpgradedException upgraded && upgraded.metamodelId() != null) {
             envelope.put("metamodel", upgraded.metamodelId()); // absent from an older server, as the lease is
         }

@@ -1,6 +1,7 @@
 package com.humanfactor.emf.repository.it.transport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -70,23 +71,30 @@ class AClosedProjectIsReportedOverEveryTransportTest {
         return p;
     }
 
+    /** Free text: long, on two lines, and with what a header or a pattern over the message would stumble on. */
+    private static final String REASON = "moving to the new model (2.0). Nothing was changed; \"é 図\"\n" + "back at noon ".repeat(1500);
+
     private void anOldReplicaIsToldAndLeftAlone(RepositoryEndpoint server, VersionId root, String wire) {
         ProjectSpace space = new ProjectSpace(PROJECT, seed(), root);
         SynchronizationController controller = new SynchronizationController(server, space);
         AttributeOperation mine = new AttributeOperation(BOOK, "title", "EMF", "mine");
         mine.apply(space.project());
         space.record(mine);
-        service.enterMaintenance(PROJECT, "op", "moving to the new model");
+        service.enterMaintenance(PROJECT, "op", REASON);
 
         controller.update(); // reading goes on
         ProjectInMaintenanceException refused = assertThrows(ProjectInMaintenanceException.class,
                 () -> controller.commit(LOG), wire);
         assertTrue(refused.getMessage().contains("moving to the new model"), refused.getMessage());
+        assertEquals(REASON, refused.reason(), wire);
         SyncRefusal refusal = SyncRefusal.of(refused).orElseThrow();
         assertEquals(SyncRefusal.Kind.MAINTENANCE, refusal.kind());
         assertEquals(1, space.pendingOperations().size(), wire + ": the user's edit was lost");
         assertEquals(root, space.baseVersion(), wire);
 
+        service.exitMaintenance(PROJECT);
+        service.enterMaintenance(PROJECT, "op", " ");
+        assertNull(assertThrows(ProjectInMaintenanceException.class, () -> controller.commit(LOG), wire).reason(), wire);
         service.exitMaintenance(PROJECT);
         controller.commit(LOG);
         assertEquals("mine", service.checkout(PROJECT).project().element(BOOK).getAttribute("title"), wire);

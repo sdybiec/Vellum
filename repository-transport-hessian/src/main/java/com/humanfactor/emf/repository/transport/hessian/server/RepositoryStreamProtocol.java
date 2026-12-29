@@ -209,6 +209,9 @@ public final class RepositoryStreamProtocol {
         if (e instanceof LockUnavailableException refused && refused.hasRemainingLease()) {
             envelope.put("retryAfterMillis", refused.remainingLeaseMillis());
         }
+        if (e instanceof ProjectInMaintenanceException closed && closed.reason() != null) {
+            envelope.put("reason", closed.reason()); // absent from an older server, as the lease is
+        }
         return envelope;
     }
 

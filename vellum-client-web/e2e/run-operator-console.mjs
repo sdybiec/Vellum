@@ -48,7 +48,7 @@ try {
   const heads = {};
   for (const id of ["fiction", "poetry"]) heads[id] = (await user.endpoint.share(id, book, log("init"), { metamodel: OLD })).version;
   const attributes = async (id) => (await user.endpoint.checkout(id, "trunk")).project.elements[0].attributes;
-  const commit = (id, to) => user.endpoint.commit(id, "trunk", heads[id], retitle(to), log(to)).then(() => "accepted", (e) => String(e.message));
+  const commit = (id, to) => user.endpoint.commit(id, "trunk", heads[id], retitle(to), log(to)).then(() => "accepted", (e) => e);
 
   const page = await browser.newPage({ viewport: { width: 1000, height: 1100 }, deviceScaleFactor: 2 });
   const errors = [], asked = [];
@@ -88,7 +88,7 @@ try {
   seen = await until("#maintenanceTable", /fiction/);
   check("closed, it is listed with its reason as written and who closed it", /fiction/.test(seen) && seen.includes("new <i>shelves</i>, back at noon") && /e2e/.test(seen), seen);
   seen = await commit("fiction", "mine");
-  check("the server refuses a commit to it, giving the reason", /back at noon/.test(seen), seen);
+  check("the server refuses a commit to it, giving the reason", seen.kind === "maintenance" && seen.reason === "new <i>shelves</i>, back at noon", { seen: String(seen), reason: seen.reason });
   await page.click("#maintenanceTable tbody button");
   seen = await until("#maintenanceTable", /every project is open/);
   check("opened again, it leaves the list", /every project is open/.test(seen), seen);
