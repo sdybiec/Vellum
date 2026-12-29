@@ -20,6 +20,7 @@ import com.humanfactor.emf.repository.operation.ReparentOperation;
 import com.humanfactor.emf.repository.operation.SingleReferenceOperation;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -83,13 +84,18 @@ final class MergeRerecord {
     }
 
     static AbstractOperation normalizeAndApply(AbstractOperation op, Project ws) {
+        return normalizeAndApply(op, ws, new CreatesToCome(List.of()));
+    }
+
+    /** As {@link #normalizeAndApply(AbstractOperation, Project)}, for one of a batch whose later creates are {@code toCome}. */
+    static AbstractOperation normalizeAndApply(AbstractOperation op, Project ws, CreatesToCome toCome) {
         if (op instanceof CompositeOperation composite) {
             // Each sub-op is normalized against the state the previous sub-ops leave, so the whole composite stays
             // well-formed and its reverse (sub-ops reversed, in reverse order) is faithful. A composite that reduces
             // to no live sub-ops is itself dropped.
             List<AbstractOperation> subs = new ArrayList<>(composite.subOperations().size());
             for (AbstractOperation sub : composite.subOperations()) {
-                AbstractOperation rebuilt = normalizeAndApply(sub, ws);
+                AbstractOperation rebuilt = normalizeAndApply(sub, ws, toCome);
                 if (rebuilt != null) {
                     subs.add(rebuilt);
                 }
@@ -100,14 +106,55 @@ final class MergeRerecord {
         if (wellFormed == null) {
             return null; // a no-op remove of an absent value: drop it (do not apply)
         }
-        if (edgeToAnAbsentElement(wellFormed, ws)) {
-            wellFormed = withoutAbsentTargets(wellFormed, ws);
+        toCome.passed(wellFormed);
+        if (edgeToAnAbsentElement(wellFormed, ws, toCome)) {
+            wellFormed = withoutAbsentTargets(wellFormed, ws, toCome);
             if (wellFormed == null) {
                 return null; // it named nothing the workspace holds: dropped, not applied
             }
         }
         wellFormed.apply(ws);
         return wellFormed;
+    }
+
+    /**
+     * The elements the rest of a batch still creates, counted, because a batch may create, delete and re-create one.
+     *
+     * <p>An edge to such an element is not dangling, only early. EMF records one whenever a new object is linked to an
+     * existing one by a two-way reference and put in the model afterwards: the existing object's end is written first, and
+     * the object is created by the add that follows. Dropping that edge as one to an absent element left the new
+     * object pointing at the old one and not the reverse, which a live EMF model cannot hold, so the merge failed as not
+     * having landed, on every attempt.
+     */
+    static final class CreatesToCome {
+        private final Map<ModelElementId, Integer> counts = new HashMap<>();
+
+        CreatesToCome(List<AbstractOperation> batch) {
+            for (AbstractOperation op : batch) {
+                count(op, 1);
+            }
+        }
+
+        private void count(AbstractOperation op, int by) {
+            if (op instanceof CompositeOperation composite) {
+                for (AbstractOperation sub : composite.subOperations()) {
+                    count(sub, by);
+                }
+            } else if (op instanceof CreateDeleteOperation cd && !cd.isDelete()) {
+                for (ModelElement element : cd.elements()) {
+                    counts.merge(element.id(), by, Integer::sum);
+                }
+            }
+        }
+
+        /** {@code op}, not a composite, is applied now: what it creates is no longer to come. */
+        void passed(AbstractOperation op) {
+            count(op, -1);
+        }
+
+        boolean contains(ModelElementId id) {
+            return counts.getOrDefault(id, 0) > 0;
+        }
     }
 
     /**
@@ -132,11 +179,11 @@ final class MergeRerecord {
      * reversed into an edge head never had, and broke the torture harnesses' reverse-cancellation oracle. Judged in
      * order, the later remove finds no edge and is dropped as the no-op it is.
      */
-    private static AbstractOperation withoutAbsentTargets(AbstractOperation op, Project ws) {
+    private static AbstractOperation withoutAbsentTargets(AbstractOperation op, Project ws, CreatesToCome toCome) {
         if (op instanceof MultiReferenceOperation m) {
             List<ModelElementId> held = new ArrayList<>();
             for (ModelElementId value : m.values()) {
-                if (ws.contains(value)) {
+                if (ws.contains(value) || toCome.contains(value)) {
                     held.add(value);
                 }
             }
@@ -146,8 +193,8 @@ final class MergeRerecord {
         return null;
     }
 
-    /** Whether {@code op} adds an edge, from an element the workspace holds, to one it does not. */
-    private static boolean edgeToAnAbsentElement(AbstractOperation op, Project ws) {
+    /** Whether {@code op} adds an edge, from an element the workspace holds, to one it does not and the batch won't create. */
+    private static boolean edgeToAnAbsentElement(AbstractOperation op, Project ws, CreatesToCome toCome) {
         ModelElementId owner;
         List<ModelElementId> targets = new ArrayList<>();
         if (op instanceof MultiReferenceOperation m && m.isAdd()) {
@@ -175,7 +222,7 @@ final class MergeRerecord {
             return false; // an edit of an absent owner: the merge's absent-owner pass deals with it
         }
         for (ModelElementId target : targets) {
-            if (!ws.contains(target)) {
+            if (!ws.contains(target) && !toCome.contains(target)) {
                 return true;
             }
         }
