@@ -75,6 +75,7 @@ import java.util.LinkedHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The remote repository client (spec §3.2): drives a {@link com.humanfactor.emf.repository.transport.http.server.RepositoryHttpServer RepositoryHttpServer} over
@@ -1875,22 +1876,27 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
     }
 
     private HttpResponse<String> exchangeOrFail(HttpRequest.Builder builder) {
+        AtomicBoolean answered = new AtomicBoolean();
         try {
-            return attempt(builder);
+            return attempt(builder, answered);
         } catch (HttpTimeoutException e) {
             throw new TransportException("request to " + base + " timed out", e);
         } catch (IOException e) {
-            if (!noResponseAtAll(e)) {
+            if (!endedEarly(e)) {
                 throw new TransportException("transport failure calling " + base, e);
             }
-            // Nothing came back, so nothing was answered — retry once, which gets a fresh connection.
+            if ((answered.get() || brokeOffInTheHead(e)) && !harmlessTwice(builder.build())) {
+                throw new TransportException("the connection to " + base
+                        + " ended in the middle of the answer, so the request may have been carried out", e);
+            }
+            // Nothing came back, or asking again does no harm — retry once, which gets a fresh connection.
             try {
-                return attempt(builder);
+                return attempt(builder, answered);
             } catch (HttpTimeoutException retryTimeout) {
                 throw new TransportException("request to " + base + " timed out", retryTimeout);
             } catch (IOException retryFailure) {
                 throw new TransportException("transport failure calling " + base
-                        + " (retried once after the connection closed with no response)", retryFailure);
+                        + " (retried once after the connection closed early)", retryFailure);
             } catch (InterruptedException retryInterrupt) {
                 Thread.currentThread().interrupt();
                 throw new TransportException("interrupted calling " + base, retryInterrupt);
@@ -1901,16 +1907,22 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
         }
     }
 
-    private HttpResponse<String> attempt(HttpRequest.Builder builder) throws IOException, InterruptedException {
-        HttpResponse<String> resp = http.send(builder.build(), INFLATING);
+    /** One attempt, which sets {@code answered} once the head of a response has arrived. */
+    private HttpResponse<String> attempt(HttpRequest.Builder builder, AtomicBoolean answered)
+            throws IOException, InterruptedException {
+        HttpResponse<String> resp = http.send(builder.build(), info -> {
+            answered.set(true);
+            return INFLATING.apply(info);
+        });
         lastResponseVersion = resp.version();
         return resp;
     }
 
     /**
-     * Whether {@code failure} is the connection ending <b>before a single byte of response arrived</b>.
+     * Whether {@code failure} is the connection ending before the whole response had arrived. A request is made again
+     * after that if <b>not a single byte of a response</b> had come, or if it is {@link #harmlessTwice}.
      *
-     * <h2>Why this one case is retried and no other</h2>
+     * <h2>Why a request without any response is retried</h2>
      * An HTTP/1.1 client pools keep-alive connections, and a server may close one at any moment — an idle timeout,
      * a request count limit, a node going down in a fleet. When the close lands between the client taking a
      * connection out of the pool and the server reading from it, the request is written into a socket that is
@@ -1924,15 +1936,15 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
      * error response on the same pooled connection. The nineteen clean runs are the point: it is rare, it is real,
      * and it surfaces to a caller as a failed lock or a failed commit for no reason the caller can act on.
      *
-     * <p>The restriction to a headless failure is what keeps this safe for a {@code POST}. A retry is sound only
+     * <p>The restriction to no response is what keeps this safe for a {@code POST}. A retry is sound only
      * when the first attempt provably had no effect, and "the response head never began" is that proof for the
      * overwhelmingly common cause, a connection the server had already closed. A failure <em>after</em> bytes
      * arrived means the server was answering, so the request was processed, and retrying it would be a second
-     * commit — hence the {@code EOFException} check rather than a blanket {@link IOException} one. The residual
-     * case, a server that read the request and died before writing anything, is covered by the commit idempotency
+     * commit. The {@code EOFException} alone does not tell: the JDK reports it wherever the response ends, so what had
+     * arrived is asked separately ({@link #attempt}, {@link #brokeOffInTheHead}). The residual case, a server that read the request and died before writing anything, is covered by the commit idempotency
      * token (spec §14.3), which deduplicates a repeated commit server-side.
      */
-    private static boolean noResponseAtAll(IOException failure) {
+    private static boolean endedEarly(IOException failure) {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof EOFException) {
                 return true;
@@ -1942,6 +1954,20 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether the connection ended between the first byte of a response and the end of its headers. No handler has been
+     * called by then, and only the JDK's message tells it from no response: "parsing HTTP/1.1 status line, receiving
+     * [HTT], parser state [STATUS_LINE]" and not "HTTP/1.1 header parser received no bytes".
+     */
+    private static boolean brokeOffInTheHead(IOException failure) {
+        return failure.getMessage() != null && failure.getMessage().contains("parser state [");
+    }
+
+    /** A read, or a commit with a token by which the server knows it again. */
+    private static boolean harmlessTwice(HttpRequest request) {
+        return request.method().equals("GET") || request.headers().firstValue(IDEMPOTENCY_HEADER).isPresent();
     }
 
     /**
