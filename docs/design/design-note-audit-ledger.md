@@ -50216,3 +50216,25 @@ with rows that have no time. `TunableSettingsWiringTest`: a node with the key at
 **What it does not say.** The browser and Hessian clients never send a commit twice on their own and make no token.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 69 ledger entries ago.
+
+## 2026-12-29 — The Java client asks before it sends large content
+
+Step 3 of [lessons-from-emfstore.md](lessons-from-emfstore.md). On an expired session a large request went out in full, was refused, and went
+out again after signing in. `RepositoryHttpClient` now makes a small request first when the content has 1 MiB or more.
+
+**The note's own proposal is not what was built.** It was `Expect: 100-continue`. Asked first, as the note said: when something in
+between ignores the header, the JDK's client waits until the request's timeout for an answer that never comes. A request of its own costs the
+same round trip and needs nothing from the server or a proxy.
+
+**A second effect.** When signing in again fails, a large upload now ends in an `AuthenticationException`. It ended in a
+`TransportException` about a broken connection.
+
+**Checked.** `SessionExpiryReauthOverHttpTest`, against a real server that records the paths it is asked for: blobs from an array and a
+stream, a commit, a streamed commit, a share, a metamodel and an import, below and above the limit, and blobs with a good session too.
+**Falsified by hand**, three ways: never asking, sending although signing in failed, and losing what was read ahead of a stream;
+each fails.
+
+**What it does not say.** A session can expire between the question and the content; the recovery of the entries above is still there for that.
+The Hessian and browser clients are unchanged.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 70 ledger entries ago.

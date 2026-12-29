@@ -211,6 +211,95 @@ class SessionExpiryReauthOverHttpTest {
         assertEquals(java.util.Map.of(), failed);
     }
 
+    /**
+     * Below 1 MiB the content goes out at once, and again after signing in. From there on the client asks first, so the
+     * content goes out once.
+     */
+    @Test
+    void largeContentIsNotSentUntilTheSessionIsKnownToBeGood() {
+        java.util.List<String> seen = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        com.humanfactor.emf.repository.transport.jetty.JettyHttpServer recording =
+                new com.humanfactor.emf.repository.transport.jetty.JettyHttpServer(exchange -> {
+                    seen.add(exchange.path());
+                    server.handle(exchange);
+                }, 0).start();
+        try {
+            RepositoryHttpClient client = new RepositoryHttpClient(
+                    URI.create("http://localhost:" + recording.port()), HttpClient.newHttpClient())
+                    .withAutoReauthentication("alice", "pw");
+            client.login("alice", "pw");
+            for (boolean large : new boolean[] {false, true}) {
+                String n = large ? "L" : "S";
+                String text = incompressible(large ? 3_000_000 : 3_000);
+                byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                InMemoryProject small = new InMemoryProject();
+                small.addElement(ModelElement.create(X, "Thing"));
+                InMemoryProject big = new InMemoryProject();
+                big.addElement(ModelElement.create(X, "Thing"));
+                big.element(X).setAttribute("name", text);
+                ChangePackage change = new ChangePackage(
+                        java.util.List.of(new AttributeOperation(X, "name", null, text)), LOG);
+                VersionId plain = client.share("plain" + n, small, LOG);
+                VersionId streamed = client.share("streamed" + n, small, LOG);
+                client.share("source" + n, big, LOG);
+                byte[] history = client.exportHistory("source" + n);
+
+                java.util.Map<String, Runnable> requests = new java.util.LinkedHashMap<>();
+                requests.put("/blobs", () -> client.putBlob(bytes));
+                requests.put("/blobs ", () -> assertArrayEquals(bytes,
+                        client.getBlob(client.putBlob(new java.io.ByteArrayInputStream(bytes)))));
+                requests.put("/projects/plain" + n + "/commit",
+                        () -> client.commit("plain" + n, Branch.DEFAULT, plain, change, LOG));
+                requests.put("/projects/streamed" + n + "/commit-stream",
+                        () -> client.commitStream("streamed" + n, Branch.DEFAULT, streamed, change, LOG, null));
+                requests.put("/projects/shared" + n + "/share", () -> client.share("shared" + n, big, LOG));
+                requests.put("/projects/source" + n + "/metamodelContent",
+                        () -> client.uploadMetamodel("source" + n, bytes));
+                if (large) {
+                    requests.put("/projects/imported/importHistoryBinary",
+                            () -> client.importHistory("imported", history));
+                }
+                requests.forEach((key, request) -> {
+                    String path = key.trim();
+                    for (boolean expired : new boolean[] {true, false}) {
+                        if (!expired && !path.equals("/blobs")) {
+                            continue; // a second commit or share would be refused
+                        }
+                        if (expired) {
+                            clockMillis.addAndGet(TTL_MILLIS + 1);
+                        }
+                        seen.clear();
+                        request.run();
+                        seen.removeIf(other -> other.startsWith("/blobs/"));
+                        java.util.List<String> expected = new java.util.ArrayList<>();
+                        expected.add(large ? "/metamodels" : path);
+                        if (expired) {
+                            expected.add("/login");
+                        }
+                        if (large || expired) {
+                            expected.add(path);
+                        }
+                        assertEquals(expected, seen, path + (expired ? " on an expired session" : ""));
+                    }
+                });
+            }
+        } finally {
+            recording.stop();
+        }
+    }
+
+    @Test
+    void largeContentIsNotSentWhenSigningInAgainFails() {
+        RepositoryHttpClient client = new RepositoryHttpClient(baseUri, HttpClient.newHttpClient())
+                .withAutoReauthentication("alice", "changed since");
+        client.login("alice", "pw");
+        clockMillis.addAndGet(TTL_MILLIS + 1);
+
+        assertThrows(AuthenticationException.class, () -> client.putBlob(new byte[5_000_000]));
+        assertThrows(AuthenticationException.class,
+                () -> client.putBlob(new java.io.ByteArrayInputStream(new byte[5_000_000])));
+    }
+
     @Test
     void aRequestIsNotMadeAgainWhenTheConnectionBreaksWithAGoodSession() throws Exception {
         java.util.concurrent.atomic.AtomicInteger logins = new java.util.concurrent.atomic.AtomicInteger();
