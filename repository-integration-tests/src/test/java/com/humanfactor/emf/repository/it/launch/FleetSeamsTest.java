@@ -208,9 +208,9 @@ class FleetSeamsTest {
         }
     }
 
-    /** An untokened commit writes no token row — the dedup table records intent, not traffic. */
+    /** The client makes a token for a commit without one, so that costs a row as well. They go by age, not by count. */
     @Test
-    void anUntokenedCommitWritesNoTokenRow() throws Exception {
+    void aCommitWithoutATokenIsRecordedUnderOneTheClientMade() throws Exception {
         String url = "jdbc:h2:mem:fleet-tokens-none;DB_CLOSE_DELAY=-1";
         JdbcDataSource ds = datasource(url);
 
@@ -218,9 +218,7 @@ class FleetSeamsTest {
             RepositoryHttpClient c = client(node);
             VersionId head = seed(c, "untokened");
             c.commit("untokened", Branch.DEFAULT, head, retitle("v1"), LOG);
-            assertEquals(0, rows(ds, "commit_tokens"),
-                    "an untokened commit wrote a dedup row, so the table grows with every commit rather than "
-                            + "with every client that asked for exactly-once");
+            assertEquals(1, rows(ds, "commit_tokens"));
         }
     }
 

@@ -2,10 +2,10 @@
 
 *For the owner, deciding what to change after a week of client-visible fixes, and for whoever builds it.*
 
-**Status:** §4 built, the rest a proposal, 2026-12-29. The measurements in §2 and §4 were made for it.
+**Status:** §3 and most of §4 built, §2 a proposal, 2026-12-29. The measurements in §2 and §4 were made for it.
 
 The short version: several of the Vellum bugs fixed since 1.2.0 cannot occur in EMFStore's design. Three of its choices
-can be taken over. Two are small and proposed here. The third, project ids that nobody chooses, is an API change; most of what
+can be taken over. One is built and one proposed. The third, project ids that nobody chooses, is an API change; most of what
 it would give is built another way (§4).
 
 ---
@@ -54,15 +54,15 @@ A token lets the server recognise a commit it already has. `ProjectSpace` makes 
 `commit(...)` without a token is not, and neither is a browser commit without `idempotencyKey`. When the answer is lost, their caller
 cannot tell a landed commit from a refused one.
 
-**Proposed.** The client makes a token when the caller gives none. Its own second attempt then gets the version of the first, and a
-commit whose answer breaks off can be sent again like one with a token.
+**Built, 2026-12-29.** The Java client makes a token when the caller gives none. Its own second attempt then gets the version of the
+first, and a commit whose answer breaks off is sent again. The server forgets a token after 30 days
+(`vellum.commit.token-retention`), because each commit now costs a row. The setting should be longer than any workspace is offline:
+one that asks again later is told that its base is stale, and its own change comes back to it in an update.
 
-**What it does not do.** A caller that calls `commit` a second time gets a second token, and "stale base" as today. For that the
-exception would have to carry the token. EMFStore needs none of it, because every operation has an id that the next update compares;
-Vellum's operations have no such id, and adding one would change the wire and the store.
-
-**Cost.** One row in the token store for each such commit. Rows go only with their project, in memory as in the database, so
-a server with many scripted commits should get a limit first.
+**What it does not do.** A caller that calls `commit` a second time gets a second token, and "stale base" as before. For that the
+exception would have to carry the token. The browser and Hessian clients never send a commit twice on their own, so a token made
+there would help nobody; a caller that retries passes `idempotencyKey`. EMFStore needs none of it, because every operation has an id
+that the next update compares; Vellum's operations have no such id, and adding one would change the wire and the store.
 
 ## 4. Project ids that nobody chooses
 
@@ -119,8 +119,8 @@ and a history that cannot be mistaken in an audit. That is for a 2.0, if at all.
 | | step | size | release |
 | --- | --- | --- | --- |
 | 1 | no version number twice (§4) | built | next minor |
-| 2 | a token on every commit (§3) | small, with a limit on the store | next minor |
+| 2 | a token on every commit (§3) | built | next minor |
 | 3 | ask before sending (§2) | small, after the three questions | next minor |
 | 4 | ids made by the server (§4) | large | 2.0, if at all |
 
-To decide: whether steps 2 and 3 go into the same release as step 1; how long a token should be kept; and whether 2.0 takes step 4.
+To decide: whether step 3 goes into the same release as steps 1 and 2; and whether 2.0 takes step 4.

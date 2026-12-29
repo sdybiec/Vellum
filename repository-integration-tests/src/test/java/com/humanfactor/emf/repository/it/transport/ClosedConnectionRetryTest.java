@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -94,6 +95,8 @@ class ClosedConnectionRetryTest {
         private final List<Integer> dropped = new CopyOnWriteArrayList<>();
         private final Thread accepting;
         private final String cutAnswer;
+        /** The idempotency key of each request, or "none". */
+        private final List<String> keys = new CopyOnWriteArrayList<>();
 
         RudeServer(int... dropRequestNumbers) throws IOException {
             this("", dropRequestNumbers);
@@ -168,6 +171,8 @@ class ClosedConnectionRetryTest {
             if (head.length() == 0) {
                 return false;
             }
+            keys.add(head.toString().lines().filter(line -> line.toLowerCase(java.util.Locale.ROOT).startsWith("x-idempotency-key:"))
+                    .map(line -> line.substring(line.indexOf(':') + 1).trim()).findFirst().orElse("none"));
             if (head.toString().toLowerCase(java.util.Locale.ROOT).contains("transfer-encoding: chunked")) {
                 // To the end: closing with something unread resets the connection, which is another fault.
                 StringBuilder body = new StringBuilder();
@@ -273,34 +278,44 @@ class ClosedConnectionRetryTest {
     @Test
     void aWriteIsNotSentAgainWhenItsAnswerBreaksOff() throws Exception {
         for (String cut : CUT_ANSWERS) {
-            for (boolean streamed : new boolean[] {false, true}) {
-                try (RudeServer server = new RudeServer(cut, 1)) {
-                    RepositoryHttpClient client = new RepositoryHttpClient(server.uri(), HttpClient.newHttpClient());
+            try (RudeServer server = new RudeServer(cut, 1)) {
+                RepositoryHttpClient client = new RepositoryHttpClient(server.uri(), HttpClient.newHttpClient());
 
-                    RuntimeException failure = org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class,
-                            () -> commit(client, streamed, null), cut);
+                RuntimeException failure = org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class,
+                        () -> client.releaseLock("p", TOKEN), cut);
 
-                    assertEquals(1, server.received(), "sent again after: " + cut);
-                    assertTrue(failure.getMessage().contains("may have been carried out"), failure.getMessage());
-                }
+                assertEquals(1, server.received(), "sent again after: " + cut);
+                assertTrue(failure.getMessage().contains("may have been carried out"), failure.getMessage());
             }
         }
     }
 
-    /** What does no harm when it is made twice is still sent again: a read, and a commit the server knows again. */
+    /**
+     * What does no harm when it is made twice is still sent again: a read, and a commit, which the server knows again by
+     * its token: the caller's, or else one that the client makes for the call.
+     */
     @Test
-    void aReadAndACommitWithATokenAreSentAgainWhenTheirAnswerBreaksOff() throws Exception {
+    void aReadAndACommitAreSentAgainWhenTheirAnswerBreaksOff() throws Exception {
         for (String cut : CUT_ANSWERS) {
             try (RudeServer server = new RudeServer(cut, 1)) {
                 new RepositoryHttpClient(server.uri(), HttpClient.newHttpClient()).metamodelOf("p");
                 assertEquals(2, server.received(), "a read after: " + cut);
             }
             for (boolean streamed : new boolean[] {false, true}) {
-                try (RudeServer server = new RudeServer(cut, 1)) {
-                    VersionId version = commit(new RepositoryHttpClient(server.uri(), HttpClient.newHttpClient()),
-                            streamed, CommitToken.create());
-                    assertEquals(VersionId.of("v1"), version);
-                    assertEquals(2, server.received(), "a commit with a token after: " + cut);
+                for (CommitToken token : new CommitToken[] {null, CommitToken.create()}) {
+                    try (RudeServer server = new RudeServer(cut, 1)) {
+                        RepositoryHttpClient client = new RepositoryHttpClient(server.uri(), HttpClient.newHttpClient());
+                        assertEquals(VersionId.of("v1"), commit(client, streamed, token));
+                        assertEquals(2, server.received(), "a commit after: " + cut);
+                        assertEquals(server.keys.get(0), server.keys.get(1), "the same commit");
+                        assertNotEquals("none", server.keys.get(0));
+                        if (token != null) {
+                            assertEquals(token.value(), server.keys.get(0));
+                        }
+
+                        commit(client, streamed, null);
+                        assertNotEquals(server.keys.get(0), server.keys.get(2), "another call is another commit");
+                    }
                 }
             }
         }

@@ -97,6 +97,10 @@ During a rolling upgrade both old and new nodes run against the same store, so m
   a project shared under a deleted one's id numbers that are too low. Upgrade the whole fleet before you use a deleted
   project's id again or run retention.
 
+- `V22` (`commit_tokens.created_at`) says when a commit token was recorded, so that it can be forgotten after
+  `vellum.commit.token-retention` (30 days). A token from before V22, or from an older node, counts from the first hourly sweep
+  that sees it. Set the key to `0s` before the upgrade if workspaces are offline for longer than that.
+
 ## Adding a migration
 
 Append to `VellumSchema.MIGRATIONS` with the next version number and idempotent SQL; add a golden expectation

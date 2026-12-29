@@ -1718,7 +1718,7 @@ stamps both, with an explicit compatibility policy:
 |---------|------|
 | **Service protocol** | Client and server negotiate a protocol version at session start; the server supports a documented **range** of older clients. Unknown newer client → clear "upgrade server" error, not a crash. |
 | **Stored change packages** | Every stored package/snapshot carries its `FormatVersion`; readers upgrade older formats on read (a storage-format migration, separate from model migration). |
-| **Idempotency** | Each commit carries a client-generated **commit token**; a retried commit (network loss, §14.2) is de-duplicated server-side, giving exactly-once semantics. |
+| **Idempotency** | Each commit carries a client-generated **commit token**; a retried commit (network loss, §14.2) is de-duplicated server-side, giving exactly-once semantics. The server forgets a token after `vellum.commit.token-retention` (30 days); a retry after that is judged like a new commit. |
 
 Format migration of the repository's own storage runs under maintenance mode
 (§13.3), independent of Cambium model migration.

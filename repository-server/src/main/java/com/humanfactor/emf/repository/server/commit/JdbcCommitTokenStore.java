@@ -4,6 +4,7 @@ import com.humanfactor.emf.repository.protocol.CommitToken;
 import com.humanfactor.emf.repository.server.persistence.VellumSchema;
 import com.humanfactor.emf.repository.version.VersionId;
 
+import java.time.Duration;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -59,10 +60,11 @@ public final class JdbcCommitTokenStore implements CommitTokenStore {
     public void record(String projectId, CommitToken token, VersionId versionId) {
         try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement(
-                     "INSERT INTO commit_tokens (project, token, version_id) VALUES (?, ?, ?)")) {
+                     "INSERT INTO commit_tokens (project, token, version_id, created_at) VALUES (?, ?, ?, ?)")) {
             ps.setString(1, projectId);
             ps.setString(2, token.value());
             ps.setString(3, versionId.value());
+            ps.setLong(4, System.currentTimeMillis());
             ps.executeUpdate();
         } catch (SQLException duplicate) {
             // First record wins — a duplicate (project, token) means the version is already stored.
@@ -77,6 +79,23 @@ public final class JdbcCommitTokenStore implements CommitTokenStore {
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("forgetting the commit tokens of " + projectId + " failed", e);
+        }
+    }
+
+    /** A token without a time, which a node from before schema V22 recorded, counts as recorded now. */
+    @Override
+    public void forgetOlderThan(Duration age) {
+        long now = System.currentTimeMillis();
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement date = c.prepareStatement(
+                     "UPDATE commit_tokens SET created_at = ? WHERE created_at IS NULL");
+             PreparedStatement forget = c.prepareStatement("DELETE FROM commit_tokens WHERE created_at <= ?")) {
+            forget.setLong(1, now - age.toMillis());
+            forget.executeUpdate();
+            date.setLong(1, now);
+            date.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("forgetting old commit tokens failed", e);
         }
     }
 }

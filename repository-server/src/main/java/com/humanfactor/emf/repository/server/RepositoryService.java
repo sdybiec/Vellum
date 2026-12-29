@@ -60,6 +60,7 @@ import com.humanfactor.emf.repository.tracing.Tracer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -1637,6 +1638,14 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
         tags.removeAll(projectId);
         commitTokens.forgetProject(projectId);
         lastConformant.remove(projectId);
+    }
+
+    /**
+     * Forgets the commit tokens (spec §14.3) recorded {@code age} ago or earlier. For the operator's schedule: until it is
+     * called, a token stays as long as its project. The answer to an older commit can then no longer be asked for again.
+     */
+    public void forgetCommitTokensOlderThan(Duration age) {
+        commitTokens.forgetOlderThan(age);
     }
 
     /**

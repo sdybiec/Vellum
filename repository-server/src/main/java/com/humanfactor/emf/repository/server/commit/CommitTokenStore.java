@@ -3,6 +3,8 @@ package com.humanfactor.emf.repository.server.commit;
 import com.humanfactor.emf.repository.protocol.CommitToken;
 import com.humanfactor.emf.repository.version.VersionId;
 
+import java.time.Duration;
+
 /**
  * Remembers which {@link CommitToken}s have already committed, so a retried commit returns the
  * original version instead of appending a duplicate (spec §14.3, exactly-once under network loss).
@@ -42,5 +44,13 @@ public interface CommitTokenStore {
      */
     default void forgetProject(String projectId) {
         // a store that is not asked again has nothing to forget
+    }
+
+    /**
+     * Forgets the tokens recorded {@code age} ago or earlier, of every project. A commit that is retried after that is
+     * no longer known, and is judged like a new one: its base is usually stale by then.
+     */
+    default void forgetOlderThan(Duration age) {
+        // a store that does not know when a token was recorded keeps it
     }
 }

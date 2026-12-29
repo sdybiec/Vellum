@@ -592,7 +592,8 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
     /**
      * Optimistic commit carrying an idempotency token (spec §14.3): retrying with the same
      * {@code token} after a lost response returns the already-committed version rather than
-     * appending a duplicate. A {@code null} token behaves like the plain commit. Large packages
+     * appending a duplicate. With a {@code null} token the client makes one of its own, which covers the attempts it
+     * makes within this call but not a second call. Large packages
      * (over the stream threshold) are transferred as NDJSON automatically.
      */
     public VersionId commit(String projectId, String branch, VersionId expectedBase,
@@ -732,14 +733,14 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
     private Map<String, Object> doCommit(String projectId, String branch, VersionId expectedBase,
                                          ChangePackage cp, LogMessage log, CommitToken token, boolean forceStream,
                                          VersionId mergedFrom, String declaredMetamodelId) {
+        // Always one, so that the server knows this commit again if exchangeOrFail has to send it twice.
+        CommitToken known = token != null ? token : CommitToken.create();
         if (forceStream || cp.size() >= streamThreshold) {
-            return sendCommitStream(projectId, branch, expectedBase, cp, log, token, mergedFrom,
+            return sendCommitStream(projectId, branch, expectedBase, cp, log, known, mergedFrom,
                     declaredMetamodelId);
         }
         Map<String, String> headers = new LinkedHashMap<>();
-        if (token != null) {
-            headers.put(IDEMPOTENCY_HEADER, token.value());
-        }
+        headers.put(IDEMPOTENCY_HEADER, known.value());
         if (declaredMetamodelId != null) {
             headers.put(DECLARED_METAMODEL_HEADER, declaredMetamodelId);
         }
@@ -753,13 +754,6 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
     /** Streams the change package as NDJSON: one header line, then one operation per line. */
     private Map<String, Object> sendCommitStream(String projectId, String branch, VersionId expectedBase,
                                                  ChangePackage cp, LogMessage log, CommitToken token,
-                                                 VersionId mergedFrom) {
-        return sendCommitStream(projectId, branch, expectedBase, cp, log, token, mergedFrom, null);
-    }
-
-    /** Streams the change package as NDJSON: one header line, then one operation per line. */
-    private Map<String, Object> sendCommitStream(String projectId, String branch, VersionId expectedBase,
-                                                 ChangePackage cp, LogMessage log, CommitToken token,
                                                  VersionId mergedFrom, String declaredMetamodelId) {
         Object header = Json.obj("expectedBase", expectedBase.value(), "log", WireCodec.encodeLog(log));
         Iterable<byte[]> lines = () -> ndjson(header, cp.operations());
@@ -767,10 +761,8 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
                         base.resolve("/projects/" + seg(projectId) + "/commit-stream?branch=" + q(branch)
                                 + mergedFromParam(mergedFrom)))
                 .header("Content-Type", "application/x-ndjson")
+                .header(IDEMPOTENCY_HEADER, token.value())
                 .POST(HttpRequest.BodyPublishers.ofByteArrays(lines));
-        if (token != null) {
-            builder.header(IDEMPOTENCY_HEADER, token.value());
-        }
         if (declaredMetamodelId != null) {
             builder.header(DECLARED_METAMODEL_HEADER, declaredMetamodelId);
         }
@@ -1965,7 +1957,7 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
         return failure.getMessage() != null && failure.getMessage().contains("parser state [");
     }
 
-    /** A read, or a commit with a token by which the server knows it again. */
+    /** A read, or a commit, which always has a token by which the server knows it again. */
     private static boolean harmlessTwice(HttpRequest request) {
         return request.method().equals("GET") || request.headers().firstValue(IDEMPOTENCY_HEADER).isPresent();
     }

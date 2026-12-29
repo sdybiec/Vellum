@@ -129,6 +129,7 @@ public final class VellumConfigKeys {
     public static final String CAMPAIGN_MAX_ATTEMPTS = "vellum.campaign.max-attempts";
     public static final String STORE_REENCODE_ON_READ = "vellum.store.reencode-on-read";
     public static final String SYNC_LOCK_LEASE = "vellum.sync.lock-lease";
+    public static final String COMMIT_TOKEN_RETENTION = "vellum.commit.token-retention";
     public static final String DB_FORCE_WRITES = "vellum.db.force-writes";
 
     /** The full schema — validate against this on boot; render this into the config reference doc. */
@@ -321,6 +322,12 @@ public final class VellumConfigKeys {
                     "How many times a campaign tries one item before recording it as failed and moving on "
                             + "(PROD-11) -- 1 try plus N-1 retries. A campaign never abandons the run for one "
                             + "bad item; this bounds how long it dwells on it."),
+            ConfigKey.optional(COMMIT_TOKEN_RETENTION, "30d",
+                    "How long the server knows a commit again by its idempotency token (spec 14.3). A client that lost the "
+                            + "answer to a commit and asks again within this time gets the version it had made; later it "
+                            + "is told that its base is stale, and its own change comes back in an update, as a conflict "
+                            + "for example. So set it above the longest time a workspace may be offline. Each commit "
+                            + "costs one small row until then. 0s keeps them until the project is deleted."),
             ConfigKey.optional(SYNC_LOCK_LEASE, "30s",
                     "How long a granted `sync` lock (spec 7.3) stays valid before another client may break it "
                             + "open. This is NOT sized to how long a sync takes -- a lock is held for a measured "
