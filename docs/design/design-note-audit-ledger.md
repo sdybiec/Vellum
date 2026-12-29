@@ -50056,3 +50056,31 @@ too and did not: that protocol carries commits and changes, which never raise th
 **What it does not say.** No test runs against a real older server; null is what a missing header and a missing key give.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 63 ledger entries ago.
+
+## 2026-12-29 — Moving several objects at once is one move each, on the desktop and in the browser
+
+Reported by the owner: the recorder can't handle bulk moves of containment lists. Two recorders, and each had a defect of its own.
+
+**The browser recorded none of them.** `VellumRecorder` had no rule for `ADD_MANY` or `REMOVE_MANY` on a reference list, contained or
+not, so `addAll`, `removeAll` and `clear` of two or more objects made `record()` refuse the whole edit: "the recorder met changes it
+cannot record, so nothing was sent". Nothing was stored wrongly. Each object is recorded now as it would be alone. Two things had to
+follow. Sapwood reports a bulk removal by the indices each object had before any left, so those are adjusted as the earlier ones go.
+And when several move at once the new list does not hold them yet when their removes arrive, so a reparent's new index is taken
+from the add that follows; until it comes the index stays reported as unknown, as it was for a Sapwood before its issue #74.
+
+**The desktop recorded one shape twice.** Children of *two* parents moved by one `addAll` send a `REMOVE` from each parent, then one
+`ADD_MANY`. The marker that says "this add is the second half of a move" was cleared by anything that is not a containment add, and so by
+the second parent's `REMOVE`: the first child was recorded as moved, and then created and linked again. Children of one parent, the
+shape that had a test, come in one `REMOVE_MANY` and were right. The marker is now kept through every change of a containment, single-valued ones
+included.
+
+**Checked.** Desktop: three tests added, and the `repository-clientkit-emf` module and those it depends on pass, 382 tests in the
+module itself. Browser: six tests; the five that commit do so to a server that refuses what its metamodel rejects, and compare both
+librarians with its head after each. **Falsified by hand**: with the old rules, the first five browser tests fail and so do the desktop's two for
+two parents. The tests for children that refer to their container passed before the change as well: the recorder leaves a child with
+the remove and returns with the add, so it never sees that reference change in between.
+
+**What it does not say.** What the doubled create did to a project that already holds one was not looked into. The browser still refuses a
+change of a single-valued containment, and a contained object replaced in its list by `set`, as it did before. No local sweep ran.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 64 ledger entries ago.

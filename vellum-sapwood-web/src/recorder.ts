@@ -7,6 +7,7 @@ import {
   eventTypeName,
   isFeatureMapEntry,
   type EObject,
+  type EStructuralFeature,
   type FeatureMapEntry,
   type Notification,
 } from "@emf-sapwood/core";
@@ -32,7 +33,7 @@ export class VellumRecorder extends EContentAdapter {
   /** Notifications this recorder has no rule for. */
   readonly unhandled: string[] = [];
   /** Children a containment REMOVE has recorded as a reparent, so the ADD that is its second half is not recorded. */
-  private readonly reparented = new Map<string, string>();
+  private readonly reparented = new Map<string, Move>();
 
   /** Watches `resource` and everything it contains. */
   static on(resource: Resource): VellumRecorder {
@@ -106,9 +107,7 @@ export class VellumRecorder extends EContentAdapter {
       if (owner.eClass().eGroupOf(feature) === null) this.skipped.push(`${owner.eClass().name}.${feature.name}`);
       return;
     }
-    if (this.reparented.size > 0 && !(feature instanceof EReference && feature.containment && n.eventType === EventType.ADD)) {
-      this.reparented.clear();
-    }
+    if (this.reparented.size > 0 && !movesContents(feature, n.eventType)) this.reparented.clear();
     if (isMapFeature(feature)) this.map(owner, feature, n);
     else if (feature.isFeatureMap) this.featureMap(owner, n);
     else if (feature instanceof EReference) this.reference(owner, feature, n);
@@ -246,54 +245,23 @@ export class VellumRecorder extends EContentAdapter {
         this.emit({ op: "singleRef", element, feature, bidirectional: opposite !== null, opposite, oldValue: id(n.oldValue), newValue: id(n.newValue) });
         return;
       }
-      case EventType.ADD: {
-        const added = n.newValue as EObject;
-        if (reference.containment) remember(added); // a new object: read its IDs while it is in the resource
-        const addedId = idOf(added);
-        if (reference.containment && this.reparented.get(addedId) === `${element}.${feature}`) {
-          this.reparented.delete(addedId); // the second half of a move the REMOVE already recorded
-          return;
-        }
-        if (reference.containment) this.emit({ op: "createDelete", isDelete: false, elements: subtreeOf(added) });
-        this.emit({
-          op: "multiRef", element, feature, bidirectional: opposite !== null, opposite,
-          isAdd: true, index: position, values: [addedId], unique: reference.unique,
-        });
+      case EventType.ADD:
+      case EventType.ADD_MANY: {
+        const added = (n.eventType === EventType.ADD ? [n.newValue] : [...(n.newValue as Iterable<unknown>)]) as EObject[];
+        // New objects: read the IDs of all of them while they are in the resource, since one can refer to the next.
+        if (reference.containment) added.forEach((each) => remember(each));
+        added.forEach((each, i) => this.added(owner, reference, each, position + i));
         return;
       }
-      case EventType.REMOVE: {
-        const removed = n.oldValue as EObject;
-        const removedId = idOf(removed);
-        if (reference.containment) {
-          // By the time the remove is reported the object has its new container, if it has one: a move, not a
-          // delete. Sapwood has done so since the fix for its issue #41, as Java EMF does; before it, this recorder
-          // held the REMOVE until the next notification said which it was.
-          const parent = removed.eContainer();
-          const via = removed.eContainmentFeature();
-          if (parent && via && !(parent === owner && via === reference)) {
-            const there = parent.eGet(via);
-            // The object is already in its new list, as on Java EMF: Sapwood has done so since the fix for its issue
-            // #74. Before it, the list did not hold it yet, and a move to the end of a list was recorded at index 0;
-            // an index of -1 here means a Sapwood older than that, and is reported rather than guessed.
-            const newIndex = via.many ? [...(there as Iterable<EObject>)].indexOf(removed) : 0;
-            if (newIndex < 0) {
-              this.unhandled.push(`a move of ${removedId} whose new index the model does not know yet (Sapwood before issue #74)`);
-            }
-            this.reparented.set(removedId, `${idOf(parent)}.${via.name}`);
-            this.emit({
-              op: "reparent", child: removedId, oldParent: element, oldFeature: feature, oldIndex: position,
-              newParent: idOf(parent), newFeature: via.name, newIndex: Math.max(newIndex, 0),
-            });
-            return;
-          }
-        }
-        this.emit({
-          op: "multiRef", element, feature, bidirectional: opposite !== null, opposite,
-          isAdd: false, index: position, values: [removedId], unique: reference.unique,
-        });
-        // No new container: a delete, with everything it contains. References other objects hold to it are left as
-        // they are, as a plain removal leaves them in EMF; the workspace removes them when it commits.
-        if (reference.containment) this.emit({ op: "createDelete", isDelete: true, elements: subtreeOf(removed) });
+      case EventType.REMOVE:
+        this.removed(owner, reference, n.oldValue as EObject, position);
+        return;
+      case EventType.REMOVE_MANY: {
+        // Where each was before any of them left, or null after a clear, which takes them all. Those before it have
+        // gone by the time its own operation applies.
+        const indices = n.newValue as readonly number[] | null;
+        [...(n.oldValue as Iterable<unknown>)].forEach((each, i) =>
+          this.removed(owner, reference, each as EObject, indices === null ? 0 : indices[i] - i));
         return;
       }
       case EventType.MOVE:
@@ -304,7 +272,81 @@ export class VellumRecorder extends EContentAdapter {
     }
   }
 
+  /** One object put in a reference list: its creation too, if it is contained and new. */
+  private added(owner: EObject, reference: EReference, added: EObject, index: number): void {
+    const element = idOf(owner);
+    const addedId = idOf(added);
+    const move = this.reparented.get(addedId);
+    if (reference.containment && move?.to === `${element}.${reference.name}`) {
+      this.reparented.delete(addedId); // the second half of a move the REMOVE already recorded
+      move.operation.newIndex = index;
+      if (move.doubt !== null) this.unhandled.splice(this.unhandled.indexOf(move.doubt), 1);
+      return;
+    }
+    if (reference.containment) this.emit({ op: "createDelete", isDelete: false, elements: subtreeOf(added) });
+    this.link(owner, reference, true, index, addedId);
+  }
+
+  /** One object taken out of a reference list: a move if it was contained and has a new container, or else a delete. */
+  private removed(owner: EObject, reference: EReference, removed: EObject, index: number): void {
+    const removedId = idOf(removed);
+    if (reference.containment) {
+      // By the time the remove is reported the object has its new container, if it has one: a move, not a delete.
+      // Sapwood has done so since the fix for its issue #41, as Java EMF does; before it, this recorder held the
+      // REMOVE until the next notification said which it was.
+      const parent = removed.eContainer();
+      const via = removed.eContainmentFeature();
+      if (parent && via && !(parent === owner && via === reference)) {
+        const there = parent.eGet(via);
+        // The object is already in its new list when it moves alone, as on Java EMF: Sapwood has done so since the fix
+        // for its issue #74. When several move at once the list does not hold them yet, and the add that follows says
+        // where they went. Until it has, the index is in doubt, and is reported rather than guessed.
+        const newIndex = via.many ? [...(there as Iterable<EObject>)].indexOf(removed) : 0;
+        const doubt = newIndex < 0 ? `a move of ${removedId} whose new index the model does not know` : null;
+        if (doubt !== null) this.unhandled.push(doubt);
+        const operation = {
+          op: "reparent", child: removedId, oldParent: idOf(owner), oldFeature: reference.name, oldIndex: index,
+          newParent: idOf(parent), newFeature: via.name, newIndex: Math.max(newIndex, 0),
+        };
+        this.reparented.set(removedId, { to: `${idOf(parent)}.${via.name}`, operation, doubt });
+        this.emit(operation);
+        return;
+      }
+    }
+    this.link(owner, reference, false, index, removedId);
+    // No new container: a delete, with everything it contains. References other objects hold to it are left as they
+    // are, as a plain removal leaves them in EMF; the workspace removes them when it commits.
+    if (reference.containment) this.emit({ op: "createDelete", isDelete: true, elements: subtreeOf(removed) });
+  }
+
+  private link(owner: EObject, reference: EReference, isAdd: boolean, index: number, value: string): void {
+    const opposite = reference.eOpposite?.name ?? null;
+    this.emit({
+      op: "multiRef", element: idOf(owner), feature: reference.name, bidirectional: opposite !== null, opposite,
+      isAdd, index, values: [value], unique: reference.unique,
+    });
+  }
+
   private emit(op: unknown): void {
     this.pending.push(op);
   }
+}
+
+/** A move recorded from its REMOVE, until its ADD arrives. */
+interface Move {
+  /** The parent and feature the child went to. */
+  readonly to: string;
+  readonly operation: { newIndex: number };
+  /** What {@link VellumRecorder.unhandled} says while the new index is not known, or null. */
+  readonly doubt: string | null;
+}
+
+/**
+ * Whether a notification can be one of those a single bulk move sends: a remove for each list that objects leave, then
+ * the add for the list they join. What a remove recorded as moved is kept until that add, and no longer: kept past it,
+ * it could hide a later add of the same object to the same list.
+ */
+function movesContents(feature: EStructuralFeature, type: EventType): boolean {
+  return feature instanceof EReference && feature.containment && (type === EventType.ADD || type === EventType.ADD_MANY ||
+    type === EventType.REMOVE || type === EventType.REMOVE_MANY);
 }
