@@ -2,10 +2,10 @@
 
 *For the owner, deciding what to change after a week of client-visible fixes, and for whoever builds it.*
 
-**Status:** §3 and most of §4 built, §2 a proposal, 2026-12-29. The measurements in §2 and §4 were made for it.
+**Status:** §2, §3 and most of §4 built, 2026-12-29. The measurements in §2 and §4 were made for it.
 
 The short version: several of the Vellum bugs fixed since 1.2.0 cannot occur in EMFStore's design. Three of its choices
-can be taken over. One is built and one proposed. The third, project ids that nobody chooses, is an API change; most of what
+can be taken over. Two are built, one of them by other means than EMFStore's. The third, project ids that nobody chooses, is an API change; most of what
 it would give is built another way (§4).
 
 ---
@@ -40,13 +40,22 @@ Measured with the JDK's client over HTTP/1.1, 20 requests of 5 MB each, to a ser
 The JDK's server answers `100 Continue` by itself, before Vellum's handler runs. So the header helps with Jetty and harms with the
 fallback.
 
-**Proposed.** `RepositoryHttpClient` sends the header for a blob, a history import, a metamodel and a large commit, if the server
-says that it honours it, for example in a header on the login answer that only `JettyHttpServer` sets. `againIfTheSessionHadExpired`
-stays for the other servers and older ones. On Jetty, the commit routes would resolve the session before they read; today they read
-first, which is why a commit always recovers, after its whole body was sent for nothing.
+**The header is not used.** This note proposed it for servers that say they honour it. Three questions were open, and the first
+answer decided it:
 
-**Cost.** One round trip for each large request. **To find out first:** what a proxy that drops the header does, since the client then
-waits; HTTP/2, which was not measured; and the browser, which cannot set this header and does not sign in again by itself.
+- **Something in between that ignores the header.** The JDK's client then waits for an answer that does not come: the request
+  ended at its timeout of 4 s in the probe, and was answered in 9 ms without the header. A server that announces its support through such
+  a proxy makes it worse, not better.
+- **HTTP/2** with Jetty works: 5 of 5 refused with a 401.
+- **The browser** cannot set the header and does not sign in again by itself. Nothing changes there.
+
+**Built.** `RepositoryHttpClient` makes a small request before it sends 1 MiB or more, if it can sign in again: one lookup by key on
+a route that looks at the session first. On a 401 it signs in, and then sends the content, once. If signing in fails, the content is not
+sent and the caller gets the 401; before, a large upload ended in a broken connection. This needs nothing from the server, so it
+works with either server, older ones, and any proxy.
+
+**Cost.** One round trip for each large request. Smaller ones go out at once, as before. The start of a streamed upload, up to 1 MiB, is
+read before the first byte goes out, to know its size. `againIfTheSessionHadExpired` stays, for a session that expires in between.
 
 ## 3. A token on every commit
 
@@ -120,7 +129,7 @@ and a history that cannot be mistaken in an audit. That is for a 2.0, if at all.
 | --- | --- | --- | --- |
 | 1 | no version number twice (§4) | built | next minor |
 | 2 | a token on every commit (§3) | built | next minor |
-| 3 | ask before sending (§2) | small, after the three questions | next minor |
+| 3 | ask before sending (§2) | built | next minor |
 | 4 | ids made by the server (§4) | large | 2.0, if at all |
 
-To decide: whether step 3 goes into the same release as steps 1 and 2; and whether 2.0 takes step 4.
+To decide: whether 2.0 takes step 4.

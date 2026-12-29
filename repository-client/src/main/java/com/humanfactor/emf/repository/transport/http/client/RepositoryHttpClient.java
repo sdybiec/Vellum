@@ -766,7 +766,19 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
         if (declaredMetamodelId != null) {
             builder.header(DECLARED_METAMODEL_HEADER, declaredMetamodelId);
         }
-        return send(builder);
+        return send(builder, signsInAgain() && isLarge(lines));
+    }
+
+    /** Whether {@code lines} have {@link #LARGE} bytes or more. Encodes no more of them than it takes to know. */
+    private static boolean isLarge(Iterable<byte[]> lines) {
+        long size = 0;
+        for (byte[] line : lines) {
+            size += line.length;
+            if (size >= LARGE) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A lazy NDJSON line iterator: the header, then one line per operation, encoded on demand. */
@@ -1607,7 +1619,7 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
 
     /** Uploads a blob and returns its content-addressed reference (deduplicated server-side). */
     public BlobRef putBlob(byte[] data) {
-        return putBlob(HttpRequest.BodyPublishers.ofByteArray(data));
+        return putBlob(HttpRequest.BodyPublishers.ofByteArray(data), data.length >= LARGE);
     }
 
     /**
@@ -1617,20 +1629,23 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
      */
     public BlobRef putBlob(InputStream data) {
         try (ReplayableBody body = new ReplayableBody(data)) {
-            return putBlob(HttpRequest.BodyPublishers.ofInputStream(body));
+            boolean large = signsInAgain() && body.fillsMemory();
+            return putBlob(HttpRequest.BodyPublishers.ofInputStream(body), large);
+        } catch (IOException e) {
+            throw new TransportException("cannot read the content to upload to " + base, e);
         }
     }
 
     /** Uploading twice is safe, because a blob is stored under the hash of its content. */
-    private BlobRef putBlob(HttpRequest.BodyPublisher body) {
-        return againIfTheSessionHadExpired(() -> upload(body));
+    private BlobRef putBlob(HttpRequest.BodyPublisher body, boolean large) {
+        return againIfTheSessionHadExpired(() -> upload(body, large));
     }
 
-    private BlobRef upload(HttpRequest.BodyPublisher body) {
+    private BlobRef upload(HttpRequest.BodyPublisher body, boolean large) {
         HttpRequest.Builder builder = HttpRequest.newBuilder(base.resolve("/blobs"))
                 .header("Content-Type", "application/octet-stream")
                 .POST(body);
-        return new BlobRef((String) send(builder).get("ref"));
+        return new BlobRef((String) send(builder, large).get("ref"));
     }
 
     /** Downloads a blob's bytes. */
@@ -1715,6 +1730,40 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
         return String.valueOf(json.getOrDefault("error", "HTTP " + status));
     }
 
+    /** From this size on, the client asks whether its session is still good before it sends a request. */
+    private static final int LARGE = ReplayableBody.IN_MEMORY;
+
+    /** Whether there is a session, and the credentials to replace it when it has expired. */
+    private boolean signsInAgain() {
+        return sessionId != null && reauthUsername != null;
+    }
+
+    /**
+     * Asks the server for something small before something {@link #LARGE} is sent, so that an expired session is found
+     * out first and not after the whole content has gone out for nothing. It costs one round trip.
+     *
+     * <p>HTTP has {@code Expect: 100-continue} for this, and it is not used. The JDK's client then waits for an answer
+     * that a proxy or server which ignores the header never sends, and the JDK's own server says to go on before it
+     * has looked at the session. A request of its own works with every server, older ones included.
+     *
+     * <p>If signing in fails, the request is not sent. Any other answer is left to the request itself. The session can still expire
+     * in between, for which {@link #againIfTheSessionHadExpired} stays.
+     */
+    private void signInAgainIfTheSessionHasExpired() {
+        if (!signsInAgain()) {
+            return;
+        }
+        String carried = sessionId;
+        // One lookup by key, on a route that looks at the session first.
+        HttpRequest.Builder question = HttpRequest.newBuilder(base.resolve("/metamodels?nsUri=" + q("vellum:session")))
+                .GET().setHeader(SESSION_HEADER, carried);
+        applyRequestTimeout(question);
+        HttpResponse<String> answer = exchange(question);
+        if (answer.statusCode() == 401 && !reauthenticate(carried)) {
+            parse(answer); // throws: without a session there is no point in sending the content
+        }
+    }
+
     /**
      * Makes {@code request}, and once more if the session had expired without the client being told. For the routes on
      * which the server refuses an expired session <em>before</em> it reads the content, and then closes the
@@ -1795,6 +1844,14 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
     }
 
     private Map<String, Object> send(HttpRequest.Builder builder) {
+        return send(builder, builder.build().bodyPublisher()
+                .map(HttpRequest.BodyPublisher::contentLength).orElse(0L) >= LARGE);
+    }
+
+    private Map<String, Object> send(HttpRequest.Builder builder, boolean large) {
+        if (large) {
+            signInAgainIfTheSessionHasExpired();
+        }
         // Asked for on every request, at the one place every request passes through. A server that does not
         // compress ignores it and sends plain bytes, which INFLATING passes straight through.
         builder.header("Accept-Encoding", HttpCompression.GZIP);

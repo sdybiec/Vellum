@@ -38,6 +38,16 @@ final class ReplayableBody implements Supplier<InputStream>, AutoCloseable {
         this.source = source;
     }
 
+    /**
+     * Reads ahead, before the first attempt.
+     *
+     * @return whether the content has {@value #IN_MEMORY} bytes or more
+     */
+    synchronized boolean fillsMemory() throws IOException {
+        head.write(source.readNBytes(IN_MEMORY));
+        return head.size() >= IN_MEMORY;
+    }
+
     /** @return the whole content, from its beginning */
     @Override
     public synchronized InputStream get() {
