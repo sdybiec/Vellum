@@ -50238,3 +50238,22 @@ each fails.
 The Hessian and browser clients are unchanged.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 70 ledger entries ago.
+
+## 2026-12-29 — Vellum 1.9.0 prepared: lost answers, reused ids, pruned history
+
+`mvn -Pbump -Dnewversion=1.9.0 validate` moved every stated version from 1.8.0 to 1.9.0, and
+`java tools/ReleaseGate.java --tag v1.9.0` agrees.
+
+**A minor**: `ModelUpgradedException.metamodelId()` and one configuration key, with default methods on two store interfaces and
+nothing removed. The database gains a table (V21) and a column (V22), so a server older than this does not start on a database
+1.9.0 has opened. It carries PRs #106 to #113.
+
+**What an operator can trip on**, and the release notes say: the 30 days a commit token is kept, against workspaces that are offline
+for longer; ids whose project an older server deleted, which still start at `v0`; and a mixed fleet, which must not reuse an id or
+prune.
+
+**Checked.** Each of the eight pull requests passed all seven jobs of CI on its own head, and `main` passed them at `a6ce428e`,
+which holds all eight. No local sweep ran on it. This commit changes version strings only; its pull request's CI runs again, and
+a rehearsal of the release workflow runs before the release is started.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 71 ledger entries ago.
