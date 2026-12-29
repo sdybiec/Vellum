@@ -118,6 +118,15 @@ class EmfDrivenConvergenceTest {
             resource.getContents().add(n);
         }
 
+        /** Creates a root Node linked by two-way references to {@code one} and {@code many} before it is in the model. */
+        void createNodeLinkedFirst(String id, String one, String many) {
+            EObject n = EcoreUtil.create(nodeClass);
+            resource.setID(n, id);
+            n.eSet(nodeClass.getEStructuralFeature("left"), node(one));
+            n.eSet(nodeClass.getEStructuralFeature("nToOne"), node(many));
+            resource.getContents().add(n);
+        }
+
         /**
          * Commit, rebasing onto head on rejection.
          *
@@ -317,6 +326,50 @@ class EmfDrivenConvergenceTest {
         ConvergenceOracle.assertReferentiallyConsistent(head);
         ConvergenceOracle.assertReferencesAreUnique(head, service.getChanges(PROJECT, baseVersion.id(),
                 service.headOf(PROJECT, com.humanfactor.emf.repository.version.Branch.DEFAULT)));
+        ConvergenceOracle.assertSerialReplayReproducesHead(service, PROJECT, baseVersion.id(), head);
+        ConvergenceOracle.assertHistoryReversesToBase(service, PROJECT, baseVersion.id());
+    }
+
+    @Test
+    void aNewObjectLinkedBeforeItIsInTheModelSurvivesAMerge() throws Exception {
+        // EMF writes the existing object's end of a two-way reference as soon as the new object is linked to it, so the
+        // batch names the new object before it creates it. The second client's rebase dropped that end, and failed as a
+        // merge that had not landed, every time.
+        EmfModelMapper mapper = new EmfModelMapper();
+        EPackage topology = mapper.loadMetamodel(mapper.newResourceSet(), topologyEcore()).get(0);
+        EClass nodeClass = (EClass) topology.getEClassifier("Node");
+
+        ResourceSet seedRs = mapper.newResourceSet(topology);
+        XMIResource seed = (XMIResource) seedRs.createResource(URI.createURI("seed-early-links.xmi"));
+        for (String id : List.of("n0", "n1", "n2", "n3")) {
+            EObject n = EcoreUtil.create(nodeClass);
+            seed.setID(n, id);
+            seed.getContents().add(n);
+        }
+        RepositoryService service = new RepositoryService(new InMemoryPersistenceProvider());
+        Version baseVersion = service.share(PROJECT, mapper.toProject(seed), LOG);
+
+        EmfClient a = new EmfClient("a", service, mapper, topology);
+        EmfClient b = new EmfClient("b", service, mapper, topology);
+        a.createNodeLinkedFirst("na", "n0", "n1");
+        b.createNodeLinkedFirst("nb", "n2", "n3");
+
+        a.syncWithRebase();
+        b.syncWithRebase();
+        a.drain();
+        b.drain();
+
+        Project head = service.checkout(PROJECT).project();
+        for (EmfClient client : List.of(a, b)) {
+            ConvergenceOracle.assertEqualByValue(head, client.mappedState(mapper), client.name + "'s EMF model");
+            ConvergenceOracle.assertEqualByValue(head, client.project, client.name + "'s project, which sync reads");
+        }
+        for (String[] pair : new String[][] {{"na", "n0", "n1"}, {"nb", "n2", "n3"}}) {
+            List<ModelElementId> made = List.of(ModelElementId.fromString(pair[0]));
+            assertEquals(made, head.element(ModelElementId.fromString(pair[1])).references("right"));
+            assertEquals(made, head.element(ModelElementId.fromString(pair[2])).references("oneToN"));
+        }
+        ConvergenceOracle.assertReferentiallyConsistent(head);
         ConvergenceOracle.assertSerialReplayReproducesHead(service, PROJECT, baseVersion.id(), head);
         ConvergenceOracle.assertHistoryReversesToBase(service, PROJECT, baseVersion.id());
     }

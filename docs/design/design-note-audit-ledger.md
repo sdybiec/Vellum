@@ -50258,6 +50258,32 @@ a rehearsal of the release workflow runs before the release is started.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 71 ledger entries ago.
 
+## 2026-12-29 — A merge keeps a link to an element the same batch creates later
+
+Reported from Regatta Workbench. Two users each scheduled a new race, the second one's sync failed with *"the merged result did not
+land"*, and every later try failed too. Its code linked the new time slot to its race first and put the slot in the schedule
+afterwards.
+
+**The order is EMF's.** Linking a new object to an existing one by a two-way reference writes the existing object's end at once. Only
+that object is observed, so the recorder writes a link to an element that does not exist yet; the create comes with the add that
+follows. Committed as it stands, the server takes such a batch. In a merge, `MergeRerecord` dropped the link as one to an
+absent element, the rule made for an element the incoming span deleted. The create then brought the other end, half a pair was the result,
+and a live model, which writes both ends, could not hold it.
+
+**What changed.** The replay knows which elements the rest of the kept batch still creates, and leaves a link to one of those as
+recorded. It counts them and takes each create off as it is applied, so a link to an element the batch created and has deleted again
+is still dropped, and so is one to an element whose create was rejected.
+
+**Checked.** `ALinkToAnElementCreatedLaterIsKeptTest`, on the neutral model: a single end, a list end inside a composite, and the
+deleted-again case. `EmfDrivenConvergenceTest.aNewObjectLinkedBeforeItIsInTheModelSurvivesAMerge`: two EMF clients, both kinds of
+end, with the convergence, replay and inversion oracles. On the code before this change the first two and the EMF one fail, the
+last with the reported message.
+
+**What it does not say.** The gated torture tiers were not run, and no harness generates this order by itself. A workspace that is stuck
+merges when it syncs with a client that has this change; that follows from the pending batch being unchanged, and was not tried.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 72 ledger entries ago.
+
 ## 2026-12-29 — A closed project's refusal carries the operator's reason
 
 The last thing Bindery read out of a message, on the desktop and in the browser: a pattern looked for the parentheses in "is closed
@@ -50276,4 +50302,4 @@ server-side additions removed, HTTP, the Hessian map wire and the hybrid fail.
 **What it does not say.** `SyncRefusal` still shows the whole message. The testkit's in-memory server cannot close a project, so an app
 cannot try this against it.
 
-**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 72 ledger entries ago.
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 73 ledger entries ago.
