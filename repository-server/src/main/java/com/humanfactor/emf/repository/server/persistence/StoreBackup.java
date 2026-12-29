@@ -267,11 +267,12 @@ public final class StoreBackup {
                 if (versions.isEmpty()) {
                     throw new PersistenceException("archive project has no versions: " + projectId);
                 }
-                // Written in sequence order → element 0 is the root (sequence 0, no predecessor).
+                // Written in sequence order → element 0 is the root (no predecessor).
                 into.createProject(projectId, versions.get(0));
                 for (int v = 1; v < versions.size(); v++) {
                     into.append(projectId, versions.get(v));
                 }
+                into.numberFrom(projectId, versions.get(versions.size() - 1).sequence() + 1);
                 int branchCount = d.readInt();
                 for (int b = 0; b < branchCount; b++) {
                     String name = d.readUTF();

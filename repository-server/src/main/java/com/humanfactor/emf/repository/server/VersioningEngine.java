@@ -189,7 +189,7 @@ public final class VersioningEngine {
         return incarnations.known(projectId);
     }
 
-    /** Shares a project: creates its history with v0 (always snapshotted). */
+    /** Shares a project: creates its history with a first version (always snapshotted), v0 unless the id was used before. */
     public Version share(String projectId, Project initial, LogMessage log) {
         // v0's state is the caller's argument, so there is nothing to resolve and nothing to race: digest it
         // before taking the lock.
@@ -208,11 +208,14 @@ public final class VersioningEngine {
             if (provider.hasProject(projectId)) {
                 throw AlreadyExistsException.project(projectId);
             }
-            VersionId id = VersionId.of("v0");
+            // 0, unless the id has been used before: a client that still has a deleted project open must not find its
+            // version in this one.
+            int seq = provider.nextVersionNumber(projectId);
+            VersionId id = VersionId.of("v" + seq);
             // The root's chain is EMPTY folded with an empty package — i.e. EMPTY itself. Stated rather than
             // left implicit: a client checking out the root and folding nothing must reach the same value, and
             // that only holds if the root is seeded from the named constant rather than from null.
-            Version root = new Version(id, Branch.DEFAULT, 0, null, null,
+            Version root = new Version(id, Branch.DEFAULT, seq, null, null,
                     new ChangePackage(List.of(), stamped(log)), Snapshot.of(stable, digest),
                     HistoryChain.EMPTY);
             provider.createProject(projectId, root);
@@ -375,7 +378,7 @@ public final class VersioningEngine {
         return read(projectId, () -> {
             Branch branch = requireBranch(projectId, branchName);
             String baseBranch = provider.branchOf(projectId, base);
-            int seq = provider.versionCount(projectId);
+            int seq = provider.nextVersionNumber(projectId);
             boolean branchPoint = !baseBranch.equals(branch.name());
             return new Pending(branch.name(), seq, snapshotDue(projectId, seq, branchPoint));
         });
@@ -673,7 +676,7 @@ public final class VersioningEngine {
             // branchOf rather than version, for the reason given in prepareSnapshot: the head may carry a
             // snapshot of the whole project and all that is wanted is its branch name.
             String baseBranch = provider.branchOf(projectId, branch.head());
-            int seq = provider.versionCount(projectId);
+            int seq = provider.nextVersionNumber(projectId);
             boolean branchPoint = !baseBranch.equals(branch.name());
             return new Head(branch.name(), branch.head(), seq, snapshotDue(projectId, seq, branchPoint));
         });
@@ -798,7 +801,7 @@ public final class VersioningEngine {
 
     private Version append(String projectId, Branch branch, VersionHeader base, VersionId mergedFrom,
                            ChangePackage changePackage, LogMessage log, PreparedSnapshot prepared) {
-        int seq = provider.versionCount(projectId);
+        int seq = provider.nextVersionNumber(projectId);
         VersionId id = VersionId.of("v" + seq);
 
         // Snapshot at spaced intervals and at branch points (first commit onto a branch). The interval is
@@ -913,12 +916,15 @@ public final class VersioningEngine {
             Version root = ordered.stream().filter(v -> v.previous() == null).findFirst().orElseThrow(
                     () -> new IllegalArgumentException("history for " + projectId + " has no root version (previous=null)"));
 
+            int unused = provider.nextVersionNumber(projectId);
             provider.createProject(projectId, root); // seeds the store with the root and the default branch at it
             for (Version version : ordered) {
                 if (!version.id().equals(root.id())) {
                     provider.append(projectId, version);
                 }
             }
+            // Its versions keep their numbers, and the next one gets a number that neither they nor a deleted project had.
+            provider.numberFrom(projectId, Math.max(unused, ordered.get(ordered.size() - 1).sequence() + 1));
             for (Branch branch : branches) {
                 if (provider.branch(projectId, branch.name()) == null) {
                     provider.addBranch(projectId, new Branch(branch.name(), branch.head()));
@@ -1044,6 +1050,11 @@ public final class VersioningEngine {
      */
     public List<AbstractOperation> getChanges(String projectId, VersionId from, VersionId to) {
         return read(projectId, () -> {
+            if (from != null && !has(projectId, from)) {
+                throw new IllegalArgumentException(from + " is not an ancestor of " + to + ": " + projectId
+                        + " has no version " + from + ". If the project was deleted and shared again, a copy from before that "
+                        + "cannot be updated; check the project out again");
+            }
             List<Version> chain = new ArrayList<>();
             Version cursor = provider.version(projectId, to);
             while (cursor != null && !cursor.id().equals(from)) {
@@ -1080,6 +1091,29 @@ public final class VersioningEngine {
     /** A version's header, read-locked, without its change package or snapshot (D-207). */
     public VersionHeader headerOf(String projectId, VersionId versionId) {
         return read(projectId, () -> provider.headerOf(projectId, versionId));
+    }
+
+    private boolean has(String projectId, VersionId version) {
+        try {
+            provider.headerOf(projectId, version);
+            return true;
+        } catch (IllegalArgumentException none) {
+            return false;
+        }
+    }
+
+    /**
+     * {@code version}; or if that is v0 and the project has none, its first version. Clients ask for v0 to learn how a
+     * project's history began, and it begins later when the id was used before.
+     */
+    VersionId orFirst(String projectId, VersionId version) {
+        return read(projectId, () -> {
+            if (!version.value().equals("v0") || has(projectId, version)) {
+                return version;
+            }
+            VersionId first = provider.firstVersion(projectId);
+            return first == null ? version : first;
+        });
     }
 
     /** The digest stored on a version, or null where none is, read-locked and without decoding it (D-1027). */
@@ -1303,7 +1337,7 @@ public final class VersioningEngine {
                         + migratedFrom + " to " + branch.head() + " while it was being migrated; nothing was written");
             }
             Version base = provider.version(projectId, branch.head());
-            int seq = provider.versionCount(projectId);
+            int seq = provider.nextVersionNumber(projectId);
             VersionId id = VersionId.of("v" + seq);
             // A migration appends no operations, so the chain carries forward unchanged — the history a client
             // replays did not gain anything to replay.

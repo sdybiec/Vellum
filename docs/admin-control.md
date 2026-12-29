@@ -62,7 +62,9 @@ a grant on the project itself.
 
 Grant roles on a project after it is shared. Sharing or importing a project ends every grant already made on its id,
 because those of a deleted project's members look the same. In a fleet, use a deleted project's id again only once every
-node has schema V20: an older one can still serve the deleted project's versions under it.
+node has schema V21: an older one can still serve the deleted project's versions under it, and does not keep a client that
+has the deleted project open from changing the new one. The new project's version numbers go on from the deleted one's, so its
+first version is not `v0`. A client with the old one open is told to check the project out again.
 
 **Quota reconcile (leaked-reservation crash recovery, §13.2).** A commit quota holds capacity with a
 **two-phase reservation**: `reserve` before the model commit, then `confirm` (book it) or `cancel` (refund it)

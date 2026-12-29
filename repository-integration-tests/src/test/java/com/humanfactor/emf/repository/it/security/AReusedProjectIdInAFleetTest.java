@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Timeout;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.sql.Connection;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -134,8 +135,14 @@ class AReusedProjectIdInAFleetTest {
     }
 
     /** On node {@code on}, Alice deletes her project and Bob shares his under its id. */
+    /** As when a node from before schema V21 deleted the old one: the new one's version ids are the same. */
     private void replace(RepositoryHttpServer on, String element) {
         as(on, "alice").deleteProject(P, P);
+        try (Connection c = database.getConnection(); Statement s = c.createStatement()) {
+            assertEquals(1, s.executeUpdate("DELETE FROM version_numbers"));
+        } catch (SQLException e) {
+            throw new AssertionError(e);
+        }
         as(on, "bob").share(P, project(element, "bob's"), LOG);
     }
 

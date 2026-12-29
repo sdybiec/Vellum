@@ -687,7 +687,8 @@ stateDiagram-v2
 ```
 
 - **Share** — a client pushes a local project to the server, creating a new
-  `ProjectHistory` with an initial version (v0, with a snapshot).
+  `ProjectHistory` with an initial version (v0, with a snapshot). If the project id was used before
+  and its project deleted, the numbers go on from there instead: no version number is given twice under one id.
 - **Checkout** — a client pulls a project at a chosen version into a new
   ProjectSpace (base version = checked-out version).
 
@@ -1150,7 +1151,7 @@ resident (heap grows with history), the database provider keeps nothing resident
 the cache keeps a **bounded hot set** — the store's flat baseline heap plus the working set. Correctness is
 free from the append-only model: a cached version is **never stale** while its project exists, so eviction is
 purely for memory (never coherence), and the nodes of a fleet send each other no invalidations. A project's id
-can be used again after a deletion, and the version ids then start again: each node reads the project's
+can be used again after a deletion, and the version ids can then be the same if an older node deleted it: each node reads the project's
 `projects.incarnation` (schema V20, a random token) at the start of an operation, and drops what it remembers when
 the token has changed. Sharing a cached version is safe because `resolve` reads `snapshot().state()`, which copies
 per call. Because cached versions are **decoded (plaintext) in heap**, caching is togglable per project, so

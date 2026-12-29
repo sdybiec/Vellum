@@ -1,11 +1,18 @@
 package com.humanfactor.emf.repository.it.security;
 
+import com.humanfactor.emf.repository.api.CheckoutResult;
+import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.change.LogMessage;
+import com.humanfactor.emf.repository.client.ProjectSpace;
+import com.humanfactor.emf.repository.clientkit.sync.ControllerSyncGateway;
 import com.humanfactor.emf.repository.event.InMemoryNotificationTransport;
 import com.humanfactor.emf.repository.event.VersionEvent;
 import com.humanfactor.emf.repository.model.InMemoryModelElement;
 import com.humanfactor.emf.repository.model.InMemoryProject;
+import com.humanfactor.emf.repository.model.ModelElement;
 import com.humanfactor.emf.repository.model.ModelElementId;
+import com.humanfactor.emf.repository.operation.AttributeOperation;
+import com.humanfactor.emf.repository.operation.CreateDeleteOperation;
 import com.humanfactor.emf.repository.protocol.CommitToken;
 import com.humanfactor.emf.repository.security.AccessDeniedException;
 import com.humanfactor.emf.repository.security.AclAuthorizationStrategy;
@@ -46,12 +53,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -66,6 +75,7 @@ class ANewProjectOwesNothingToADeletedOneTest {
 
     private static final String P = "plans";
     private static final LogMessage LOG = new LogMessage("somebody", Instant.ofEpochSecond(1), "seed");
+    private static final ModelElementId PLAN = ModelElementId.fromString("p");
     private static int databases;
 
     private final InMemoryNotificationTransport events = new InMemoryNotificationTransport();
@@ -208,6 +218,47 @@ class ANewProjectOwesNothingToADeletedOneTest {
         alice.share(P, project("alice's"), LOG);
         alice.grantRole(P, "reader", Role.READER);
         assertTrue(as("reader").listProjects().contains(P));
+    }
+
+    /** A client has the old project open while it is deleted and another shared: at the same number, behind it and past it. */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void anOpenCopyOfTheOldOneCannotTouchIt(boolean database) {
+        start(database);
+        RepositoryHttpClient alice = as("alice");
+        VersionId v = alice.share(P, project("old"), LOG);
+        for (int newer = 0; newer <= 3; newer++) {
+            for (boolean edited : new boolean[] {false, true}) {
+                if (edited) {
+                    commit(alice, alice.checkout(P, Branch.DEFAULT).version(), new AttributeOperation(PLAN, "title", "old", "edited"));
+                }
+                CheckoutResult old = alice.checkout(P, Branch.DEFAULT);
+                ProjectSpace open = new ProjectSpace(P, old.project(), old.version());
+                alice.deleteProject(P, P);
+                VersionId head = alice.share(P, project("new"), LOG);
+                for (int i = 0; i < newer; i++) {
+                    head = commit(alice, head, new AttributeOperation(PLAN, "title", i == 0 ? "new" : "new" + i, "new" + (i + 1)));
+                }
+
+                ControllerSyncGateway sync = new ControllerSyncGateway(alice, open);
+                IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, sync::update);
+                assertTrue(refused.getMessage().contains("check the project out again"), refused.getMessage());
+                assertEquals(old.version(), open.baseVersion());
+
+                open.record(new CreateDeleteOperation(ModelElement.create(ModelElementId.fromString("added"), "Plan"), false));
+                assertFalse(sync.commit(LOG).isCommitted(), "an added element fits any project");
+                CheckoutResult now = alice.checkout(P, Branch.DEFAULT);
+                assertEquals(head, now.version());
+                assertNull(now.project().element(ModelElementId.fromString("added")));
+
+                alice.deleteProject(P, P);
+                alice.share(P, project("old"), LOG);
+            }
+        }
+    }
+
+    private static VersionId commit(RepositoryHttpClient client, VersionId base, AttributeOperation edit) {
+        return client.commit(P, Branch.DEFAULT, base, new ChangePackage(List.of(edit), LOG), LOG);
     }
 
     private void start(boolean database) {

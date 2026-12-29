@@ -202,6 +202,35 @@ class AHandleResumesFromWhatItKeptTest {
         assertEquals("Z", titleOf(resumed.project()));
     }
 
+    // ---- a project under a deleted one's id, whose first version is not v0 ----------------------------------
+
+    @Test void aProjectUnderADeletedOnesIdResumesLikeAnyOther() {
+        workspace("ada").share(PROJECT, seed("old"), metamodel, "seed").close();
+        service.deleteProject(PROJECT);
+        EmfWorkspaceProject ada = workspace("ada").share(PROJECT, seed("A"), metamodel, "seed");
+        KeptCopy kept = ada.keep(dir.resolve("library.xmi"));
+        ada.close();
+        assertNotNull(kept.lineage(), "a copy without one is one resume will not use");
+
+        Resumed resumed = workspace("ada").resume(PROJECT, metamodel, kept);
+
+        assertTrue(resumed.fromTheKeptCopy(), () -> "fell back: " + resumed.fullCheckoutBecause());
+        assertEquals("A", titleOf(resumed.project()));
+    }
+
+    @Test void aCopyOfTheDeletedProjectIsACheckoutOfTheNewOne() {
+        EmfWorkspaceProject ada = workspace("ada").share(PROJECT, seed("old"), metamodel, "seed");
+        KeptCopy kept = ada.keep(dir.resolve("library.xmi"));
+        ada.close();
+        service.deleteProject(PROJECT);
+        workspace("bob").share(PROJECT, seed("new"), metamodel, "seed").close();
+
+        Resumed resumed = workspace("ada").resume(PROJECT, metamodel, kept);
+
+        assertFalse(resumed.fromTheKeptCopy());
+        assertEquals("new", titleOf(resumed.project()));
+    }
+
     // ---- a version number is a count, not a history ---------------------------------------------------------
 
     @Test void keepRecordsWhatNamesTheHistoryAtTheKeptVersion() {

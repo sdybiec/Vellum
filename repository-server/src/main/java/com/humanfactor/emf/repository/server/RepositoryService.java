@@ -584,9 +584,10 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
      * folding them together is how "could not check" starts arriving as "checked, and fine".
      */
     public String storedDigest(String projectId, VersionId version) {
+        VersionId asked = engine.orFirst(projectId, version);
         // Not engine.version: that decodes the whole snapshot to reach a field the blob writes after it, and the
         // root, which every kept copy's lineage asks about, always holds one (Sonoteca D-1027).
-        return engine.stateDigestOf(projectId, version);
+        return engine.stateDigestOf(projectId, asked);
     }
 
     /**

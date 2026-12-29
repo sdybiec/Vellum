@@ -2,11 +2,11 @@
 
 *For the owner, deciding what to change after a week of client-visible fixes, and for whoever builds it.*
 
-**Status:** a proposal, nothing built, 2026-12-29. The measurements in §2 and §4 were made for it.
+**Status:** §4 built, the rest a proposal, 2026-12-29. The measurements in §2 and §4 were made for it.
 
 The short version: several of the Vellum bugs fixed since 1.2.0 cannot occur in EMFStore's design. Three of its choices
-can be taken over. The first two are small. The third, project ids that nobody chooses, is an API change; a small step
-towards it closes a hole that is open now (§4).
+can be taken over. Two are small and proposed here. The third, project ids that nobody chooses, is an API change; most of what
+it would give is built another way (§4).
 
 ---
 
@@ -70,10 +70,10 @@ A caller of `share(projectId, …)` picks the id, and it is also the name people
 another project. Versions start again at `v0`, which makes the old and the new one look alike.
 
 1.8.0 repairs this on the server: grants, tags and tokens go when an id is reused, and each node compares a random token,
-`projects.incarnation`. **Clients are not told.** Measured on `ffd5d1ee` over HTTP: a client has a project open at `v1`; it is deleted,
+`projects.incarnation`. **Clients were not told.** Measured on `ffd5d1ee` over HTTP: a client has a project open at `v1`; it is deleted,
 and another is shared under its id.
 
-| the new project's head | what the open client gets |
+| the new project's head | what the open client got |
 | --- | --- |
 | `v0` | update fails: "v1 is not an ancestor of v0" |
 | `v1` | **update succeeds.** The client still shows the deleted project's content |
@@ -84,18 +84,27 @@ element. **A commit that only adds an element was accepted** (new head `v1`, wit
 project is now `v2` of the new one, and nobody was told. A copy that is reopened with `resume` or `openKept` has its history confirmed and is not
 affected.
 
-**Proposed in two steps.**
+**Built, 2026-12-29: a version number is never given twice under one id.** The first version of a project shared under a deleted one's
+id gets the number after the deleted one's last. The base that an old copy sends is then a version the project does not have, and
+the checks that were always there refuse it: a commit is stale, and an update says that the project may have been deleted and shared
+again and is to be checked out. The database keeps the count in `version_numbers` (schema V21).
 
-1. **Tell clients the incarnation.** A checkout, share and update return it, and a client sends the one it has with an update and a
-   commit. The server refuses another one with a type of its own, as it does across a model upgrade
-   ([clients-across-a-model-upgrade.md](clients-across-a-model-upgrade.md)). Clients that send nothing work as before. This closes the
-   hole, needs no new schema, and is worth doing whatever becomes of step 2.
-2. **Ids made by the server.** A new `createProject(name, …)` returns an id, and a project gets a name that can change. `share(projectId, …)`
-   stays, deprecated. Every place that shows an id would show the name: the workbench, the console, the command line, and applications such as
-   Bindery, whose `vellum:` addresses hold it. That is for a 2.0.
+This note first proposed to tell clients the incarnation and have them send it back. That would have changed the checkout, share,
+update and commit of two transports, the copies kept on disk, the browser client and every application that makes a
+`ProjectSpace`, and protected none of the clients already in use. Clients already say which version they are on, so it is
+enough that the version belongs to one project only.
 
-Refusing to reuse a deleted id is simpler than either. It takes away something that works, and a project could not be deleted and
-imported again from its history, which operators do.
+It also closed a hole next to it. The next number was the count of the versions, and retention removes versions one by one. After that the
+count was a number in use, and on a database every commit failed until it had passed them.
+
+**What it does not cover.** A project deleted before V21 left no record, so the first one under such an id starts at `v0`. An
+imported history keeps its numbers, so an old copy fits it up to its head, which is right when it is the same project's. A backup does
+not carry the numbers of projects that were deleted before it was made.
+
+**Still open: ids made by the server.** A new `createProject(name, …)` returns an id, and a project gets a name that can change.
+`share(projectId, …)` stays, deprecated. Every place that shows an id would show the name: the workbench, the console, the command line, and
+applications such as Bindery, whose `vellum:` addresses hold it. With the numbers fixed, what this would add is names that can change
+and a history that cannot be mistaken in an audit. That is for a 2.0, if at all.
 
 ## 5. What not to take over
 
@@ -109,9 +118,9 @@ imported again from its history, which operators do.
 
 | | step | size | release |
 | --- | --- | --- | --- |
-| 1 | clients learn the incarnation (§4, step 1) | medium: server, Java and browser clients | next minor |
+| 1 | no version number twice (§4) | built | next minor |
 | 2 | a token on every commit (§3) | small, with a limit on the store | next minor |
 | 3 | ask before sending (§2) | small, after the three questions | next minor |
-| 4 | ids made by the server (§4, step 2) | large | 2.0 |
+| 4 | ids made by the server (§4) | large | 2.0, if at all |
 
-To decide: whether steps 1 to 3 go into one release; how long a token should be kept; and whether 2.0 takes step 4 at all.
+To decide: whether steps 2 and 3 go into the same release as step 1; how long a token should be kept; and whether 2.0 takes step 4.

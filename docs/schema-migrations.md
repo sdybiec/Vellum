@@ -90,6 +90,13 @@ During a rolling upgrade both old and new nodes run against the same store, so m
   counts as different from any token, so nothing is backfilled. Don't use a deleted project's id again until the
   whole fleet is upgraded.
 
+- `V21` (`version_numbers`) keeps how far a project id's version numbers are ahead of the count of its versions, so that
+  no number is given twice under one id: not after a project was deleted, and not after retention removed versions. The row stays
+  when the project is deleted. Projects deleted before V21 left none, so the first project shared under such an id still starts
+  at `v0`. A node older than V21 counts versions instead. It could give a new project the numbers of a deleted one, and it gives
+  a project shared under a deleted one's id numbers that are too low. Upgrade the whole fleet before you use a deleted
+  project's id again or run retention.
+
 ## Adding a migration
 
 Append to `VellumSchema.MIGRATIONS` with the next version number and idempotent SQL; add a golden expectation

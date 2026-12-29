@@ -1,7 +1,7 @@
 # Design-note audit ledger
 
 **Status:** live · **Purpose:** track which documents have been read against the code, what was found, and
-what is still owed · **Coverage:** `docs/design/` holds 113 `.md` files. Three are not design notes and are named here so the count stays checkable: `README.md` (the index), `design-note-audit-ledger.md` (this file), and `verification-map.md` (a reference table, added while auditing the build). Of the 110 design notes that leaves, **all 110 are audited** and **0 notes outstanding** — the arithmetic is recomputed by [`LedgerCoverageTest`](../../repository-integration-tests/src/test/java/com/humanfactor/emf/repository/it/docs/LedgerCoverageTest.java), which fails the build the moment a note is added and left unplaced. (This sentence used to carry a breakdown of where those notes sit — so many in the table, so many reconciled, so many in dated entries. It is gone because it had drifted and nothing checked it: the parsed totals above are guarded, and a restated split beside them is a number that rots. Where any one note is placed is a search away.) The audited scope is those notes **plus the repo's two root documents**
+what is still owed · **Coverage:** `docs/design/` holds 114 `.md` files. Three are not design notes and are named here so the count stays checkable: `README.md` (the index), `design-note-audit-ledger.md` (this file), and `verification-map.md` (a reference table, added while auditing the build). Of the 111 design notes that leaves, **all 111 are audited** and **0 notes outstanding** — the arithmetic is recomputed by [`LedgerCoverageTest`](../../repository-integration-tests/src/test/java/com/humanfactor/emf/repository/it/docs/LedgerCoverageTest.java), which fails the build the moment a note is added and left unplaced. (This sentence used to carry a breakdown of where those notes sit — so many in the table, so many reconciled, so many in dated entries. It is gone because it had drifted and nothing checked it: the parsed totals above are guarded, and a restated split beside them is a number that rots. Where any one note is placed is a search away.) The audited scope is those notes **plus the repo's two root documents**
 (`README.md`, `IMPLEMENTATION.md`), **the operator docs in `docs/`**, **the 16 ADRs**, and **the spec
 citations carried in the Java source**, **the 16 module READMEs**, **the specification's prose**, **the two
 OpenAPI contracts**, **the package javadoc, CLI help text and npm manifests**, and **the Rubric grammar's two
@@ -50142,3 +50142,31 @@ comment says it does so only when no byte of the answer had arrived; the test sh
 the middle. That was so before and was left. The browser client has no automatic sign-in, so none of this applies to it.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 66 ledger entries ago.
+
+## 2026-12-29 — No version number is given twice under one project id
+
+Found while writing [lessons-from-emfstore.md](lessons-from-emfstore.md), by asking what a client sees that has a project open while it
+is deleted and another shared under its id. Versions started at `v0` again. Once the new project had reached the client's version,
+an update succeeded and left the deleted project's content showing, and a commit that only added an element was stored in the
+new project. 1.8.0 had made the server forget the old project; the client still had it.
+
+The first version of the new project now gets the number after the old one's last, so the old copy's base is a version the
+project does not have, and the checks that were there refuse it. No client changes. `PersistenceProvider.nextVersionNumber`
+replaces the count of versions as the source of the number; the database keeps the difference in `version_numbers` (V21), whose row outlives
+the project. An imported history and a restored backup go on after their own last number.
+
+**A second defect in the same line.** The number was the count of the versions, and `RetentionExecutor` removes versions. After that
+the count was a number in use: on a database the next commit failed on the primary key, and in memory it replaced a version.
+No test had committed after a prune.
+
+**Checked.** `AVersionNumberIsNeverGivenTwiceTest` on both stores; `ANewProjectOwesNothingToADeletedOneTest`, a copy opened before
+the deletion against a new project behind it, level with it and past it, over HTTP; `AHandleResumesFromWhatItKeptTest`, a kept
+copy of either project. **Falsified by hand**, five ways: no count on a removal, the import and the restore not continuing, a new project
+starting at `v0`, and no answer for `v0`; each fails its own test. `AReusedProjectIdInAFleetTest` relied on the numbers being the
+same and now makes that so, as when an older node deleted the project.
+
+**What it does not say.** `v0` was a constant in two places of the EMF client, which asks for that version's digest to learn how a history
+began. The server answers with the first version's when there is no `v0`, for the clients in use as much as for these. In a fleet a
+node older than V21 still counts versions; `docs/schema-migrations.md` says what not to do until it is gone.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 67 ledger entries ago.
