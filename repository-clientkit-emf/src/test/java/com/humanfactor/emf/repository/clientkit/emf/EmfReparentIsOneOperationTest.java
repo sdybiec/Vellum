@@ -171,6 +171,80 @@ class EmfReparentIsOneOperationTest {
     }
 
     @Test
+    void movingChildrenOfTwoParentsAtOnceIsOneOperationEach() {
+        EObject oneParent = EcoreUtil.create(node);
+        EObject otherParent = EcoreUtil.create(node);
+        EObject newParent = EcoreUtil.create(node);
+        EObject a = EcoreUtil.create(node);
+        EObject b = EcoreUtil.create(node);
+        resource.getContents().addAll(List.of(oneParent, otherParent, newParent));
+        listOf(oneParent, parts).add(a);
+        listOf(otherParent, parts).add(b);
+        int mark = mark();
+
+        listOf(newParent, parts).addAll(List.of(a, b)); // a REMOVE from each parent, then one ADD_MANY
+
+        List<AbstractOperation> ops = since(mark);
+        assertEquals(2, ops.size(), "one per child moved, and none created again: " + ops);
+        assertEquals(List.of(ids.of(a), ids.of(b)),
+                ops.stream().map(op -> ((ReparentOperation) op).child()).toList());
+    }
+
+    /** The same out of single-valued containments, which children leave by SET rather than by REMOVE. */
+    @Test
+    void movingTheOnlyChildrenOfTwoParentsAtOnceIsOneOperationEach() {
+        EReference only = containment(EcoreFactory.eINSTANCE, "only");
+        only.setUpperBound(1);
+        EObject oneParent = EcoreUtil.create(node);
+        EObject otherParent = EcoreUtil.create(node);
+        EObject newParent = EcoreUtil.create(node);
+        EObject a = EcoreUtil.create(node);
+        EObject b = EcoreUtil.create(node);
+        resource.getContents().addAll(List.of(oneParent, otherParent, newParent));
+        oneParent.eSet(only, a);
+        otherParent.eSet(only, b);
+        int mark = mark();
+
+        listOf(newParent, parts).addAll(List.of(a, b));
+
+        List<AbstractOperation> ops = since(mark);
+        assertEquals(List.of(ids.of(a), ids.of(b)), ops.stream()
+                .filter(ReparentOperation.class::isInstance).map(op -> ((ReparentOperation) op).child()).toList());
+        assertTrue(ops.stream().noneMatch(op -> op instanceof CreateDeleteOperation || op instanceof MultiReferenceOperation),
+                "a move, and nothing created or linked a second time: " + ops);
+    }
+
+    /** A child that refers to its container changes that reference between the REMOVE and the ADD of its move. */
+    @Test
+    void movingChildrenThatReferToTheirContainerNeverCreatesThemAgain() {
+        EcoreFactory f = EcoreFactory.eINSTANCE;
+        EReference owned = containment(f, "owned");
+        EReference owner = f.createEReference();
+        owner.setName("owner");
+        owner.setEType(node);
+        node.getEStructuralFeatures().add(owner);
+        owned.setEOpposite(owner);
+        owner.setEOpposite(owned);
+        EObject oldParent = EcoreUtil.create(node);
+        EObject newParent = EcoreUtil.create(node);
+        EObject a = EcoreUtil.create(node);
+        EObject b = EcoreUtil.create(node);
+        EObject c = EcoreUtil.create(node);
+        resource.getContents().addAll(List.of(oldParent, newParent));
+        listOf(oldParent, owned).addAll(List.of(a, b, c));
+        int mark = mark();
+
+        listOf(newParent, owned).add(a);
+        listOf(newParent, owned).addAll(List.of(b, c));
+
+        List<AbstractOperation> ops = since(mark);
+        assertEquals(List.of(ids.of(a), ids.of(b), ids.of(c)), ops.stream()
+                .filter(ReparentOperation.class::isInstance).map(op -> ((ReparentOperation) op).child()).toList());
+        assertTrue(ops.stream().noneMatch(op -> op instanceof CreateDeleteOperation || op instanceof MultiReferenceOperation),
+                "a move, and nothing created or linked a second time: " + ops);
+    }
+
+    @Test
     void replayingTheRecordedMoveReachesTheSameContainment() {
         EObject oldParent = EcoreUtil.create(node);
         EObject newParent = EcoreUtil.create(node);

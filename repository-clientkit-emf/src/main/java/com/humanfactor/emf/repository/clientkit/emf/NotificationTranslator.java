@@ -116,7 +116,7 @@ final class NotificationTranslator {
     }
 
     void translate(Notification n, Consumer<AbstractOperation> sink) {
-        if (!justReparented.isEmpty() && !isContainmentAdd(n)) {
+        if (!justReparented.isEmpty() && !movesContents(n)) {
             justReparented.clear();
         }
         Object notifier = n.getNotifier();
@@ -403,20 +403,23 @@ final class NotificationTranslator {
     }
 
     /**
-     * Whether {@code n} attaches something to a containment reference — the only shape a reparent marker can match.
+     * Whether {@code n} can be part of a move: a containment that something leaves or joins. A reparent's marker is kept
+     * through these and cleared by anything else, since one kept past its own move could hide a later add.
      *
-     * <p>A single-valued containment attaches by {@code SET}, not by {@code ADD}, so a marker left by the reparent's
-     * first half would be cleared before its second half arrived and the child would be created a second time under
-     * its new parent. Both shapes count, and only when something is actually being attached: a {@code SET} to
-     * {@code null} attaches nothing.
+     * <p>Something leaving counts as well as something joining. {@code addAll} on children of two parents sends a
+     * {@code REMOVE} from each and only then the {@code ADD_MANY}; when a remove cleared the marker of the one before it,
+     * every child but the last parent's was recorded as moved and then created again.
+     *
+     * <p>{@code SET} and {@code UNSET} count because a single-valued containment is left and joined by them, not by
+     * {@code REMOVE} and {@code ADD}.
      */
-    private static boolean isContainmentAdd(Notification n) {
+    private static boolean movesContents(Notification n) {
         if (!(n.getFeature() instanceof EReference r) || !r.isContainment()) {
             return false;
         }
         return switch (n.getEventType()) {
-            case Notification.ADD, Notification.ADD_MANY -> true;
-            case Notification.SET, Notification.UNSET -> n.getNewValue() instanceof EObject;
+            case Notification.ADD, Notification.ADD_MANY, Notification.REMOVE, Notification.REMOVE_MANY,
+                    Notification.SET, Notification.UNSET -> true;
             default -> false;
         };
     }
