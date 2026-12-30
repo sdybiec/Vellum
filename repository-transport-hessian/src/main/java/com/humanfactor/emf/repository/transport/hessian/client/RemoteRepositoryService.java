@@ -76,7 +76,7 @@ public final class RemoteRepositoryService implements RepositoryEndpoint {
     @Override
     public Version commit(String projectId, String branch, VersionId expectedBase,
                           ChangePackage changePackage, LogMessage log, String owner, CommitToken token) {
-        return commit(projectId, branch, expectedBase, changePackage, log, owner, token, null);
+        return commitMergeDeclaring(projectId, branch, expectedBase, null, changePackage, log, owner, token, null);
     }
 
     /**
@@ -88,12 +88,15 @@ public final class RemoteRepositoryService implements RepositoryEndpoint {
     public Version commitDeclaring(String projectId, String branch, VersionId expectedBase,
                                    ChangePackage changePackage, LogMessage log, String owner, CommitToken token,
                                    String declaredMetamodelId) {
-        return commit(projectId, branch, expectedBase, changePackage, log, owner, token, declaredMetamodelId);
+        return commitMergeDeclaring(projectId, branch, expectedBase, null, changePackage, log, owner, token,
+                declaredMetamodelId);
     }
 
-    private Version commit(String projectId, String branch, VersionId expectedBase,
-                           ChangePackage changePackage, LogMessage log, String owner, CommitToken token,
-                           String declaredMetamodelId) {
+    /** The version merged is one more request field, like the declaration. */
+    @Override
+    public Version commitMergeDeclaring(String projectId, String branch, VersionId expectedBase, VersionId mergedFrom,
+                                        ChangePackage changePackage, LogMessage log, String owner, CommitToken token,
+                                        String declaredMetamodelId) {
         Map<String, Object> req = request("commit");
         req.put("projectId", projectId);
         req.put("branch", branch);
@@ -106,6 +109,9 @@ public final class RemoteRepositoryService implements RepositoryEndpoint {
         }
         if (declaredMetamodelId != null) {
             req.put("declaredMetamodel", declaredMetamodelId);
+        }
+        if (mergedFrom != null) {
+            req.put("mergedFrom", mergedFrom.value());
         }
         Map<String, Object> r = call(req);
         return new Version(VersionId.of((String) r.get("version")), (String) r.get("branch"),

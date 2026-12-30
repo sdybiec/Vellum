@@ -97,13 +97,14 @@ public final class HessianRepositoryServer {
             case "commit": {
                 Object tokenValue = req.get("token");
                 CommitToken token = tokenValue == null ? null : new CommitToken((String) tokenValue);
-                // commitDeclaring rather than commit, unconditionally: its contract is that a null declaration
-                // behaves exactly like the plain commit, so routing every call through it keeps one path here
-                // and makes an absent field mean "undeclared" rather than "unchecked by accident".
-                Version v = endpoint.commitDeclaring(
+                // commitMergeDeclaring rather than commit, unconditionally: its contract is that with a null merge and
+                // a null declaration it behaves exactly like the plain commit, so routing every call through it keeps
+                // one path here and makes an absent field mean "undeclared" rather than "unchecked by accident".
+                Version v = endpoint.commitMergeDeclaring(
                         (String) req.get("projectId"),
                         (String) req.get("branch"),
                         VersionId.of((String) req.get("expectedBase")),
+                        req.get("mergedFrom") == null ? null : VersionId.of((String) req.get("mergedFrom")),
                         WireCodec.decodeChangePackage(req.get("changePackage")),
                         WireCodec.decodeLog(req.get("log")),
                         (String) req.get("owner"),

@@ -134,6 +134,15 @@ public final class HessianRpcClient implements RepositoryEndpoint {
                 declaredMetamodelId);
     }
 
+    /** The commit of a merge, marshalled for the reason {@link #commitDeclaring} is. */
+    @Override
+    public Version commitMergeDeclaring(String projectId, String branch, VersionId expectedBase, VersionId mergedFrom,
+                                        ChangePackage changePackage, LogMessage log, String owner, CommitToken token,
+                                        String declaredMetamodelId) {
+        return proxy.commitMergeDeclaring(projectId, branch, expectedBase, mergedFrom, changePackage, log, owner, token,
+                declaredMetamodelId);
+    }
+
     /**
      * Drift detection's on-demand digest, forwarded to the server rather than inherited.
      *

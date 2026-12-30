@@ -157,7 +157,7 @@ public final class HybridRepositoryClient implements RepositoryEndpoint {
             return rpc.commit(projectId, branch, expectedBase, changePackage, log, owner);
         }
         lastCommitTransport = "stream";
-        return streamCommit(projectId, branch, expectedBase, changePackage, log, owner, null, null);
+        return streamCommit(projectId, branch, expectedBase, null, changePackage, log, owner, null, null);
     }
 
     /**
@@ -175,7 +175,7 @@ public final class HybridRepositoryClient implements RepositoryEndpoint {
             return commit(projectId, branch, expectedBase, changePackage, log, owner);
         }
         lastCommitTransport = "stream";
-        return streamCommit(projectId, branch, expectedBase, changePackage, log, owner, token, null);
+        return streamCommit(projectId, branch, expectedBase, null, changePackage, log, owner, token, null);
     }
 
     /**
@@ -193,11 +193,25 @@ public final class HybridRepositoryClient implements RepositoryEndpoint {
             return commit(projectId, branch, expectedBase, changePackage, log, owner, token);
         }
         lastCommitTransport = "stream";
-        return streamCommit(projectId, branch, expectedBase, changePackage, log, owner, token,
+        return streamCommit(projectId, branch, expectedBase, null, changePackage, log, owner, token,
                 declaredMetamodelId);
     }
 
-    private Version streamCommit(String projectId, String branch, VersionId expectedBase,
+    /** The commit of a merge, on the streaming wire for the reason a declaring one is. */
+    @Override
+    public Version commitMergeDeclaring(String projectId, String branch, VersionId expectedBase, VersionId mergedFrom,
+                                        ChangePackage changePackage, LogMessage log, String owner, CommitToken token,
+                                        String declaredMetamodelId) {
+        if (mergedFrom == null) {
+            return commitDeclaring(projectId, branch, expectedBase, changePackage, log, owner, token,
+                    declaredMetamodelId);
+        }
+        lastCommitTransport = "stream";
+        return streamCommit(projectId, branch, expectedBase, mergedFrom, changePackage, log, owner, token,
+                declaredMetamodelId);
+    }
+
+    private Version streamCommit(String projectId, String branch, VersionId expectedBase, VersionId mergedFrom,
                                  ChangePackage cp, LogMessage log, String owner, CommitToken token,
                                  String declaredMetamodelId) {
         Map<String, Object> header = map("projectId", projectId, "branch", branch,
@@ -207,6 +221,9 @@ public final class HybridRepositoryClient implements RepositoryEndpoint {
         }
         if (declaredMetamodelId != null) {
             header.put("declaredMetamodel", declaredMetamodelId);
+        }
+        if (mergedFrom != null) {
+            header.put("mergedFrom", mergedFrom.value());
         }
         Iterable<byte[]> body = () -> deflating(new Iterator<byte[]>() {
             private int i = -1; // -1 emits the header frame first, then one operation per frame

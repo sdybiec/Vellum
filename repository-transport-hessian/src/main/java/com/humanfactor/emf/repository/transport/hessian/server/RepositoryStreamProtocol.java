@@ -138,10 +138,11 @@ public final class RepositoryStreamProtocol {
         LogMessage log = WireCodec.decodeLog(header.get("log"));
         Object tokenValue = header.get("token");
         CommitToken token = tokenValue == null ? null : new CommitToken((String) tokenValue);
-        // commitDeclaring unconditionally, as the map wire does: a null declaration is contractually the plain
-        // commit, so one path serves both and an absent header field means "undeclared".
-        Version v = endpoint.commitDeclaring((String) header.get("projectId"), (String) header.get("branch"),
+        // commitMergeDeclaring unconditionally, as the map wire does: without a merge or a declaration it is
+        // contractually the plain commit, so one path serves all and an absent header field means there is none.
+        Version v = endpoint.commitMergeDeclaring((String) header.get("projectId"), (String) header.get("branch"),
                 VersionId.of((String) header.get("expectedBase")),
+                header.get("mergedFrom") == null ? null : VersionId.of((String) header.get("mergedFrom")),
                 new ChangePackage(operations, log), log, (String) header.get("owner"), token,
                 (String) header.get("declaredMetamodel"));
         return map("result", map("version", v.id().value(), "branch", v.branch(), "sequence", (long) v.sequence()));
