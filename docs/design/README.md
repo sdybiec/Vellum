@@ -326,6 +326,10 @@ same six-point structural contract (identity, type, features, containment, order
   project id, so a client with a deleted project open can neither update onto nor commit to a new one of the same id; the Java
   client puts a token on every commit; and it asks whether its session is good before it sends 1 MiB or more. **Not built:** project
   ids made by the server.
+- **[merging-states-instead-of-edits.md](merging-states-instead-of-edits.md)** — *Merging states instead of edits.* (**not built**)
+  Vellum merges two users' edits and corrects the kept ones until they fit; EMFStore 2 compares three versions of the model and
+  records what the result changed. Shows why the first keeps producing bugs, what the second would cost, and proposes to compare
+  the two in tests before deciding.
 - **[server-metamodel-understanding.md](server-metamodel-understanding.md)** — *How far the server should understand
   the metamodel.* (**not built**) **A proposal, nothing built.** States what the server does with metamodels today —
   stores them as bytes, parses them only to project a neutral `ConformanceSchema` it validates against, and stamps
