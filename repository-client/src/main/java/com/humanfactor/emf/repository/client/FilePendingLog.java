@@ -170,8 +170,7 @@ final class FilePendingLog implements PendingLog {
             DurablePendingLog staged = new DurablePendingLog(replacement, false);
             try {
                 // The pairing: this batch belongs to this base AND to this token, all three swapped at once.
-                staged.writeStamp(baseVersion.value(),
-                        mergedFrom == null ? commitToken : (commitToken == null ? "" : commitToken) + "\n" + mergedFrom.value());
+                staged.writeStamp(baseVersion.value(), tokenAndMerge(commitToken, mergedFrom));
                 for (AbstractOperation operation : operations) {
                     staged.append(operation);
                 }
@@ -185,6 +184,11 @@ final class FilePendingLog implements PendingLog {
         } catch (IOException e) {
             throw new UncheckedIOException("cannot rebase pending log at " + dir, e);
         }
+    }
+
+    /** What a stamp says after the base: the token, and on a line of its own the version merged, when there is one. */
+    private static String tokenAndMerge(String commitToken, VersionId mergedFrom) {
+        return mergedFrom == null ? commitToken : (commitToken == null ? "" : commitToken) + "\n" + mergedFrom.value();
     }
 
     @Override public void writeHeader(String projectId, VersionId baseVersion, String commitToken) {

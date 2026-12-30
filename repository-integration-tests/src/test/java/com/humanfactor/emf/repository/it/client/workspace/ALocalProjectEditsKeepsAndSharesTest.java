@@ -147,6 +147,7 @@ class ALocalProjectEditsKeepsAndSharesTest {
         return (ServerConnection) Proxy.newProxyInstance(ALocalProjectEditsKeepsAndSharesTest.class.getClassLoader(),
                 new Class<?>[] {ServerConnection.class}, (proxy, method, args) -> switch (method.getName()) {
                     case "endpoint" -> endpoint;
+                    case "branch" -> "trunk"; // which branch the connection is for, known without the server
                     case "toString" -> "unreachable";
                     case "hashCode" -> 0;
                     case "equals" -> proxy == args[0];
