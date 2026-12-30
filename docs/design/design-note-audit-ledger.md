@@ -50443,6 +50443,8 @@ compares it.
 **Falsifications.** The 18 rows about merging and conflicts were replayed. 17 went red. `merge-strip-narrows-per-element` stayed green, and does
 on `main` too: since the fixes for deleted elements, `dropEditsOfAbsentOwners` narrows a delete as well. So `stripRedundantDeletes` is gone, the row names the line
 that does it now, and its test asks both merges.
+Five rules of the new merge were broken by hand, one at a time. `EveryMergeOfASmallModelTest` caught four: loops, a place for one, shared partners, and the place
+of a returned map entry. Nothing caught the fifth, a value first set before a deletion that lost; `aValueFirstSetBeforeADeletionThatLosesIsKept` now does.
 
 **Still merging edits**, so the repair passes stay: projects of unknown structure, custom `ReservationContributor`s and strategies, `uniqueKey` features, and
 maps that may contain elements.

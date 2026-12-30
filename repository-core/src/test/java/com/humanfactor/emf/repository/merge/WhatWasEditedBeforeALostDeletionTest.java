@@ -44,6 +44,18 @@ class WhatWasEditedBeforeALostDeletionTest {
     }
 
     @Test
+    void aValueFirstSetBeforeADeletionThatLosesIsKept() {
+        ModelElement gone = ModelElement.create(id("a"), "Any");
+        base.element(id("a")).attributes().forEach(gone::setAttribute);
+        gone.setAttribute("subtitle", "first");
+        AbstractOperation out = ((CompositeOperation) delete("s1", "old", 1)).subOperations().get(0);
+        List<AbstractOperation> mine = List.of(set("subtitle", null, "first"),
+                new CompositeOperation(List.of(out, new CreateDeleteOperation(gone, true)), id("a")));
+        Project merged = merge(mine, List.of(set("pages", 1, 3)), MergeChoice.ACCEPT_INCOMING);
+        assertEquals("first", merged.element(id("a")).getAttribute("subtitle"), "in none of the three versions");
+    }
+
+    @Test
     void anEditThatWasUndoneAsksNothing() {
         List<AbstractOperation> mine = List.of(set("title", "old", "x"), set("title", "x", "old"));
         Project merged = merge(mine, List.of(set("title", "old", "theirs")), null);
