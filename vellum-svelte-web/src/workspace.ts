@@ -7,6 +7,8 @@ import type {
   UpdateOptions,
   SyncOutcome,
   MergeBranchOutcome,
+  BranchMergeOptions,
+  PendingMergeOutcome,
 } from "@emf-vellum/client";
 
 /** The reactive value of a {@link workspaceStore}. */
@@ -41,6 +43,8 @@ export interface WorkspaceStore<P = unknown> extends Readable<WorkspaceState<P>>
   resolve(policy?: string, options?: UpdateOptions): Promise<UpdateOutcome>;
   /** Merges another branch into this one as a merge commit and pulls it into the workspace, then refreshes. */
   mergeFrom(branch: string, policy?: string, message?: string): Promise<MergeBranchOutcome>;
+  /** Merges another branch and commits nothing: its changes are pending, to be looked at first. Then refreshes. */
+  mergeBranch(branch: string, options?: BranchMergeOptions): Promise<PendingMergeOutcome>;
   /** Discards the uncommitted local edits, keeping the checkout at its base version, then refreshes. */
   revert(): Promise<void>;
   /** Opens the local workspace at a past `version` (refused if one already exists here), then refreshes. */
@@ -61,7 +65,7 @@ const INERT: WorkspaceState = { project: null, pending: [], hasPending: false, b
  * A Svelte store binding of a {@link WorkspaceFacade} — the offline engine's per-project editing surface, running in a
  * Web Worker (ADR 0015 phase 4). It exposes the working state (`project` / `pending` / `hasPending` / `baseVersion`)
  * reactively and the SDK edit verbs (`edit` / `update` / `commit` / `commitWithRebase` / `sync` / `resolve` /
- * `mergeFrom` / `revert` / `checkoutVersion` / `forget`), each of which runs the facade call and then re-reads the working state so subscribers update. The Svelte-store counterpart of `@emf-vellum/react`'s
+ * `mergeFrom` / `mergeBranch` / `revert` / `checkoutVersion` / `forget`), each of which runs the facade call and then re-reads the working state so subscribers update. The Svelte-store counterpart of `@emf-vellum/react`'s
  * `useWorkspace`, and the offline-editing sibling of {@link projectsStore} / {@link presenceStore}.
  *
  * It reads the working state when the first subscriber attaches and stops tracking when the last leaves — so an unused
@@ -159,6 +163,7 @@ export function workspaceStore<P = unknown>(facade: WorkspaceFacade | null): Wor
     sync: (message, policy) => run((f) => f.sync(message, policy)),
     resolve: (policy, options) => run((f) => f.resolve(policy, options)),
     mergeFrom: (branch, policy, message) => run((f) => f.mergeFrom(branch, policy, message)),
+    mergeBranch: (branch, options) => run((f) => f.mergeBranch(branch, options)),
     revert: () => run((f) => f.revert()),
     checkoutVersion: (version) => run((f) => f.checkoutVersion(version)),
     forget,

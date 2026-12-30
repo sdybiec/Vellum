@@ -515,20 +515,27 @@ export class RepositoryEndpoint {
   }
 
   /**
-   * A branch's versions oldest-first, each with its first parent (`GET /projects/{id}/history`).
+   * A branch's versions oldest-first, each with its parents and metamodel (`GET /projects/{id}/history`).
    *
-   * Only `id` and `previous` are lifted, because that is the whole of {@link VersionLink} and all a fork-point
-   * computation reads: {@link mergeBase} intersects two branches' first-parent chains. The route returns richer rows
-   * (author, message, operation count, tags, `mergedFrom`) for a history *view*; a merge does not need them, and
-   * widening this return type would make every caller carry a shape it has no use for.
+   * Only the fields of {@link VersionLink} are lifted: what finding where two branches last met reads
+   * ({@link lastMeeting}). The route returns richer rows (author, message, operation count, tags) for a history
+   * *view*; a merge does not need them, and widening this return type further would make every caller carry a shape it
+   * has no use for.
    */
   async history(projectId: string, branch: string): Promise<VersionLink[]> {
-    const resp = await this.transport.request<{ versions?: Array<{ id: string; previous?: string | null }> }>(
+    const resp = await this.transport.request<{
+      versions?: Array<{ id: string; previous?: string | null; mergedFrom?: string | null; metamodel?: string | null }>;
+    }>(
       "GET",
       `/projects/${seg(projectId)}/history`,
       { query: { branch } },
     );
-    return (resp?.versions ?? []).map((v) => ({ id: v.id, ...(v.previous != null ? { previous: v.previous } : {}) }));
+    return (resp?.versions ?? []).map((v) => ({
+      id: v.id,
+      ...(v.previous != null ? { previous: v.previous } : {}),
+      ...(v.mergedFrom != null ? { mergedFrom: v.mergedFrom } : {}),
+      ...(v.metamodel != null ? { metamodel: v.metamodel } : {}),
+    }));
   }
 
   /** The current head version id of `branch` (`GET /projects/{id}/head`). */

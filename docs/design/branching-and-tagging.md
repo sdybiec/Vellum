@@ -34,8 +34,8 @@ that is invisible to coverage, because the line that reads the constant runs on 
 ## 2. A merge is a commit with two parents
 
 Branching is cheap; joining is the interesting half. A merge commit is an ordinary commit whose new version also
-records the version it merged **from** as a second parent. There is no separate merge object, no merge state, and
-nothing to abandon halfway.
+records the version it merged **from** as a second parent. The server has no separate merge object, no merge state, and
+nothing to abandon halfway. A workspace can have a merge that waits for its commit: see below.
 
 Two consequences worth knowing:
 
@@ -46,6 +46,26 @@ Two consequences worth knowing:
   constraint rather than a design preference; the endpoint's own documentation records the same class of rule
   elsewhere — a `null` where an `Optional` would be natural, a `List` where a `Set` would be, because the encoder
   or the client's cast will not survive otherwise.
+
+### Merging before committing
+
+`EmfWorkspaceProject.mergeBranch(other, policy)` on the desktop and `ws.mergeBranch(branch, options)` in the browser bring
+another branch's changes into a workspace and commit nothing. The changes are pending edits like any others: the user looks at
+them, changes them, or reverts them, and the next commit names the merged version as its second parent. That version is saved in
+the pending log's header in the same step as the edits, so a crash keeps both or neither.
+
+- **Where it starts.** What is brought in is what the other branch did since the two last met, and a merge in either direction
+  counts as meeting (`MergeBase`, `lastMeeting`). From the fork every time, a second merge would bring in the first one's changes
+  again and ask about conflicts already decided.
+- **When that version is not on a branch's own chain.** After an earlier merge it is on one chain only. The other side's
+  commits since the fork then include that merge, and are not what it did since. Its changes are worked out from the two states
+  instead (`StateChanges`): one operation for each value that differs, not the steps that led there.
+- **Sides.** In a conflict, local is the workspace's branch and incoming the other, as in an update. The older browser verb
+  `mergeFrom`, which commits at once, has them the other way round, and keeps them for its callers.
+- **A merge that brings nothing** still leaves something to commit, because the commit is what tells the next merge where to start.
+- **One at a time.** A version records one second parent. A merge of a third branch is refused until the first is committed.
+- **Two meetings.** Two branches that each merged the other at the same time have met in two versions, and neither holds the
+  other. The one on the other branch's chain is used, and a conflict settled in the second may be asked about again.
 
 ## 3. History returns summaries, and that is a wire decision
 
@@ -74,6 +94,8 @@ a long time a workspace was always on one branch:
 So each branch gets its own slot, and the default branch deliberately keeps the bare project id — a single-branch
 app's storage is byte-identical to what it was before per-branch slots existed. No migration, and no re-checkout
 for anyone who never branches.
+
+On the desktop, `EmfWorkspace.onBranch(name)` gives the second workspace, and `KeptCopies` keeps a file for each branch.
 
 ### Switching is non-destructive, and that is the design
 

@@ -48,10 +48,15 @@ export function branchSlot(projectId: string, branch: string): string {
   return branch === DEFAULT_BRANCH ? projectId : `${projectId}@${branch}`;
 }
 
-/** The shape {@link mergeBase} reads: a version and its first parent, as `GET /history` reports them. */
+/** What {@link mergeBase} and {@link lastMeeting} read of a version, as `GET /history` reports it. */
 export interface VersionLink {
   id: string;
+  /** The version it was committed on. */
   previous?: string;
+  /** The version of another branch it merged: its second parent. */
+  mergedFrom?: string;
+  /** The metamodel it was stored under, when the server says. */
+  metamodel?: string;
 }
 
 /**
@@ -67,6 +72,8 @@ export interface VersionLink {
  *
  * Returns null when the two share no ancestor at all, which should be impossible within one project and is
  * therefore reported rather than papered over.
+ *
+ * It does not know of merges: after one, {@link lastMeeting} finds the version the branches met in.
  */
 export function mergeBase(ours: readonly VersionLink[], theirs: readonly VersionLink[]): string | null {
   const oursById = new Set(ours.map((v) => v.id));
@@ -75,4 +82,71 @@ export function mergeBase(ours: readonly VersionLink[], theirs: readonly Version
     if (oursById.has(candidate.id)) return candidate.id;
   }
   return null;
+}
+
+/** Versions by id, from the histories of any number of branches. */
+export type VersionGraph = ReadonlyMap<string, VersionLink>;
+
+/** The graph {@link lastMeeting} walks, from the histories of the branches concerned. */
+export function versionGraph(...histories: ReadonlyArray<readonly VersionLink[]>): VersionGraph {
+  return new Map(histories.flat().map((v) => [v.id, v] as const));
+}
+
+/**
+ * Whether a version in `graph` merged one that is not: its ancestors are in the history of a branch not added yet, and
+ * {@link lastMeeting} needs them.
+ */
+export function isMissingVersions(graph: VersionGraph): boolean {
+  for (const version of graph.values()) {
+    if (version.mergedFrom !== undefined && !graph.has(version.mergedFrom)) return true;
+  }
+  return false;
+}
+
+/**
+ * Where two branches last met: the newest version both hold all of, counting what each has merged — Java's `MergeBase`,
+ * held to the same cases. A merge of one into the other starts from it, so it brings in only what is newer than the
+ * last merge between them, whichever way that went. The fork point would bring the earlier changes in again, as
+ * conflicts with themselves.
+ *
+ * Two branches that each merged the other can have met in two versions, neither of which holds the other. One on
+ * `theirs`' own chain is then chosen; what was settled in the other may be asked about again.
+ *
+ * @param ours   the versions one side holds: its base, and a version merged but not committed yet
+ * @param theirs the other branch's head
+ */
+export function lastMeeting(graph: VersionGraph, ours: readonly string[], theirs: string): string | null {
+  const held = new Set<string>();
+  for (const version of ours) for (const id of ancestors(graph, version)) held.add(id);
+  const shared = [...ancestors(graph, theirs)].filter((id) => held.has(id));
+  const newest = new Set(shared);
+  for (const id of shared) {
+    if (!newest.has(id)) continue;
+    for (const older of ancestors(graph, id)) if (older !== id) newest.delete(older);
+  }
+  for (const id of chain(graph, theirs)) if (newest.has(id)) return id;
+  return [...newest][0] ?? null;
+}
+
+/** `head` and what it was committed on, newest first. */
+export function chain(graph: VersionGraph, head: string): string[] {
+  const out: string[] = [];
+  for (let at = graph.get(head); at !== undefined; at = at.previous === undefined ? undefined : graph.get(at.previous)) {
+    out.push(at.id);
+  }
+  return out;
+}
+
+/** `version` and everything it was made from, by commit or by merge, nearest first. */
+export function ancestors(graph: VersionGraph, version: string): Set<string> {
+  const found = new Set<string>();
+  const queue = [version];
+  for (let i = 0; i < queue.length; i += 1) {
+    const at = graph.get(queue[i]!);
+    if (at === undefined || found.has(at.id)) continue;
+    found.add(at.id);
+    if (at.previous !== undefined) queue.push(at.previous);
+    if (at.mergedFrom !== undefined) queue.push(at.mergedFrom);
+  }
+  return found;
 }

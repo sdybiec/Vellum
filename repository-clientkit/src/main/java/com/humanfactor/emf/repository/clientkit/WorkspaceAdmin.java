@@ -52,12 +52,12 @@ public final class WorkspaceAdmin {
 
     /** Whether a specific project has uncommitted local edits (materializes it for a live count). */
     public boolean hasUnsyncedWork(String localName) {
-        return workspace.project(localName).map(v -> v.open().hasPendingOperations()).orElse(false);
+        return workspace.project(localName).map(v -> v.open().hasSomethingToCommit()).orElse(false);
     }
 
     /** Whether <b>any</b> locally-opened project has uncommitted edits (materializes each project). */
     public boolean hasAnyUnsyncedWork() {
-        return workspace.projects().stream().anyMatch(v -> v.open().hasPendingOperations());
+        return workspace.projects().stream().anyMatch(v -> v.open().hasSomethingToCommit());
     }
 
     /** A whole-workspace storage report: per-project usage plus the attachment cache's byte footprint. */

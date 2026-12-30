@@ -350,7 +350,7 @@ than of somebody's memory of one.
 | browser-storage (--soak) | `e2e/run-browser-storage.mjs --soak` | 56 checks | **8 s** |
 | multi-process (base) | `e2e/run-multi-process.mjs` | 22 checks, 2 Chromium processes | — |
 | multi-process (--soak) | `e2e/run-multi-process.mjs --soak` | 22 checks, 3 Chromium processes | **6 s** |
-| Endpoint contract | `e2e/run-endpoint-contract.mjs` | 33 checks | **15 s** |
+| Endpoint contract | `e2e/run-endpoint-contract.mjs` | 34 checks | **15 s** |
 | Gateway contract | `e2e/run-gateway-contract.mjs` | 28 checks | **6 s** |
 | Blob contract | `e2e/run-blob-contract.mjs` | 9 checks | **5 s** |
 | Realtime contract | `e2e/run-realtime-contract.mjs` | 11 checks | **5 s** |
@@ -360,7 +360,7 @@ than of somebody's memory of one.
 | Model upgrade in a real browser | `e2e/run-model-upgrade.mjs` | 16 checks | — |
 | Operator console in a real browser | `e2e/run-operator-console.mjs` | 31 checks | — |
 | CORS exposure in a real browser | `e2e/run-cors-exposure.mjs` | 15 checks | — |
-| Testkit on the real engine | `e2e/run-testkit-engine.mjs` | 46 checks | — |
+| Testkit on the real engine | `e2e/run-testkit-engine.mjs` | 53 checks | — |
 | Svelte/Vue/React bindings offline | `e2e/run-adapters-live.mjs` | 27 checks | — |
 | Svelte/Vue bindings online | `e2e/run-adapters-online.mjs` | 6 checks | — |
 | Declaration publish path | `e2e/run-declaration.mjs` | 10 checks | — |

@@ -85,8 +85,23 @@ public final class BridgedPendingLog implements PendingLog {
 
   @Override
   public void rebase(List<AbstractOperation> operations, String projectId, VersionId baseVersion, String commitToken) {
-    store.replace(toRecords(operations),
-        JsPendingLogHeader.of(projectId, baseVersion == null ? null : baseVersion.value(), commitToken));
+    rebase(operations, projectId, baseVersion, commitToken, null);
+  }
+
+  @Override
+  public void rebase(List<AbstractOperation> operations, String projectId, VersionId baseVersion, String commitToken,
+      VersionId mergedFrom) {
+    store.replace(toRecords(operations), header(projectId, baseVersion, commitToken, mergedFrom));
+  }
+
+  private static JsPendingLogHeader header(String projectId, VersionId baseVersion, String commitToken,
+      VersionId mergedFrom) {
+    JsPendingLogHeader header =
+        JsPendingLogHeader.of(projectId, baseVersion == null ? null : baseVersion.value(), commitToken);
+    if (mergedFrom != null) {
+      header.mergedFrom = mergedFrom.value();
+    }
+    return header;
   }
 
   private static Uint8Array[] toRecords(List<AbstractOperation> operations) {
@@ -99,7 +114,12 @@ public final class BridgedPendingLog implements PendingLog {
 
   @Override
   public void writeHeader(String projectId, VersionId baseVersion, String commitToken) {
-    store.writeHeader(JsPendingLogHeader.of(projectId, baseVersion == null ? null : baseVersion.value(), commitToken));
+    writeHeader(projectId, baseVersion, commitToken, null);
+  }
+
+  @Override
+  public void writeHeader(String projectId, VersionId baseVersion, String commitToken, VersionId mergedFrom) {
+    store.writeHeader(header(projectId, baseVersion, commitToken, mergedFrom));
   }
 
   @Override
@@ -109,7 +129,8 @@ public final class BridgedPendingLog implements PendingLog {
       return null; // recover() reads the header; a fresh log has none written yet
     }
     VersionId base = header.baseVersion == null ? null : VersionId.of(header.baseVersion);
-    return new PendingLogHeader(header.projectId, base, header.commitToken);
+    return new PendingLogHeader(header.projectId, base, header.commitToken,
+        header.mergedFrom == null ? null : VersionId.of(header.mergedFrom));
   }
 
   @Override
