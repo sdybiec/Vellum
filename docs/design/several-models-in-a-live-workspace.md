@@ -62,14 +62,20 @@ neutral store, as `File` nodes are (`EmfProjectWithFiles`). Without the call a h
 Not covered yet: carrying uncommitted work across an upgrade (refused, with a message that says to commit first), and
 `EmfFollower`, which still opens a project as one model.
 
-**Merges this makes easier to reach.** A random test of two clients found three merges that fail, and each fails in a
-project of one model too, so they are not fixed here. The test stays off them:
+**Merges this made easier to reach.** A random test of two clients found merges that failed, each in a project of one
+model too. They are fixed, and the random tests no longer stay off them (`ADeletedElementComesBackAsItWasTest`):
 
-| Two users | What happens |
-|---|---|
-| One deletes an element the other's elements still refer to, by a two-way reference | the clients can end up different, or the update fails with "the merged result did not land" |
-| One deletes an element, adds the same one back and deletes it again, and the other links to it | the update fails with "the merged result did not land". Undo for each model makes adding back more likely |
-| Both delete one element, and one of them had just added something inside it, in edits that are commands | the second commit is refused, "delete of unknown element", until the user reverts |
+| Two users | What happened | Now |
+|---|---|---|
+| One deletes an element the other's elements still refer to, by a two-way reference, and the merge brings it back | the clients differed, or the update failed with "the merged result did not land" | the object that was removed is the element again, not a second object of the same id |
+| One deletes an element and adds the same one back, and the other links to it | the same | the same, and a paste is rejected with the cut it depends on |
+| Both delete one element, and one of them had just added something inside it, in edits that are commands | the second commit was refused, "delete of unknown element" | a delete that is kept names only what is there |
+| One pastes an element whose links lead to something deleted since the cut | every commit was refused, "reference to unknown element" | the commit leaves those links out |
+
+One is left, about 1 in 20,000 random sessions. A user who keeps their own side moves an element into a container the
+other user deletes, deletes that element, and adds another to the list it came from. The merged edits then take the
+deleted one out of its old list after the add instead of before it, and that list's order differs between the user and
+the server until the project is checked out again.
 
 ## 4. Several metamodels, and classes of one name
 

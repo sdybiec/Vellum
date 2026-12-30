@@ -40,6 +40,7 @@ public final class OverlayDiff {
             return;
         }
         Project live = overlay.base();
+        keepWhatAnAddWillDisturb(overlay, live);
         Set<ModelElementId> written = overlay.writtenIds();
         Set<ModelElementId> removed = overlay.removedIds();
         Set<ModelElementId> checked = neighbourhood(overlay, written, removed);
@@ -70,6 +71,23 @@ public final class OverlayDiff {
             throw new IllegalStateException("the merged result did not land: " + left.size()
                     + " element(s) differ, first " + first.value() + " — reads " + contentOf(live.elementForReading(first))
                     + ", should read " + contentOf(overlay.elementForReading(first)) + "; all: " + left);
+        }
+    }
+
+    /**
+     * Copies into the overlay what each element it adds to {@code live} names. Adding it writes the far ends of its
+     * paired references, at the end of their lists, and the overlay reads an element it has not touched straight from
+     * {@code live}: read afterwards, such a far end would only be compared with itself.
+     */
+    private static void keepWhatAnAddWillDisturb(OverlayProject overlay, Project live) {
+        Set<ModelElementId> named = new LinkedHashSet<>();
+        for (ModelElementId id : overlay.writtenIds()) {
+            if (!live.contains(id)) {
+                namedBy(overlay.elementForReading(id), named);
+            }
+        }
+        for (ModelElementId id : named) {
+            overlay.element(id);
         }
     }
 

@@ -119,6 +119,52 @@ public final class DanglingEdges {
         return scrubs;
     }
 
+    /** Whether any operation in {@code ops}, at any depth, creates or deletes an element: else nothing to scrub. */
+    public static boolean createsOrDeletes(List<AbstractOperation> ops) {
+        for (AbstractOperation op : ops) {
+            if (op instanceof CreateDeleteOperation
+                    || op instanceof CompositeOperation composite && createsOrDeletes(composite.subOperations())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * What a commit of {@code ops} removes before it sends them: every edge to an element they delete, and every edge an
+     * element they create brought to one the project does not hold. The second is a pasted item. It was cut with its
+     * references whole, and what one of them names has been deleted since, by this user or another; the server refuses
+     * a create that names it, on every retry.
+     */
+    public static List<AbstractOperation> scrubForCommit(Project workspace, List<AbstractOperation> ops) {
+        List<AbstractOperation> scrubs = new ArrayList<>(scrubEdgesTo(workspace, deletedBy(ops)));
+        Predicate<ModelElementId> dangling = target -> !workspace.contains(target);
+        Set<ModelElementId> created = new LinkedHashSet<>();
+        collectCreatedNaming(ops, dangling, created);
+        for (ModelElementId id : created) {
+            if (workspace.contains(id)) {
+                scrubElement(workspace, id, dangling, scrubs);
+            }
+        }
+        return scrubs;
+    }
+
+    /** The elements {@code ops} create, at any depth, whose create itself names a {@code dangling} one. */
+    private static void collectCreatedNaming(List<AbstractOperation> ops, Predicate<ModelElementId> dangling,
+                                             Set<ModelElementId> into) {
+        for (AbstractOperation op : ops) {
+            if (op instanceof CreateDeleteOperation cd && !cd.isDelete()) {
+                for (ModelElement element : cd.elements()) {
+                    if (namesAny(element, dangling)) {
+                        into.add(element.id());
+                    }
+                }
+            } else if (op instanceof CompositeOperation composite) {
+                collectCreatedNaming(composite.subOperations(), dangling, into);
+            }
+        }
+    }
+
     private static boolean namesAny(ModelElement element, Predicate<ModelElementId> dangling) {
         if (element == null) {
             return false;

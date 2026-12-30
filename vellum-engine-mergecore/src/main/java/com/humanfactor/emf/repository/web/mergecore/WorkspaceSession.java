@@ -300,7 +300,8 @@ public final class WorkspaceSession {
   }
 
   /**
-   * Removes every reference left naming an element the pending edits delete, as recorded edits, and returns them in
+   * Removes every reference left naming an element the pending edits delete, and every one that an element they create
+   * brought to an element the project does not hold, as recorded edits, and returns them in
    * WireCodec JSON ({@code []} when there were none) — what the host calls before it commits.
    *
    * <p>An app writes its own operations, and a delete written without first removing the references to the element
@@ -311,16 +312,12 @@ public final class WorkspaceSession {
    *
    * <p>Each removal is applied to the workspace and logged like any edit, so the caller must also append the returned
    * operations to its durable log: they are part of the batch the commit carries, and the base a reopen rebuilds after
-   * the commit is the batch applied. Only edges to what <em>this batch</em> deleted: an element deleted and created
-   * again inside it is present and left alone, and an edge to anything else absent is not this commit's to resolve.
+   * the commit is the batch applied. Only edges to what <em>this batch</em> deleted, or of what it created: an element
+   * deleted and created again inside it is present and left alone, and any other edge is not this commit's to resolve.
    * Calling it again finds nothing, so a commit retried after a refusal does not scrub twice.
    */
   public String scrubDeleted() {
-    Set<ModelElementId> deleted = DanglingEdges.deletedBy(projectSpace.pendingOperations());
-    if (deleted.isEmpty()) {
-      return "[]";
-    }
-    List<AbstractOperation> scrubs = DanglingEdges.scrubEdgesTo(projectSpace.project(), deleted);
+    List<AbstractOperation> scrubs = DanglingEdges.scrubForCommit(projectSpace.project(), projectSpace.pendingOperations());
     for (AbstractOperation scrub : scrubs) {
       projectSpace.record(scrub);
     }

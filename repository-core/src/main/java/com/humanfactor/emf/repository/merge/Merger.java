@@ -439,14 +439,21 @@ public final class Merger {
             return kept.isEmpty() ? null : new CompositeOperation(kept);
         }
         if (op instanceof CreateDeleteOperation cd) {
+            List<ModelElement> there = new ArrayList<>();
             for (ModelElement element : cd.elements()) {
-                if (cd.isDelete()) {
-                    live.remove(element.id());
-                } else {
+                if (!cd.isDelete()) {
                     live.add(element.id());
+                } else if (live.contains(element.id())) {
+                    live.remove(element.id());
+                    there.add(element);
                 }
             }
-            return op;
+            if (!cd.isDelete() || there.size() == cd.elements().size()) {
+                return op;
+            }
+            // A delete of what is not there: the edit that created it was rejected and this one was not. It removed
+            // nothing here, and the server refuses a delete that names an element it does not have.
+            return there.isEmpty() ? null : new CreateDeleteOperation(there, true);
         }
         if (op instanceof FeatureOperation feature && !live.contains(feature.modelElementId())) {
             return null;
@@ -761,25 +768,51 @@ public final class Merger {
         return null;
     }
 
-    /** A rejected operation drags with it any local operation that requires it (spec §8.4). */
+    /**
+     * A rejected operation drags with it any local operation that requires it (spec §8.4), and any later one that creates
+     * again what it deleted: a cut that did not happen has nothing to paste, and the element is where it was.
+     */
     private static void closeRejectionUnderRequires(ConflictDetector detector, Set<AbstractOperation> rejected,
                                                     List<AbstractOperation> local) {
         boolean changed = true;
         while (changed) {
             changed = false;
+            Set<ModelElementId> stillThere = new LinkedHashSet<>(); // deleted by a rejected operation before this one
             for (AbstractOperation op : local) {
                 if (rejected.contains(op)) {
+                    stillThere.addAll(DanglingEdges.deletedBy(List.of(op)));
                     continue;
                 }
-                for (AbstractOperation r : new ArrayList<>(rejected)) {
+                boolean goes = !stillThere.isEmpty() && createsAny(op, stillThere);
+                for (AbstractOperation r : goes ? List.<AbstractOperation>of() : new ArrayList<>(rejected)) {
                     if (op != r && detector.requires(op, r)) {
-                        rejected.add(op);
-                        changed = true;
+                        goes = true;
                         break;
                     }
                 }
+                if (goes) {
+                    rejected.add(op);
+                    changed = true;
+                }
             }
         }
+    }
+
+    private static boolean createsAny(AbstractOperation op, Set<ModelElementId> ids) {
+        if (op instanceof CompositeOperation composite) {
+            for (AbstractOperation sub : composite.subOperations()) {
+                if (createsAny(sub, ids)) {
+                    return true;
+                }
+            }
+        } else if (op instanceof CreateDeleteOperation cd && !cd.isDelete()) {
+            for (ModelElement element : cd.elements()) {
+                if (ids.contains(element.id())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Whether any operation on either side of {@code decision} touches the settings subtree. */
