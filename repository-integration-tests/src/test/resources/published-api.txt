@@ -1891,6 +1891,7 @@ public final class com.humanfactor.emf.repository.model.OverlayProject implement
   public long structuralVersion();
   public com.humanfactor.emf.repository.model.Project copy();
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
+  public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> containersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>, com.humanfactor.emf.repository.model.ContainmentFacts);
   public boolean containsThrough(java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.model.KeyFacts keyFacts();
   public com.humanfactor.emf.repository.model.StructureFacts structureFacts();
@@ -1914,6 +1915,7 @@ public interface com.humanfactor.emf.repository.model.Project {
   public default com.humanfactor.emf.repository.model.StructureFacts structureFacts();
   public default boolean closesContainmentCycle(com.humanfactor.emf.repository.model.ModelElementId, com.humanfactor.emf.repository.model.ModelElementId);
   public default java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
+  public default java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> containersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>, com.humanfactor.emf.repository.model.ContainmentFacts);
 }
 public final class com.humanfactor.emf.repository.model.Referrers {
   public static java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> byWalking(com.humanfactor.emf.repository.model.Project, java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
@@ -6340,6 +6342,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfProject imple
   public long structuralVersion();
   public com.humanfactor.emf.repository.model.Project copy();
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
+  public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> containersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>, com.humanfactor.emf.repository.model.ContainmentFacts);
   public boolean containsThrough(java.lang.String, java.lang.String);
   public boolean holdsOne(java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.model.StructureFacts structureFacts();
@@ -6375,6 +6378,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfProjectWithFi
   public void askAboutDuplicatesIn(java.util.function.Predicate<org.eclipse.emf.ecore.EReference>);
   public boolean closesContainmentCycle(com.humanfactor.emf.repository.model.ModelElementId, com.humanfactor.emf.repository.model.ModelElementId);
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
+  public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> containersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>, com.humanfactor.emf.repository.model.ContainmentFacts);
 }
 public final class com.humanfactor.emf.repository.clientkit.emf.EmfSettings {
   public static final java.lang.String RESOURCE;
@@ -6571,6 +6575,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.StructuredEmfPro
   public boolean contains(com.humanfactor.emf.repository.model.ModelElementId);
   public com.humanfactor.emf.repository.model.ModelElement element(com.humanfactor.emf.repository.model.ModelElementId);
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
+  public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> containersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>, com.humanfactor.emf.repository.model.ContainmentFacts);
   public boolean containsThrough(java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.model.StructureFacts structureFacts();
   public com.humanfactor.emf.repository.model.KeyFacts keyFacts();

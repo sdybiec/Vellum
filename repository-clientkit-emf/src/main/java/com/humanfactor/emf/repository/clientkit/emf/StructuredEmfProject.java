@@ -267,6 +267,19 @@ public final class StructuredEmfProject implements Project {
         return referrers;
     }
 
+    /** Asked of every part, as {@link #referrersOf} is. */
+    @Override
+    public java.util.Set<ModelElementId> containersOf(java.util.Set<ModelElementId> contents,
+                                                      com.humanfactor.emf.repository.model.ContainmentFacts containment) {
+        owned("containersOf");
+        java.util.Set<ModelElementId> containers =
+                new java.util.LinkedHashSet<>(structure.containersOf(contents, containment));
+        for (EmfProject model : models.values()) {
+            containers.addAll(model.containersOf(contents, containment));
+        }
+        return containers;
+    }
+
     /** Whether any part's metamodel contains through it: a type name is one part's, so at most one answers yes. */
     @Override
     public boolean containsThrough(String type, String feature) {

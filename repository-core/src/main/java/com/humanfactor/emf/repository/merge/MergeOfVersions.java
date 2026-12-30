@@ -6,6 +6,7 @@ import com.humanfactor.emf.repository.merge.VersionMerge.Inputs;
 import com.humanfactor.emf.repository.merge.VersionMerge.Side;
 import com.humanfactor.emf.repository.merge.VersionMerge.Slot;
 import com.humanfactor.emf.repository.merge.VersionMerge.What;
+import com.humanfactor.emf.repository.model.ContainmentFacts;
 import com.humanfactor.emf.repository.model.InMemoryProject;
 import com.humanfactor.emf.repository.model.KeyFacts;
 import com.humanfactor.emf.repository.model.MapValue;
@@ -66,6 +67,8 @@ final class MergeOfVersions {
     private final Map<ModelElementId, ModelElement> deletedByMe = new HashMap<>();
     private final Map<ModelElementId, ModelElement> deletedByThem = new HashMap<>();
     private final Set<ModelElementId> touched = new LinkedHashSet<>();
+    /** Whether an element that is there in two versions is not in the same place in both. */
+    private boolean moved;
 
     /** @param workspace an untouched overlay of my working copy, which the merged version is written to */
     MergeOfVersions(OverlayProject workspace, StructureFacts facts, List<AbstractOperation> local,
@@ -165,16 +168,33 @@ final class MergeOfVersions {
                         }
                     }
                 }
-                for (List<Set<ModelElementId>> each : held.values()) {
+                for (Map.Entry<String, List<Set<ModelElementId>>> feature : held.entrySet()) {
+                    List<Set<ModelElementId>> each = feature.getValue();
                     Set<ModelElementId> inSome = new LinkedHashSet<>();
                     each.forEach(inSome::addAll);
                     inSome.removeIf(target -> each.stream().allMatch(targets -> targets.contains(target)));
                     found.addAll(inSome);
+                    if (!moved && contains(id, feature.getKey())) {
+                        for (int i = 0; i < versions.size(); i++) {
+                            Set<ModelElementId> here = each.get(i);
+                            Project version = versions.get(i);
+                            moved |= inSome.stream().anyMatch(child -> !here.contains(child) && version.contains(child));
+                        }
+                    }
                 }
             }
             found.removeIf(id -> !touched.add(id));
             next = found;
         }
+    }
+
+    private boolean contains(ModelElementId id, String feature) {
+        for (Project version : versions()) {
+            if (version.contains(id)) {
+                return isContainment(facts.role(version.elementForReading(id).type(), feature));
+            }
+        }
+        return false;
     }
 
     private void addWhatRefersToTheDeleted() {
@@ -189,41 +209,45 @@ final class MergeOfVersions {
         }
     }
 
-    /** All the way up: a deletion further up, or a move into its own contents, is found through them. */
+    /**
+     * What contains the touched elements, where the merge can depend on it. Whoever deletes an element names everything
+     * inside it, so only a move can end up below something deleted or inside itself; then it is all of them, up to the
+     * top. And two elements given the same key collide in the list that holds them, so there it is that one. Otherwise
+     * a container nobody touched is the same in all three versions, and reading it can mean reading most of the model.
+     *
+     * <p>What held an element in one version and not in another is touched already, so asking my version is enough.
+     */
     private void addContainers() {
+        ContainmentFacts contains = (type, feature) -> isContainment(facts.role(type, feature));
+        if (!moved) {
+            touched.addAll(mine.containersOf(rekeyed(), contains));
+            return;
+        }
         Set<ModelElementId> next = new LinkedHashSet<>(touched);
         while (!next.isEmpty()) {
-            Set<ModelElementId> placed = new HashSet<>();
-            for (ModelElementId id : touched) {
-                for (Project version : versions()) {
-                    if (version.contains(id)) {
-                        addContents(version.elementForReading(id), placed);
-                    }
-                }
-            }
-            next.removeAll(placed);
-            // What held one of these is touched if it does not hold it in every version, so any version will do.
-            Set<ModelElementId> above = new LinkedHashSet<>();
-            for (ModelElementId holder : next.isEmpty() ? Set.<ModelElementId>of() : mine.referrersOf(next)) {
-                Set<ModelElementId> contents = new HashSet<>();
-                addContents(mine.elementForReading(holder), contents);
-                contents.retainAll(next);
-                if (!contents.isEmpty() && touched.add(holder)) {
-                    above.add(holder);
-                }
-            }
-            next = above;
+            next = new LinkedHashSet<>(mine.containersOf(next, contains));
+            next.removeIf(id -> !touched.add(id));
         }
     }
 
-    private void addContents(ModelElement element, Set<ModelElementId> into) {
-        if (element != null) {
-            element.allReferences().forEach((f, children) -> {
-                if (isContainment(facts.role(element.type(), f))) {
-                    into.addAll(children);
+    /** The touched elements that have another value of an attribute that some list is keyed by. */
+    private Set<ModelElementId> rekeyed() {
+        Set<ModelElementId> out = new LinkedHashSet<>();
+        Set<String> attributes = keys.keyAttributes();
+        for (ModelElementId id : attributes.isEmpty() ? Set.<ModelElementId>of() : touched) {
+            for (String attribute : attributes) {
+                Set<Object> values = new HashSet<>();
+                for (Project version : versions()) {
+                    if (version.contains(id)) {
+                        values.add(version.elementForReading(id).getAttribute(attribute));
+                    }
                 }
-            });
+                if (values.size() > 1) {
+                    out.add(id);
+                }
+            }
         }
+        return out;
     }
 
     private static boolean isContainment(Role role) {

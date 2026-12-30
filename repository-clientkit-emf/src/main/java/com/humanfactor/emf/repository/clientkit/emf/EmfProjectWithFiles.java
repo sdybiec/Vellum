@@ -287,4 +287,12 @@ public final class EmfProjectWithFiles implements Project {
         referrers.addAll(files.referrersOf(targets));
         return referrers;
     }
+
+    @Override
+    public Set<ModelElementId> containersOf(Set<ModelElementId> contents,
+                                            com.humanfactor.emf.repository.model.ContainmentFacts containment) {
+        Set<ModelElementId> containers = new java.util.LinkedHashSet<>(model.containersOf(contents, containment));
+        containers.addAll(files.containersOf(contents, containment));
+        return containers;
+    }
 }

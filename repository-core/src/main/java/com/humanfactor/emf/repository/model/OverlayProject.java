@@ -239,6 +239,23 @@ public final class OverlayProject implements Project {
         return referrers;
     }
 
+    /** The base's answer, corrected as {@link #referrersOf} is. */
+    @Override
+    public Set<ModelElementId> containersOf(Set<ModelElementId> contents, ContainmentFacts through) {
+        Set<ModelElementId> containers = new LinkedHashSet<>();
+        for (ModelElementId id : base.containersOf(contents, through)) {
+            if (!written.containsKey(id) && !removed.contains(id)) {
+                containers.add(id);
+            }
+        }
+        for (ModelElement element : written.values()) {
+            if (Referrers.contains(element, contents, through)) {
+                containers.add(element.id());
+            }
+        }
+        return containers;
+    }
+
     @Override
     public boolean containsThrough(String type, String feature) {
         return base.containsThrough(type, feature) || containment.containsThrough(type, feature);
@@ -273,17 +290,8 @@ public final class OverlayProject implements Project {
     }
 
     private ModelElementId containerOf(ModelElementId id) {
-        Set<ModelElementId> target = Set.of(id);
-        for (ModelElementId candidate : referrersOf(target)) {
-            ModelElement holder = elementForReading(candidate);
-            if (holder == null) {
-                continue;
-            }
-            for (Map.Entry<String, List<ModelElementId>> refs : holder.allReferences().entrySet()) {
-                if (refs.getValue().contains(id) && containsThrough(holder.type(), refs.getKey())) {
-                    return candidate;
-                }
-            }
+        for (ModelElementId container : containersOf(Set.of(id), this::containsThrough)) {
+            return container;
         }
         return null;
     }
