@@ -254,6 +254,11 @@ public final class EmfProjectWithFiles implements Project {
         return model.containsThrough(type, feature);
     }
 
+    /** Whether {@code feature} of class {@code type} is a reference to one target at most. */
+    public boolean holdsOne(String type, String feature) {
+        return model.holdsOne(type, feature);
+    }
+
     @Override
     public KeyFacts keyFacts() {
         return model.keyFacts();

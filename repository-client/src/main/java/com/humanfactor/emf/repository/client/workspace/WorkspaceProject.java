@@ -76,9 +76,9 @@ public final class WorkspaceProject {
         return space().baseVersion();
     }
 
-    /** {@code true} when the working copy has uncommitted local operations in its pending log. */
+    /** {@code true} when there is something to commit: local operations in the pending log, or a merge that waits. */
     public boolean dirty() {
-        return space().hasPendingOperations();
+        return space().hasSomethingToCommit();
     }
 
     /** The underlying {@link ProjectSpace} — the SPI seam, for callers that need the low-level kit. */

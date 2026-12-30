@@ -1,6 +1,6 @@
 import { ConflictError, DEFAULT_BRANCH, LockUnavailableError, ValidationError, VellumError, sha256Hex, type CommitReceipt } from "@emf-vellum/client";
 import type { Grants, RemoteRole, VersionSummary } from "@emf-vellum/client";
-import type { ChangePackageBody, SyncEndpoint, WireLog } from "@emf-vellum/client";
+import type { ChangePackageBody, SyncEndpoint, VersionLink, WireLog } from "@emf-vellum/client";
 import { MemoryBlobStore } from "./blobs.js";
 import { applyAll, copy, project as buildProject, type TestProject } from "./model.js";
 import { describeViolation, type EngineBundle, type EngineViolation } from "./engine.js";
@@ -646,12 +646,17 @@ export class MemoryVellumServer implements SyncEndpoint {
     return { version, operations: await this.getChanges(projectId, base, version) };
   }
 
-  /** A branch's first-parent chain, root first — the shape `GET /history` returns and `mergeBase` intersects. */
-  async history(projectId: string, branch: string): Promise<Array<{ id: string; previous?: string }>> {
-    const chain: Array<{ id: string; previous?: string }> = [];
+  /** A branch's first-parent chain, root first, each version with what it merged — as `GET /history` returns it. */
+  async history(projectId: string, branch: string): Promise<VersionLink[]> {
+    const chain: VersionLink[] = [];
     for (let cursor: string | null = this.head(projectId, branch); cursor !== null; ) {
       const entry = this.version(projectId, cursor);
-      chain.unshift(entry.previous === null ? { id: entry.version } : { id: entry.version, previous: entry.previous });
+      chain.unshift({
+        id: entry.version,
+        ...(entry.previous === null ? {} : { previous: entry.previous }),
+        ...(entry.mergedFrom === null ? {} : { mergedFrom: entry.mergedFrom }),
+        ...(entry.metamodel === null ? {} : { metamodel: entry.metamodel }),
+      });
       cursor = entry.previous;
     }
     return chain;

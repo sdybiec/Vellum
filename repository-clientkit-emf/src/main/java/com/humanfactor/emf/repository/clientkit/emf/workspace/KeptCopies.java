@@ -1,5 +1,6 @@
 package com.humanfactor.emf.repository.clientkit.emf.workspace;
 
+import com.humanfactor.emf.repository.version.Branch;
 import com.humanfactor.emf.repository.version.VersionId;
 
 import java.io.IOException;
@@ -22,7 +23,7 @@ import java.util.regex.Pattern;
  * (its D-1020 and D-1022) and it is here so that every client resuming a large model need not write it again.
  * On a 628,146-element project over HTTP a resume took 4.7-5.6 s against a checkout's 12.2-13.2 s (Sonoteca D-1027).
  *
- * <h2>Two files a project, and the record is what says a copy exists</h2>
+ * <h2>Two files for each branch of a project, and the record is what says a copy exists</h2>
  *
  * <p>{@code <projectId>.xmi} is the copy and {@code <projectId>.version} its record: the version on the first line
  * and the lineage on the second. A copy is only worth anything with its version, because a resume continues from
@@ -73,7 +74,12 @@ public final class KeptCopies {
      * @throws UncheckedIOException when the record exists and cannot be read or removed
      */
     public Optional<KeptCopy> take(String projectId) {
-        Path record = record(projectId);
+        return take(projectId, Branch.DEFAULT);
+    }
+
+    /** {@link #take(String)} of the copy kept on {@code branch}; each branch has its own. */
+    public Optional<KeptCopy> take(String projectId, String branch) {
+        Path record = record(projectId, branch);
         if (!Files.isRegularFile(record)) {
             return Optional.empty();
         }
@@ -86,7 +92,7 @@ public final class KeptCopies {
             }
             // No second line is a record from before lineages were kept: a copy resume will not use.
             String lineage = lines.size() > 1 && !lines.get(1).isBlank() ? lines.get(1).strip() : null;
-            return Optional.of(new KeptCopy(projectId, VersionId.of(version), copy(projectId), lineage));
+            return Optional.of(new KeptCopy(projectId, VersionId.of(version), copy(projectId, branch), lineage, branch));
         } catch (IOException unreadable) {
             throw new UncheckedIOException("Could not read the copy kept for " + projectId, unreadable);
         }
@@ -104,11 +110,11 @@ public final class KeptCopies {
         if (handle.dirty()) {
             return Optional.of("it has work that was never committed");
         }
-        Path record = record(projectId);
+        Path record = record(projectId, handle.branch());
         try {
             Files.createDirectories(directory);
             Files.deleteIfExists(record);
-            KeptCopy kept = handle.keep(copy(projectId));
+            KeptCopy kept = handle.keep(copy(projectId, handle.branch()));
             Path partial = record.resolveSibling(record.getFileName() + ".part");
             Files.writeString(partial, kept.version().value() + "\n"
                     + (kept.lineage() == null ? "" : kept.lineage()) + "\n", StandardCharsets.UTF_8);
@@ -119,12 +125,32 @@ public final class KeptCopies {
         }
     }
 
-    private Path copy(String projectId) {
-        return directory.resolve(checked(projectId) + ".xmi");
+    private Path copy(String projectId, String branch) {
+        return directory.resolve(checked(projectId) + suffix(branch) + ".xmi");
     }
 
-    private Path record(String projectId) {
-        return directory.resolve(checked(projectId) + ".version");
+    private Path record(String projectId, String branch) {
+        return directory.resolve(checked(projectId) + suffix(branch) + ".version");
+    }
+
+    /**
+     * {@code @} and the branch, or nothing for the default one, whose copies keep the names they always had. {@code @}
+     * is in no project id. A branch may be named in any characters, and two may differ only in case, which some file
+     * systems ignore: whatever is not a small letter, a digit or a hyphen is written as its code.
+     */
+    private static String suffix(String branch) {
+        if (branch.equals(Branch.DEFAULT)) {
+            return "";
+        }
+        StringBuilder name = new StringBuilder("@");
+        for (char c : branch.toCharArray()) {
+            if (c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+                name.append(c);
+            } else {
+                name.append('%').append(String.format("%04x", (int) c));
+            }
+        }
+        return name.toString();
     }
 
     private static String checked(String projectId) {

@@ -50395,3 +50395,30 @@ models no longer stays off anything, and passed 1,500 seeds.
 to that list, and the order differs from the server's until the next checkout.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 77 ledger entries ago.
+
+## 2026-12-30 — A workspace on any branch, and a merge looked at before it is committed
+
+The desktop workspace updated from and committed to `trunk` only, and in the browser a merge of a branch committed at once, from the
+fork every time. `EmfWorkspace.onBranch(name)` now opens a project on any branch, with a kept copy for each, and
+`EmfWorkspaceProject.mergeBranch` and the browser's `ws.mergeBranch` bring another branch in as pending edits. The commit after
+that names the second parent. [branching-and-tagging.md](branching-and-tagging.md) has the design. `mergeFrom` is as it was.
+
+**The fork point is wrong after the first merge.** The second merge then starts from the version merged, which is on one branch's chain
+and not on the other's, so for one side there are no commits to ask the server for. `StateChanges` works them out from the two states.
+A random test compares 4,000 pairs of states with what it derives.
+
+**A merge that brings nothing has to be committed all the same.** With every conflict decided for this branch there are no edits, and a
+workspace that called itself clean would ask the same questions at the next merge. "Dirty" now also means a merge that waits, in the
+workspace handles and in the views that warn about unsent work.
+
+**Every transport carries it.** The commit that names a merge is a `default` on `RepositoryEndpoint` that refuses. The guard on the
+Hessian stub failed for not overriding it, and all three Hessian clients now send it.
+
+**One set of cases, two engines, two languages.** `AWorkspaceWorksOnAnyBranchTest` holds the Java workspace, and
+`pending-merge-scenarios.ts` runs in the testkit on its stand-in and on the transpiled engine. The version graph cases of
+`MergeBaseTest` are repeated for `lastMeeting`, because that part is written twice.
+
+**What it does not say.** After two branches each merged the other at the same time, a conflict settled in one of the merges can be
+asked about again. The workbench has no command for a merge.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 78 ledger entries ago.

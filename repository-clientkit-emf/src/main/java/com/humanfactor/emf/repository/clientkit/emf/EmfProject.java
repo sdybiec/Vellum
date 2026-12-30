@@ -766,14 +766,22 @@ public final class EmfProject implements Project {
     /** EMF containment is real here, so the answer is: is the new parent the child, or inside it. */
     @Override
     public boolean containsThrough(String type, String feature) {
+        return feature(type, feature) instanceof EReference reference && reference.isContainment();
+    }
+
+    /** Whether {@code feature} of class {@code type} is a reference to one target at most. */
+    public boolean holdsOne(String type, String feature) {
+        return feature(type, feature) instanceof EReference reference && !reference.isMany();
+    }
+
+    private EStructuralFeature feature(String type, String feature) {
         EClass eClass;
         try {
             eClass = EmfTypes.resolve(resource.getResourceSet(), metamodel, type);
         } catch (IllegalArgumentException ambiguous) {
-            return false; // a name two packages declare cannot be an element of this model; reserve refuses it too
+            return null; // a name two packages declare cannot be an element of this model; reserve refuses it too
         }
-        EStructuralFeature f = eClass == null ? null : eClass.getEStructuralFeature(feature);
-        return f instanceof EReference reference && reference.isContainment();
+        return eClass == null ? null : eClass.getEStructuralFeature(feature);
     }
 
     /** The lists whose {@code eKeys} a merge asks about: every one, unless {@link #askAboutDuplicatesIn} chose. */

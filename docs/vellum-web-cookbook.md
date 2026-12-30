@@ -703,7 +703,7 @@ if (outcome.status === "ABORTED") {
 }
 ```
 
-Four things to know before building UI on this:
+Five things to know before building UI on this:
 
 - **The workspace does not switch branches — `BranchWorkspaces` does.** A `WorkspaceHost` is open on one branch for
   its lifetime; repointing it would strand the pending log. The helper holds one workspace per branch, switches
@@ -713,7 +713,11 @@ Four things to know before building UI on this:
   adopts the first's state while reporting the branch you asked for.
 - **`mergeFrom` refuses to run with uncommitted edits.** A merge commit's change package is derived from committed
   state on both sides; landing one over un-pushed work would either drop that work or commit it under a merge
-  message. Commit or revert first.
+  message. Commit or revert first, or use `mergeBranch`, which works beside them.
+- **To let the user look first, use `ws.mergeBranch(name)`.** It leaves the other branch's changes pending and commits nothing;
+  the next `commit` records the merge, and `revert` drops it. On `ABORTED` nothing has changed: ask, then call again with
+  `{ keepingTheirs: [elementIds] }` for the elements to take from the other branch. It also starts from the last merge between the
+  two branches, where `mergeFrom` starts from the fork every time.
 - **The reconciliation runs in your browser, not on the server.** The merge algebra belongs where the conflict policy
   and the user's choices are; the server records the second parent and stays the arbiter of ordering and validity. So
   a merge is refused on a stale base, de-duplicated by its idempotency token, and quota-charged exactly like any other

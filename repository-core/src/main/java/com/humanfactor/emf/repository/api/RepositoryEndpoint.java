@@ -194,6 +194,26 @@ public interface RepositoryEndpoint {
     }
 
     /**
+     * {@link #commitDeclaring}, of a merge of another branch: the new version also records {@code mergedFrom} as its
+     * second parent (spec §6). The change package may be empty, when the merge brought nothing that was not here.
+     *
+     * <p>The default refuses a merge rather than committing it as an ordinary version, because the branches would then
+     * never be known to have met, and the next merge would bring the same changes in again.
+     *
+     * @param mergedFrom the version of the other branch that was merged, or null for an ordinary commit
+     * @throws UnsupportedOperationException if this endpoint cannot record a merge and one was given
+     */
+    default Version commitMergeDeclaring(String projectId, String branch, VersionId expectedBase, VersionId mergedFrom,
+                                         ChangePackage changePackage, LogMessage log, String owner, CommitToken token,
+                                         String declaredMetamodelId) {
+        if (mergedFrom == null) {
+            return commitDeclaring(projectId, branch, expectedBase, changePackage, log, owner, token,
+                    declaredMetamodelId);
+        }
+        throw new UnsupportedOperationException(getClass().getSimpleName() + " cannot commit a merge of another branch");
+    }
+
+    /**
      * <b>Would this commit be accepted?</b> — metamodel conformance checked against the state the change would
      * produce, with nothing written (§14.1, ADR 0019 slice 6).
      *

@@ -69,6 +69,7 @@ VellumClient.open(baseUrl)          // open + addServer
 | `export(Path)` / `importBundle(Path, …)` | browser download/upload of a bundle (future) | 🚫 n/a |
 | `close()` | `client.logout()` + close streams + worker teardown | ✅ now |
 | kit `BlobService` (attach/open/replace/remove) | `AttachmentService` over `client.blobs` + a `BlobCache` | ✅ now |
+| `EmfWorkspaceProject.mergeBranch` / `conflictsWith` / `mergedFrom` | `ws.mergeBranch(branch, options?)` / `ws.conflictsWithBranch(branch)` / `ws.mergedFrom()` — merges and leaves the result pending | ✅ engine |
 | `RepositoryService.createBranch` / `commitMerge` | `ws.createBranch(name, from?)` / `ws.mergeFrom(branch, policy)` | ✅ now |
 | — (browser addition) | `client.readyz()` — server readiness | ✅ now |
 | — (browser addition) | version-event + presence consumption | ✅ now |
@@ -450,6 +451,23 @@ any commit — because it rides the ordinary commit route rather than one of its
 
 **`mergeFrom` throws on a dirty workspace** rather than guessing what to do with uncommitted edits, and returns
 `ABORTED` with the conflict clusters — having committed nothing — when the reconcile needs a human.
+
+**`mergeBranch` merges and commits nothing.** The other branch's changes are pending afterwards, beside any edits that already
+were, and the next commit records the merge. `ws.mergedFrom()` names the version until then, also after a reload.
+
+```ts
+const outcome = await ws.mergeBranch("second-edition");
+if (outcome.status === "ABORTED") {
+  // Nothing has changed. In each conflict `local` is this branch and `incoming` the other.
+  const fromTheirs: string[] = await ask(outcome.conflicts); // ids of the elements to take from second-edition
+  await ws.mergeBranch("second-edition", { keepingTheirs: fromTheirs });
+}
+await ws.commit("Merge the second edition"); // or ws.revert()
+```
+
+It brings in only what is newer than the last merge between the two branches, in either direction, and answers `UP_TO_DATE` when
+there is nothing. A merge that brings no edits still leaves `hasPending()` true, because its commit is what the next merge starts
+from. It is refused while an earlier commit is unconfirmed, and while a merge of a third branch waits.
 
 > **The default branch is interop, not preference.** It must equal Java's `Branch.DEFAULT`. A mismatch does not throw:
 > every read of a real project 404s, and the version-event filter silently matches nothing, so auto-update never

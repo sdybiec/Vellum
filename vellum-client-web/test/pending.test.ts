@@ -194,6 +194,13 @@ describe("OpfsPendingLogStore", () => {
     const reopened = await OpfsPendingLogStore.open("proj");
     expect(reopened.readAll().map((r) => Array.from(r))).toEqual([[5, 5]]);
     expect(reopened.readHeader()).toEqual({ projectId: "proj", baseVersion: "v9", commitToken: "tok-1" });
+    // A waiting merge is part of the header, and one that differs only in it is a different header.
+    reopened.writeHeader({ projectId: "proj", baseVersion: "v9", commitToken: "tok-1", mergedFrom: "v7" });
+    reopened.close();
+    const merging = await OpfsPendingLogStore.open("proj");
+    expect(merging.readHeader()?.mergedFrom).toBe("v7");
+    merging.writeHeader({ projectId: "proj", baseVersion: "v9", commitToken: "tok-1" });
+    expect(merging.readHeader()).toEqual({ projectId: "proj", baseVersion: "v9", commitToken: "tok-1" });
   });
 
   it("clear empties the log", async () => {

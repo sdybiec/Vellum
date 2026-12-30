@@ -4,7 +4,9 @@ import type {
   CommitOutcome,
   WorkspaceCommitOptions,
   CommitRebaseOutcome,
+  BranchMergeOptions,
   MergeBranchOutcome,
+  PendingMergeOutcome,
   PreviewOutcome,
   WorkspaceUsage,
   CommitStatus,
@@ -295,6 +297,28 @@ export class WorkspaceFacade {
     return message === undefined
       ? this.rpc.call<MergeBranchOutcome>("mergeFrom", branch, policy)
       : this.rpc.call<MergeBranchOutcome>("mergeFrom", branch, policy, message);
+  }
+
+  /**
+   * Merges what `branch` did since it and this workspace's branch last met, and **commits nothing**: the changes are
+   * pending afterwards, beside any edits that already were, for the user to look at, change, {@link revert} or commit.
+   * The commit that sends them records the merge, and the next one starts after it.
+   *
+   * Returns `status: "ABORTED"` with the conflicts when some are the user's to decide, having changed nothing; call again
+   * with `keepingTheirs`, the ids of the elements to take from `branch`, or with a `policy`.
+   */
+  mergeBranch(branch: string, options: BranchMergeOptions = {}): Promise<PendingMergeOutcome> {
+    return this.rpc.call<PendingMergeOutcome>("mergeBranch", branch, options);
+  }
+
+  /** What {@link mergeBranch} would ask about, changing nothing. */
+  conflictsWithBranch(branch: string): Promise<PendingMergeOutcome> {
+    return this.rpc.call<PendingMergeOutcome>("conflictsWithBranch", branch);
+  }
+
+  /** The version of another branch the pending edits merge, or null when no merge waits to be committed. */
+  mergedFrom(): Promise<string | null> {
+    return this.rpc.call<string | null>("mergedFrom");
   }
 
   /** The base version the workspace is anchored at. */

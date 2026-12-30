@@ -1,6 +1,6 @@
 ---
 drawn_from:
-  docs/Vellum-Specification.md: 40b8e390ff5cc8a7
+  docs/Vellum-Specification.md: 08bc24fcd0e6afaf
   docs/design/the-conflict-inbox.md: 74721e800a2fdeee
   docs/design/sync-and-rebase.md: e85b3918a3700de1
   docs/design/customizing-conflict-detection.md: 211e60a870fcbb71
@@ -78,6 +78,25 @@ reach more elements than it did when it was first recorded, such as ones the oth
 `push` uses the same machinery. It tries to commit first. If someone else's commit got there first, it updates,
 merges under the policy you gave it, and commits on top. That is the rebase in the guide's
 [fifth step](../guides/share-and-sync.md#5-push-and-update).
+
+## Merging a branch
+
+A project can have branches beside `trunk`. `EmfWorkspace.onBranch` opens a project on one, and merging it back asks the same
+questions as an update does, with local being the branch you are on:
+
+```java
+EmfWorkspaceProject trunk = EmfWorkspace.of(conn).checkout("library", LibraryPackage.eINSTANCE);
+trunk.mergeBranch("second-edition", new AbortOnHardConflictPolicy());
+```
+
+In the browser it is `ws.mergeBranch("second-edition")`.
+
+- **Nothing is committed.** The other branch's changes are pending edits afterwards, beside any you already had. Look at them,
+  change them or revert them. The next commit records which version was merged.
+- **If a conflict needs a person, nothing has changed.** Ask, then merge again with the answers.
+- **Merging again brings only what is new** since the two branches last met, whichever way that merge went.
+- **A merge can bring no edits**, because you kept your side throughout. Commit it all the same: that is what stops the next
+  merge from asking again.
 
 ## Fitting conflicts to your metamodel
 

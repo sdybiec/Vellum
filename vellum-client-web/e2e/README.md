@@ -83,7 +83,7 @@ npm run test:wc             # Tier WC (2 separate Chromium processes) → "Tier-
 npm run test:wc:soak        # + WC_USERS browser processes (default 3) → 22/22
 npm run test:tags           # tag write path against a live server → "7/7 checks pass ✓"
 npm run test:project-settings  # a project's reserved settings model, live → "18/18 checks pass ✓"
-npm run test:endpoint-contract  # the sync-endpoint TCK against live RepositoryEndpoint → "33/33 ✓"
+npm run test:endpoint-contract  # the sync-endpoint TCK against live RepositoryEndpoint → "34/34 ✓"
 npm run test:gateway-contract   # the gateway TCK (catalog / ACL / history) against a live server → "28/28 ✓"
 npm run test:blob-contract      # the blob-transport TCK (attachments) against a live server → "9/9 ✓"
 npm run test:spa            # SPA offline editor through its UI (proxy) → "example-SPA offline-editor exercise: 2/2 ✓"
@@ -173,13 +173,11 @@ built to fail it — eleven near-misses, each asserting *which* check fails and 
 here cannot tell "every implementation is correct" from "every assertion has been weakened".
 
 ```bash
-npm run test:endpoint-contract   # → "endpoint contract (live RepositoryEndpoint, two sessions): 29/29 checks pass ✓"
+npm run test:endpoint-contract   # → "endpoint contract (live RepositoryEndpoint, two sessions): 34/34 checks pass ✓"
 ```
 
-**A limit, chosen rather than overlooked**: the merge checks prove a merge commit lands and moves only its target, not
-that the second parent was *recorded* — `history` deliberately lifts only `id` and `previous` (the whole of
-`VersionLink`, and all a fork-point computation reads), so `mergedFrom` is not observable through this seam. The Java
-side pins it instead.
+The merge checks hold an implementation to a merge commit that lands and moves only its target, and to `history` naming its
+second parent, which the next merge between the two branches starts from.
 
 ## Gateway conformance contract (`run-gateway-contract.mjs`)
 

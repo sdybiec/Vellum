@@ -43,8 +43,8 @@ export {
   restoreSession,
 } from "./auth/session.js";
 export type { SessionStore, StoredSession, StorageLike } from "./auth/session.js";
-export { DEFAULT_BRANCH, isValidBranchName, mergeBase, branchSlot } from "./branches.js";
-export type { BranchInfo, VersionLink } from "./branches.js";
+export { DEFAULT_BRANCH, isValidBranchName, mergeBase, branchSlot, lastMeeting, versionGraph, isMissingVersions } from "./branches.js";
+export type { BranchInfo, VersionGraph, VersionLink } from "./branches.js";
 export { BranchWorkspaces } from "./workspace/branch-workspaces.js";
 export type { BranchWorkspacesDeps, OpenBranch } from "./workspace/branch-workspaces.js";
 export { AttachmentService, BlobUnavailableError } from "./files/attachments.js";
@@ -136,6 +136,8 @@ export type {
   WorkspaceUsage,
   CommitStatus,
   MergeBranchOutcome,
+  BranchMergeOptions,
+  PendingMergeOutcome,
 } from "./runtime/workspace-host.js";
 export {
   bootMergeCoreWorker,

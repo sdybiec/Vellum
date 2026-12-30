@@ -13,9 +13,19 @@ import type { CommitReceipt, ShareOptions } from "../endpoint.js";
 import { ConflictError, LeaseExpiredError, SyncNotConvergedError } from "../errors.js";
 import { SyncRetry } from "./sync-retry.js";
 import type { EngineHost } from "./host.js";
-import type { MergeCoreBundle, WorkspaceSession } from "./engine.js";
+import type { BranchMergeRequest, MergeCoreBundle, WorkspaceSession } from "./engine.js";
 import type { MergeOutput } from "../parity/runner.js";
-import { DEFAULT_BRANCH, mergeBase, type BranchInfo, type VersionLink } from "../branches.js";
+import {
+  ancestors,
+  chain,
+  DEFAULT_BRANCH,
+  isMissingVersions,
+  lastMeeting,
+  mergeBase,
+  versionGraph,
+  type BranchInfo,
+  type VersionLink,
+} from "../branches.js";
 
 /**
  * The host orchestration around the synchronous transpiled engine (ADR 0015 phase 2.7): it drives the **asynchronous**
@@ -146,6 +156,36 @@ export type MergeBranchOutcome =
   | { status: "UP_TO_DATE"; version: string; from: string; mergedFrom: string }
   | { status: "ABORTED"; version: string; from: string; mergedFrom: string; decisionCount: number; conflicts: unknown }
   | { status: "MERGED"; version: string; from: string; mergedFrom: string; decisionCount: number };
+
+/** How a {@link WorkspaceHost.mergeBranch} decides conflicts and what it reports. */
+export interface BranchMergeOptions extends UpdateOptions {
+  /**
+   * What decides a conflict, where local is this branch and incoming the other: `AbortOnHardConflict`, the default,
+   * stops and changes nothing; `PreferLocal` and `PreferIncoming` take one side throughout.
+   */
+  policy?: string;
+  /**
+   * A person's answers instead of a policy: ids of elements whose conflicts take the other branch's side. Every other
+   * conflict keeps this branch's, as {@link WorkspaceHost.resolveKeepingTheirs} does for an update.
+   */
+  keepingTheirs?: readonly string[];
+}
+
+/**
+ * The outcome of a {@link WorkspaceHost.mergeBranch}. `UP_TO_DATE`: this branch has everything `from` does. `ABORTED`:
+ * the conflicts are the user's to decide, and nothing has changed. `MERGED`: the changes are pending, and
+ * {@link WorkspaceHost.mergedFrom} names the version until the commit that records it.
+ */
+export type PendingMergeOutcome = { from: string; mergedFrom: string } & (
+  | { status: "UP_TO_DATE"; changes?: ElementChanges }
+  | {
+      status: "ABORTED";
+      decisionCount: number;
+      conflicts: Array<{ local: unknown[]; incoming: unknown[] }>;
+      changes?: ElementChanges;
+    }
+  | { status: "MERGED"; decisionCount: number; changes?: ElementChanges; mergedProject?: unknown }
+);
 
 /**
  * The result of a {@link WorkspaceHost.syncLocked}: the same two phases as an unlocked sync, but the update and the
@@ -337,6 +377,8 @@ export class WorkspaceHost {
   /** The durable idempotency token for the current uncommitted batch (spec §14.3), or `null` when none is in flight —
    *  created write-ahead on the first commit attempt, reused across retries + restarts, cleared on a confirmed commit. */
   private commitToken: string | null = null;
+  /** The version of another branch the pending edits merge, which the next commit names; `null` when none waits. */
+  private waitingMerge: string | null = null;
   /**
    * The base version the durable state names: where the next journal entry starts. `null` while a {@link flush} runs,
    * and after one that failed, when the durable state is behind the session: see {@link saveIfOwed}.
@@ -389,7 +431,9 @@ export class WorkspaceHost {
       // Recover the in-flight idempotency token — but normalize away a lingering token over *empty* pending: that is a
       // crash between clearing the pending log and clearing the token on a confirmed commit, and reusing it for the next
       // batch would have that batch deduped to the already-committed version (mirrors the desktop `ProjectSpace.restore`).
-      this.commitToken = records.length === 0 ? null : (header?.commitToken ?? null);
+      // A waiting merge can have brought no edits, and its commit is as real as any other.
+      this.waitingMerge = header?.mergedFrom ?? null;
+      this.commitToken = records.length === 0 && this.waitingMerge === null ? null : (header?.commitToken ?? null);
       this.session = session;
       session.omitProjectFromReplies?.();
     } else {
@@ -471,6 +515,7 @@ export class WorkspaceHost {
     await this.deps.store.deleteProject(this.slot);
     this.session = null;
     this.commitToken = null;
+    this.waitingMerge = null;
     this.persistedVersion = null;
     this.journalLength = 0;
     this.abortedSpan = null;
@@ -485,9 +530,10 @@ export class WorkspaceHost {
    */
   async revert(): Promise<void> {
     const session = this.require();
-    if (!session.hasPending() && this.commitToken === null) return;
+    if (!this.hasPending() && this.commitToken === null) return;
     session.revert();
     this.commitToken = null;
+    this.waitingMerge = null;
     this.abortedSpan = null;
     await this.flush(session.baseVersion(), []); // the base does not move: no entry, only the log
   }
@@ -550,9 +596,9 @@ export class WorkspaceHost {
    */
   private async upgradedProject(session: WorkspaceSession, refusal: unknown): Promise<{ project: unknown; version: string }> {
     const upgraded = refusal instanceof ConflictError && refusal.reason === "model-upgraded";
-    if (!upgraded || session.hasPending()) throw refusal;
+    if (!upgraded || this.hasPending()) throw refusal;
     const head = await this.deps.endpoint.checkout(this.deps.projectId, this.branch);
-    if (session.hasPending()) throw refusal;
+    if (this.hasPending()) throw refusal;
     return head;
   }
 
@@ -694,11 +740,16 @@ export class WorkspaceHost {
    * **It refuses to run with uncommitted local edits.** A merge commit's change package is derived from committed
    * state on both sides; landing one on top of un-pushed work would either drop that work or commit it under a merge
    * message, and neither is something a caller could have meant.
+   *
+   * {@link mergeBranch} is the one to use for a user who merges: it leaves the result to be looked at before it is
+   * committed, works beside uncommitted edits, and starts from the last merge between the branches where this one
+   * starts from the fork every time. Its policies also name the sides the way an update does; here "local" is the
+   * *other* branch.
    */
   async mergeFrom(otherBranch: string, policy = "PreferLocal", message?: string): Promise<MergeBranchOutcome> {
     const session = this.require();
     const endpoint = this.requireBranching("mergeFrom", ["history"]);
-    if (session.hasPending()) {
+    if (this.hasPending()) {
       throw new Error(
         `cannot merge ${otherBranch} into ${this.branch} with uncommitted local edits — commit or revert them first`,
       );
@@ -776,7 +827,113 @@ export class WorkspaceHost {
     };
   }
 
-  /** The endpoint, proven to carry the optional branch methods — named so the failure says which verb needed them. */
+  /**
+   * Merges what `otherBranch` did since it and this branch last met into the workspace, and **commits nothing**: the
+   * changes are pending afterwards, with any edits that already were, for the user to look at and change, and the next
+   * commit records them as a merge. {@link revert} discards them with everything else pending. The Java workspace's
+   * `EmfWorkspaceProject.mergeBranch`, on the same engine code.
+   *
+   * When a conflict stops it, nothing has changed; call again with a policy or a person's answers
+   * ({@link BranchMergeOptions}). A merge that brings nothing, because its changes are here already or were all
+   * declined, still leaves something to commit: committing it is what tells the next merge to start after it.
+   *
+   * Another merge of the same branch may follow before the commit, and brings in what is newer. One of a third branch is
+   * refused until this one is committed, because a version records one merge.
+   */
+  async mergeBranch(otherBranch: string, options: BranchMergeOptions = {}): Promise<PendingMergeOutcome> {
+    return this.mergingBranch(otherBranch, options, false);
+  }
+
+  /** What {@link mergeBranch} would ask about, changing nothing: `ABORTED` with the conflicts, or what it would do. */
+  async conflictsWithBranch(otherBranch: string): Promise<PendingMergeOutcome> {
+    return this.mergingBranch(otherBranch, {}, true);
+  }
+
+  /** The version of another branch the pending edits merge, or `null` when no merge waits to be committed. */
+  mergedFrom(): string | null {
+    this.require();
+    return this.waitingMerge;
+  }
+
+  private async mergingBranch(from: string, options: BranchMergeOptions, dryRun: boolean): Promise<PendingMergeOutcome> {
+    const session = this.require();
+    const endpoint = this.requireBranching(dryRun ? "conflictsWithBranch" : "mergeBranch", ["history"]);
+    if (!session.mergeBranch) throw new Error("this engine cannot merge a branch without committing it");
+    if (from === this.branch) throw new Error(`this workspace is on ${from} already`);
+    if (this.commitToken !== null) {
+      // The server may hold that batch. Retried under its token, the commit would confirm a merge it never received.
+      throw new Error(`a commit of ${this.deps.projectId} was sent and not confirmed; commit again before merging a branch`);
+    }
+    if (!dryRun) await this.saveIfOwed();
+    await this.tellSchema(session);
+    const { projectId } = this.deps;
+    const based = session.baseVersion();
+    const theirHistory = await endpoint.history!(projectId, from);
+    const histories = [await endpoint.history!(projectId, this.branch), theirHistory];
+    let graph = versionGraph(...histories);
+    if (isMissingVersions(graph) && endpoint.branches) {
+      // A merge from a third branch: its versions are ancestors too, and only its own history lists them.
+      for (const { name } of await endpoint.branches(projectId)) histories.push(await endpoint.history!(projectId, name));
+      graph = versionGraph(...histories);
+    }
+    const head = theirHistory[theirHistory.length - 1]?.id;
+    const held = this.waitingMerge === null ? [based] : [based, this.waitingMerge];
+    const met = head === undefined ? null : lastMeeting(graph, held, head);
+    if (head === undefined || met === null) throw new Error(`${from} and ${this.branch} of ${projectId} share no version`);
+    if (met === head) {
+      return { status: "UP_TO_DATE", from, mergedFrom: head, ...(options.withChanges ? { changes: { elements: [], absent: [] } } : {}) };
+    }
+    if (this.waitingMerge !== null && !ancestors(graph, head).has(this.waitingMerge)) {
+      throw new Error(
+        `a merge of ${this.waitingMerge} into ${projectId} waits to be committed, and a version records one merge; ` +
+          `commit it before merging ${from}`,
+      );
+    }
+    const theirMetamodel = graph.get(head)?.metamodel;
+    const ourMetamodel = graph.get(based)?.metamodel;
+    if (theirMetamodel !== undefined && ourMetamodel !== undefined && theirMetamodel !== ourMetamodel) {
+      throw new Error(
+        `${from} of ${projectId} is of the metamodel '${theirMetamodel}' and ${this.branch} of '${ourMetamodel}'; upgrade one first`,
+      );
+    }
+
+    // What each side did since is its commits, where that version is on its own chain. After an earlier merge it is on
+    // one chain only, and the other side's commits also hold that merge, which is news to nobody: the engine works the
+    // changes out from the two states instead.
+    const theirsOnChain = chain(graph, head).includes(met);
+    const oursOnChain = chain(graph, based).includes(met);
+    const request: BranchMergeRequest = {
+      state: (await endpoint.checkoutVersion(projectId, head)).project,
+      theirs: theirsOnChain ? await endpoint.getChanges(projectId, met, head) : null,
+      ours: !oursOnChain ? null : met === based ? [] : await endpoint.getChanges(projectId, met, based),
+      met: theirsOnChain && oursOnChain ? null : (await endpoint.checkoutVersion(projectId, met)).project,
+    };
+    if (this.session !== session || session.baseVersion() !== based) {
+      throw new Error(`${projectId} was updated while ${from} was fetched; merge again`);
+    }
+    const keeping = options.keepingTheirs === undefined ? null : JSON.stringify([...options.keepingTheirs]);
+    const policy = options.policy ?? "AbortOnHardConflict";
+    const out = JSON.parse(session.mergeBranch(JSON.stringify(request), policy, keeping, dryRun)) as { status: string; decisionCount: number; conflicts: Array<{ local: unknown[]; incoming: unknown[] }>; mergedPending: unknown[] };
+    const merged = out.status === "MERGED";
+    const changes = options.withChanges ? { changes: this.changesNamedBy(session, merged && !dryRun ? [out.mergedPending] : []) } : {};
+    if (!merged) {
+      return { status: "ABORTED", from, mergedFrom: head, decisionCount: out.decisionCount, conflicts: out.conflicts, ...changes };
+    }
+    if (!dryRun) {
+      this.waitingMerge = head;
+      // The base has not moved. The edits and the version they merge are saved in one step, or neither is.
+      await this.flush(based, []);
+    }
+    return {
+      status: "MERGED",
+      from,
+      mergedFrom: head,
+      decisionCount: out.decisionCount,
+      ...changes,
+      ...(options.withProject && !dryRun ? { mergedProject: JSON.parse(session.project()) } : {}),
+    };
+  }
+
   /**
    * Asserts the endpoint carries the capabilities `verb` actually calls, naming the missing ones.
    *
@@ -869,7 +1026,7 @@ export class WorkspaceHost {
     const session = this.require();
     await this.saveIfOwed();
     const base = session.baseVersion();
-    if (!session.hasPending()) {
+    if (!this.hasPending()) {
       return { status: "NOTHING_TO_COMMIT", version: base, ...(options.withChanges ? { changes: { elements: [], absent: [] } } : {}) };
     }
     // A delete the app recorded without removing the references to the element leaves them naming nothing. The server
@@ -893,12 +1050,13 @@ export class WorkspaceHost {
       base,
       changePackage,
       changePackage.logMessage,
-      { idempotencyKey },
+      this.waitingMerge === null ? { idempotencyKey } : { idempotencyKey, mergedFrom: this.waitingMerge },
     );
     session.markCommitted(receipt.version);
     // Confirmed: drop the token (a fresh batch mints a new one), then flush the advanced snapshot + cleared pending log.
     // The base moved by the batch the server applied.
     this.commitToken = null;
+    this.waitingMerge = null; // the version committed names it
     await this.flush(receipt.version, changePackage.operations as unknown[]);
     return { status: "COMMITTED", version: receipt.version, ...(options.withChanges ? { changes: this.changesNamedBy(session, [scrubs]) } : {}) };
   }
@@ -937,7 +1095,7 @@ export class WorkspaceHost {
     const budget = this.retry.begin();
     while (budget.mayAttempt()) {
       budget.attempted();
-      if (!session.hasPending()) {
+      if (!this.hasPending()) {
         return { phase: "commit", commit: { status: "NOTHING_TO_COMMIT", version: session.baseVersion() } };
       }
       try {
@@ -1110,9 +1268,9 @@ export class WorkspaceHost {
     return { status: local === remote ? "agreed" : "drifted", version, local, remote };
   }
 
-  /** Whether the workspace has uncommitted local edits. */
+  /** Whether there is anything to commit: local edits, or a merge of another branch, which can have brought none. */
   hasPending(): boolean {
-    return this.require().hasPending();
+    return this.require().hasPending() || this.waitingMerge !== null;
   }
 
   /**
@@ -1130,7 +1288,7 @@ export class WorkspaceHost {
       pendingOps: records.length,
       pendingBytes,
       snapshotBytes: await footprint(this.deps.store, this.slot), // the checkpoint and its journal
-      hasPending: session.hasPending(),
+      hasPending: this.hasPending(),
     };
   }
 
@@ -1304,7 +1462,12 @@ export class WorkspaceHost {
   }
 
   private header(baseVersion: string): PendingLogHeader {
-    return { projectId: this.deps.projectId, baseVersion, commitToken: this.commitToken };
+    return {
+      projectId: this.deps.projectId,
+      baseVersion,
+      commitToken: this.commitToken,
+      ...(this.waitingMerge === null ? {} : { mergedFrom: this.waitingMerge }),
+    };
   }
 
   /** Sessions already given the project's schema, or found to have none: it is fetched once per session. */
@@ -1340,7 +1503,7 @@ function heldIds(session: WorkspaceSession): string[] {
 }
 
 /** The host verbs that mutate the workspace / touch the server and must run under the write lock (see {@link createWorkspaceHostEngine}). */
-export const WORKSPACE_HOST_MUTATING_METHODS: readonly string[] = ["open", "share", "checkout", "checkoutVersion", "record", "update", "resolve", "resolveKeepingTheirs", "commit", "commitWithRebase", "syncLocked", "revert", "clearStuckCommit", "forget", "createBranch", "mergeFrom"];
+export const WORKSPACE_HOST_MUTATING_METHODS: readonly string[] = ["open", "share", "checkout", "checkoutVersion", "record", "update", "resolve", "resolveKeepingTheirs", "commit", "commitWithRebase", "syncLocked", "revert", "clearStuckCommit", "forget", "createBranch", "mergeFrom", "mergeBranch"];
 
 /** The {@link ShareOptions} an engine call carried, keeping only the string fields it may hold. */
 function shareOptions(options: unknown): ShareOptions | undefined {
@@ -1396,6 +1559,10 @@ export function createWorkspaceHostEngine(host: WorkspaceHost): EngineHost {
     branches: (): Promise<BranchInfo[]> => host.branches(),
     createBranch: (name: unknown, from?: unknown): Promise<BranchInfo> =>
       host.createBranch(String(name), from === undefined ? undefined : String(from)),
+    mergeBranch: (branch: unknown, options?: unknown): Promise<PendingMergeOutcome> =>
+      host.mergeBranch(String(branch), (options ?? {}) as BranchMergeOptions),
+    conflictsWithBranch: (branch: unknown): Promise<PendingMergeOutcome> => host.conflictsWithBranch(String(branch)),
+    mergedFrom: (): string | null => host.mergedFrom(),
     mergeFrom: (branch: unknown, policy?: unknown, message?: unknown): Promise<MergeBranchOutcome> =>
       host.mergeFrom(
         String(branch),

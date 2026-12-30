@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.change.LogMessage;
 import com.humanfactor.emf.repository.model.ModelElementId;
+import com.humanfactor.emf.repository.model.OverlayDiff;
 import com.humanfactor.emf.repository.model.OverlayProject;
 import com.humanfactor.emf.repository.model.Project;
 import com.humanfactor.emf.repository.model.settings.ProjectSettings;
@@ -32,6 +33,7 @@ import com.humanfactor.emf.repository.validate.DuplicateKeys;
 import com.humanfactor.emf.repository.validate.ModelValidator;
 import com.humanfactor.emf.repository.validate.Violation;
 import com.humanfactor.emf.repository.merge.AbortOnHardConflictPolicy;
+import com.humanfactor.emf.repository.merge.BranchMerge;
 import com.humanfactor.emf.repository.merge.DanglingEdges;
 import com.humanfactor.emf.repository.merge.HeadlessMergePolicy;
 import com.humanfactor.emf.repository.merge.InteractiveMergePolicy;
@@ -779,7 +781,8 @@ public final class SynchronizationController {
 
     private CommitResult doCommit(LogMessage log, String owner) {
         requireBase();
-        if (!projectSpace.hasPendingOperations()) {
+        VersionId mergedFrom = projectSpace.mergedFrom();
+        if (!projectSpace.hasSomethingToCommit()) {
             return nothingToCommit();
         }
         if (preCommitValidator != null) {
@@ -824,7 +827,7 @@ public final class SynchronizationController {
         List<AbstractOperation> snapshot = projectSpace.pendingOperations();
         int committed = snapshot.size();
         List<AbstractOperation> operations = Canonization.canonize(snapshot);
-        if (operations.isEmpty()) {
+        if (operations.isEmpty() && mergedFrom == null) { // a merge that brought nothing is recorded all the same
             // The local edits net to nothing — drop them (nothing to lose), but only them.
             projectSpace.clearCommitted(committed);
             return nothingToCommit();
@@ -836,10 +839,10 @@ public final class SynchronizationController {
         CommitToken token = projectSpace.currentCommitToken();
         report(ClientHealth::commitAttempted);
         try {
-            // commitDeclaring unconditionally: its contract makes a null declaration the plain tokened commit, so
-            // one call serves the declared and undeclared cases and there is no branch here to get backwards.
-            Version created = server.commitDeclaring(projectSpace.projectId(), branch,
-                    projectSpace.baseVersion(), cp, log, owner, token, declaredMetamodelId);
+            // commitMergeDeclaring unconditionally: its contract makes a null merge an ordinary commit and a null
+            // declaration the plain tokened one, so one call serves every case and there is no branch here to get backwards.
+            Version created = server.commitMergeDeclaring(projectSpace.projectId(), branch,
+                    projectSpace.baseVersion(), mergedFrom, cp, log, owner, token, declaredMetamodelId);
             // Order matters for crash safety, and it is decided in ProjectSpace.confirmCommitted rather than by
             // these two statements: the two writes go to two files with no atomicity between them, so which
             // half-done state a power loss leaves is a durability question, not a protocol one. See that method
@@ -1361,6 +1364,63 @@ public final class SynchronizationController {
             projectSpace.announceBaseMoved();
         }
         return result;
+    }
+
+    /** The branch this controller commits to and updates from. */
+    public String branch() {
+        return branch;
+    }
+
+    /**
+     * Merges another branch into the working copy and commits nothing: what the merge brings in joins the pending
+     * operations, to be looked at, edited, reverted or committed like any other, and the commit that sends them records
+     * the merge (design note {@code branching-and-tagging.md}, §3). The base stays where it is, so this needs no update
+     * first: a commit refused because the branch moved on is updated and sent again as usual.
+     *
+     * <p>A conflict is between what each branch did since they last met, uncommitted edits included. Local is this branch
+     * and incoming the other, for {@code policy} as in the result. An aborted merge changes nothing.
+     *
+     * @throws IllegalStateException when a merge of a third branch waits to be committed (a version records only one),
+     *                               when a commit was sent and not confirmed, or when the working copy was edited after
+     *                               {@code other} was fetched
+     */
+    public MergeResult mergeBranch(BranchChanges other, HeadlessMergePolicy policy) {
+        requireBase();
+        return projectSpace.onModelThread(() -> {
+            MergeResult result = trial(other, policy);
+            if (result.isMerged()) {
+                List<AbstractOperation> brought = result.mergedPending();
+                // Written to the live model as what differs, as every merge is, so it sees no intermediate state.
+                OverlayProject merged = new OverlayProject(projectSpace.project());
+                for (AbstractOperation op : brought) {
+                    op.apply(merged);
+                }
+                projectSpace.addMerge(brought, other.head()); // first: it refuses what it cannot keep
+                applyListener.accept(brought);
+                OverlayDiff.apply(merged);
+                projectSpace.announceBaseMoved(); // an undo recorded before the merge no longer fits the model
+            }
+            return result;
+        });
+    }
+
+    /** What {@link #mergeBranch} would ask about, and the other branch as it is, without changing anything. */
+    public ConflictPreview previewBranchMerge(BranchChanges other) {
+        requireBase();
+        return projectSpace.onModelThread(() -> {
+            MergeResult trial = trial(other, new AbortOnHardConflictPolicy());
+            return new ConflictPreview(projectSpace.baseVersion(), other.head(),
+                    trial.isAborted() ? trial.decisions() : List.of(), other.state());
+        });
+    }
+
+    private MergeResult trial(BranchChanges other, HeadlessMergePolicy policy) {
+        if (!other.isFor(projectSpace)) {
+            throw new IllegalStateException(projectSpace.projectId() + " was changed while the other branch was fetched");
+        }
+        Project live = projectSpace.project();
+        return BranchMerge.merge(merger.withContainment(live::containsThrough).withKeys(live.keyFacts()), other.state(),
+                other.theirs(), other.ours(), policy);
     }
 
     private void rebaseOnto(VersionId head, MergeResult result, List<AbstractOperation> incoming) {

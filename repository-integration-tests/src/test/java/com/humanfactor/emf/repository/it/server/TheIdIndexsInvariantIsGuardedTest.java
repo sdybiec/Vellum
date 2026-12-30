@@ -81,7 +81,8 @@ class TheIdIndexsInvariantIsGuardedTest {
             "MultiReferenceOperation",
             "ReferenceOperation",
             "ReparentOperation",
-            "SingleReferenceOperation"));
+            "SingleReferenceOperation",
+            "StateChanges")); // not an operation: it derives a list of them, creations and deletions included
 
     @Test
     void noOperationTypeHasAppearedOrVanishedWithoutThisTestBeingTold() throws IOException {

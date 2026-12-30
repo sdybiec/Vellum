@@ -11,6 +11,12 @@ export interface PendingLogHeader {
   baseVersion: string | null;
   /** The in-flight commit token's value, or null when none is pending. */
   commitToken: string | null;
+  /**
+   * The version of another branch whose changes are among the pending operations and which the next commit names as its
+   * second parent; absent when no merge waits to be committed. Written with the operations, because either without the
+   * other would merge the same changes twice or lose them.
+   */
+  mergedFrom?: string;
 }
 
 /**
@@ -124,5 +130,6 @@ export function decodeHeader(bytes: Uint8Array): PendingLogHeader | null {
     projectId: parsed.projectId,
     baseVersion: parsed.baseVersion ?? null,
     commitToken: parsed.commitToken ?? null,
+    ...(parsed.mergedFrom != null ? { mergedFrom: parsed.mergedFrom } : {}),
   };
 }

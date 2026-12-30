@@ -437,7 +437,7 @@ describe("workspaceStore", () => {
     unsub();
   });
 
-  it("resolve and mergeFrom merge into the workspace and refresh", async () => {
+  it("resolve, mergeFrom and mergeBranch merge into the workspace and refresh", async () => {
     const facade = Object.assign(new FakeFacade(), {
       async resolve(): Promise<{ status: string; version: string }> {
         facade.version = "v3";
@@ -447,6 +447,10 @@ describe("workspaceStore", () => {
         facade.version = "v4";
         return { status: "MERGED", version: "v4", from: branch };
       },
+      async mergeBranch(branch: string, options?: { policy?: string }): Promise<{ status: string; from: string }> {
+        facade.version = `${branch}:${options?.policy}`; // any change the binding can only show by reading again
+        return { status: "MERGED", from: branch };
+      },
     });
     const store = workspaceStore(asFacade(facade));
     const unsub = store.subscribe(() => {});
@@ -455,6 +459,8 @@ describe("workspaceStore", () => {
     expect(get(store).baseVersion).toBe("v3");
     await store.mergeFrom("feature");
     expect(get(store).baseVersion).toBe("v4");
+    await store.mergeBranch("draft", { policy: "PreferIncoming" });
+    expect(get(store).baseVersion).toBe("draft:PreferIncoming");
     unsub();
   });
 

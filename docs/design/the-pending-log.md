@@ -63,6 +63,11 @@ commit or applies it twice, and a client cannot tell which case it is in. (The t
 an idempotent operation the algebra can absorb, and a bag add that only the token can save — are in
 [the browser torture tiers](the-browser-torture-tiers.md).)
 
+While a merge of another branch waits for its commit, the header also names the version merged
+([branching](branching-and-tagging.md#merging-before-committing)). A log that cannot record it must refuse the merge and not drop the
+name, because the commit would then look like ordinary edits and the next merge would bring the same changes in again. The
+field is absent the rest of the time, so a header without one reads and is written as before.
+
 ## 4. Two fsync policies, and a measured cost
 
 | | `append` does | A power loss can drop |

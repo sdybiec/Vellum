@@ -9,6 +9,8 @@ import com.humanfactor.emf.repository.transport.http.client.RepositoryHttpClient
 import com.humanfactor.emf.repository.version.Branch;
 import com.humanfactor.emf.repository.version.VersionId;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -60,6 +62,53 @@ public interface ServerConnection {
      */
     default List<VersionSummary> history(String projectId) {
         throw new UnsupportedOperationException("history is not supported by this connection");
+    }
+
+    /**
+     * The branch {@link #checkout} fetches and {@link #history(String)} lists: the default branch, unless this connection
+     * is one {@link #onBranch} returned.
+     */
+    default String branch() {
+        return Branch.DEFAULT;
+    }
+
+    /**
+     * This connection on another branch of its projects (spec §6): what a workspace on that branch is opened through.
+     * Nothing is asked of the server, so a branch it does not have shows only when the connection is used.
+     *
+     * @throws UnsupportedOperationException if this connection works on one branch only
+     */
+    default ServerConnection onBranch(String branch) {
+        if (branch.equals(branch())) {
+            return this;
+        }
+        throw new UnsupportedOperationException("this connection cannot work on another branch than " + branch());
+    }
+
+    /** The versions of {@code branch}, oldest first, back to the project's first, as {@link #history(String)} lists them. */
+    default List<VersionSummary> history(String projectId, String branch) {
+        return onBranch(branch).history(projectId);
+    }
+
+    /** The names of the project's branches: {@link Branch#DEFAULT} first, then by name. */
+    default List<String> branches(String projectId) {
+        throw new UnsupportedOperationException("branches are not supported by this connection");
+    }
+
+    /**
+     * Makes a branch of the project, starting at {@code from}. This connection stays on its own.
+     *
+     * @throws RuntimeException if the project has a branch of that name, or no such version
+     */
+    default void createBranch(String projectId, String name, VersionId from) {
+        throw new UnsupportedOperationException("branches are not supported by this connection");
+    }
+
+    /** {@code names} with {@link Branch#DEFAULT} first and the others by name, for {@link #branches}. */
+    static List<String> inOrder(List<String> names) {
+        List<String> ordered = new ArrayList<>(names);
+        ordered.sort(Comparator.comparing((String name) -> !name.equals(Branch.DEFAULT)).thenComparing(name -> name));
+        return List.copyOf(ordered);
     }
 
     /** Publish a new project, returning its root version (spec §6.1). */
@@ -126,11 +175,21 @@ public interface ServerConnection {
     }
 
     static ServerConnection http(RepositoryHttpClient client) {
+        return http(client, Branch.DEFAULT);
+    }
+
+    private static ServerConnection http(RepositoryHttpClient client, String branch) {
         return new ServerConnection() {
+            @Override public String branch() { return branch; }
+            @Override public ServerConnection onBranch(String other) { return http(client, other); }
+            @Override public List<String> branches(String projectId) { return inOrder(client.branches(projectId)); }
+            @Override public void createBranch(String projectId, String name, VersionId from) {
+                client.createBranch(projectId, name, from);
+            }
             @Override public RepositoryEndpoint endpoint() { return client; }
-            @Override public CheckoutResult checkout(String projectId) { return client.checkout(projectId, Branch.DEFAULT); }
+            @Override public CheckoutResult checkout(String projectId) { return client.checkout(projectId, branch); }
             @Override public CheckoutResult checkoutVersion(String projectId, VersionId version) { return client.checkoutVersion(projectId, version); }
-            @Override public List<VersionSummary> history(String projectId) { return client.history(projectId, Branch.DEFAULT); }
+            @Override public List<VersionSummary> history(String projectId) { return client.history(projectId, branch); }
             @Override public VersionId share(String projectId, Project initial, LogMessage log) {
                 return client.share(projectId, initial, log);
             }

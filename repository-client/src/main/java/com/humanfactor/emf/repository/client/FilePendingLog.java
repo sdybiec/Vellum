@@ -158,13 +158,19 @@ final class FilePendingLog implements PendingLog {
      */
     @Override public void rebase(List<AbstractOperation> operations, String projectId, VersionId baseVersion,
                                  String commitToken) {
+        rebase(operations, projectId, baseVersion, commitToken, null);
+    }
+
+    /** As above, the merged version in the same stamp and so in the same instant. */
+    @Override public void rebase(List<AbstractOperation> operations, String projectId, VersionId baseVersion,
+                                 String commitToken, VersionId mergedFrom) {
         Path replacement = dir.resolve(REWRITE);
         try {
             Files.deleteIfExists(replacement); // a leftover from an earlier interrupted rewrite; never authoritative
             DurablePendingLog staged = new DurablePendingLog(replacement, false);
             try {
                 // The pairing: this batch belongs to this base AND to this token, all three swapped at once.
-                staged.writeStamp(baseVersion.value(), commitToken);
+                staged.writeStamp(baseVersion.value(), tokenAndMerge(commitToken, mergedFrom));
                 for (AbstractOperation operation : operations) {
                     staged.append(operation);
                 }
@@ -173,19 +179,29 @@ final class FilePendingLog implements PendingLog {
                 staged.close();
             }
             swapIn(replacement, "rebase");
-            Header.write(dir.resolve(HEADER), projectId, baseVersion, commitToken);
+            Header.write(dir.resolve(HEADER), projectId, baseVersion, commitToken, mergedFrom);
             log.clearStamp(); // the sidecar says the same now; see above
         } catch (IOException e) {
             throw new UncheckedIOException("cannot rebase pending log at " + dir, e);
         }
     }
 
+    /** What a stamp says after the base: the token, and on a line of its own the version merged, when there is one. */
+    private static String tokenAndMerge(String commitToken, VersionId mergedFrom) {
+        return mergedFrom == null ? commitToken : (commitToken == null ? "" : commitToken) + "\n" + mergedFrom.value();
+    }
+
     @Override public void writeHeader(String projectId, VersionId baseVersion, String commitToken) {
+        writeHeader(projectId, baseVersion, commitToken, null);
+    }
+
+    @Override public void writeHeader(String projectId, VersionId baseVersion, String commitToken,
+                                      VersionId mergedFrom) {
         try {
             // Retire any stamp first: from here the sidecar is the newer of the two, and a stamp left in place
             // would answer a later recovery with the base some earlier rebase swapped in.
             log.clearStamp();
-            Header.write(dir.resolve(HEADER), projectId, baseVersion, commitToken);
+            Header.write(dir.resolve(HEADER), projectId, baseVersion, commitToken, mergedFrom);
         } catch (IOException e) {
             throw new UncheckedIOException("cannot write header at " + dir, e);
         }
@@ -203,7 +219,7 @@ final class FilePendingLog implements PendingLog {
             Header header = Header.read(dir.resolve(HEADER));
             String stamped = log.stamp();
             if (stamped == null) {
-                return new PendingLogHeader(header.projectId, header.baseVersion, header.commitToken);
+                return new PendingLogHeader(header.projectId, header.baseVersion, header.commitToken, header.mergedFrom);
             }
             // A stamp outranks the sidecar, because it is written inside the file whose rename is the atomic
             // instant: if both exist, the stamp is the newer of the two. writeHeader retires the stamp first
@@ -213,8 +229,14 @@ final class FilePendingLog implements PendingLog {
                 return new PendingLogHeader(header.projectId, VersionId.of(stamped), header.commitToken);
             }
             String token = stamped.substring(split + 1);
+            VersionId mergedFrom = null;
+            int merge = token.indexOf('\n');
+            if (merge >= 0) {
+                mergedFrom = VersionId.of(token.substring(merge + 1));
+                token = token.substring(0, merge);
+            }
             return new PendingLogHeader(header.projectId, VersionId.of(stamped.substring(0, split)),
-                    token.isEmpty() ? null : token);
+                    token.isEmpty() ? null : token, mergedFrom);
         } catch (IOException e) {
             throw new UncheckedIOException("cannot read header at " + dir, e);
         }

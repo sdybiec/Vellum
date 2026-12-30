@@ -225,16 +225,26 @@ public final class ConformanceSchema implements ContainmentFacts, KeyFacts {
      */
     @Override
     public boolean containsThrough(String type, String feature) {
+        Feature f = feature(type, feature);
+        return f != null && f.containment() && f.kind() == FeatureKind.REFERENCE;
+    }
+
+    /** Whether {@code feature} of class {@code type} is declared to hold any number of values; false when unknown. */
+    public boolean holdsMany(String type, String feature) {
+        Feature f = feature(type, feature);
+        return f != null && f.many();
+    }
+
+    private Feature feature(String type, String feature) {
         SchemaClass declared = classes.get(type);
-        if (declared == null) {
-            return false;
-        }
-        for (Feature f : declared.checkedFeatures()) {
-            if (f.name().equals(feature)) {
-                return f.containment() && f.kind() == FeatureKind.REFERENCE;
+        if (declared != null) {
+            for (Feature f : declared.checkedFeatures()) {
+                if (f.name().equals(feature)) {
+                    return f;
+                }
             }
         }
-        return false;
+        return null;
     }
 
     @Override
