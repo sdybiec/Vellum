@@ -47,10 +47,10 @@ import java.util.function.Predicate;
  * side did not change them. An element whose place no longer exists and that no change put there goes to the top level,
  * and {@link Result#movedToTop} names it.
  */
-public final class VersionMerge {
+final class VersionMerge {
 
     /** Who made a change. */
-    public enum Side {
+    enum Side {
         MINE, THEIRS;
 
         Side other() {
@@ -59,7 +59,7 @@ public final class VersionMerge {
     }
 
     /** The kinds of slots. */
-    public enum What { EXISTS, PLACE, ATTRIBUTE, ONE, ENTRY, VALUE, MEMBER, ORDER }
+    enum What { EXISTS, PLACE, ATTRIBUTE, ONE, ENTRY, VALUE, MEMBER, ORDER }
 
     /**
      * One thing about an element that is decided on its own.
@@ -67,7 +67,7 @@ public final class VersionMerge {
      * @param feature the feature, or {@code null} for whether the element exists and for its place
      * @param member the map key or the list member, or {@code null} for the other kinds
      */
-    public record Slot(What what, ModelElementId element, String feature, Object member) {
+    record Slot(What what, ModelElementId element, String feature, Object member) {
         /** Without the number that tells equal values of one list apart. */
         Slot plain() {
             return member instanceof Nth nth ? new Slot(what, element, feature, nth.value()) : this;
@@ -83,11 +83,11 @@ public final class VersionMerge {
     private record Change(Side side, Slot slot) { }
 
     /** Changes that contradict each other, with all that has to be decided with them. */
-    public record Clash(Set<Slot> mine, Set<Slot> theirs) { }
+    record Clash(Set<Slot> mine, Set<Slot> theirs) { }
 
     /** Decides a clash. */
     @FunctionalInterface
-    public interface Resolver {
+    interface Resolver {
         Side winner(Clash clash);
     }
 
@@ -100,7 +100,7 @@ public final class VersionMerge {
      * @param droppedLinks links a side set that the result cannot have, because their target is gone
      * @param undone changes in no clash that a decision about another left no room for; empty without one
      */
-    public record Result(InMemoryProject project, Map<Clash, Side> clashes, Set<ModelElementId> movedToTop,
+    record Result(InMemoryProject project, Map<Clash, Side> clashes, Set<ModelElementId> movedToTop,
                          Set<Slot> droppedLinks, Set<Slot> undone) { }
 
     private final StructureFacts facts;
@@ -141,16 +141,16 @@ public final class VersionMerge {
      * @param deletedByMe elements I deleted, as they were when I did; may lack some, which then come back as in the base
      * @param myCommands sets of slots I changed that win or lose together
      */
-    public record Inputs(Project base, Project mine, Project theirs, Map<ModelElementId, ModelElement> deletedByMe,
+    record Inputs(Project base, Project mine, Project theirs, Map<ModelElementId, ModelElement> deletedByMe,
                          Map<ModelElementId, ModelElement> deletedByThem, Collection<Set<Slot>> myCommands,
                          Collection<Set<Slot>> theirCommands) {
 
-        public Inputs(Project base, Project mine, Project theirs) {
+        Inputs(Project base, Project mine, Project theirs) {
             this(base, mine, theirs, Map.of(), Map.of(), List.of(), List.of());
         }
     }
 
-    public static Result merge(Inputs in, StructureFacts facts, KeyFacts keys, Resolver resolver) {
+    static Result merge(Inputs in, StructureFacts facts, KeyFacts keys, Resolver resolver) {
         VersionMerge merge = new VersionMerge(in, facts, keys, resolver);
         merge.list(Side.MINE);
         merge.list(Side.THEIRS);

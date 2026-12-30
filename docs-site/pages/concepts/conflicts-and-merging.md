@@ -1,6 +1,6 @@
 ---
 drawn_from:
-  docs/Vellum-Specification.md: 40b8e390ff5cc8a7
+  docs/Vellum-Specification.md: d49731462104620e
   docs/design/the-conflict-inbox.md: 74721e800a2fdeee
   docs/design/sync-and-rebase.md: e85b3918a3700de1
   docs/design/customizing-conflict-detection.md: 211e60a870fcbb71
@@ -66,14 +66,20 @@ project stays conflicted, and the user updates again when ready.
 
 ## What happens after you choose
 
-The merge runs in two phases.
+Vellum works out three versions of the model: the one you both started from, yours and theirs. It puts the result together
+from them property by property, with your answers where both sides changed the same thing. What turns their version into the
+result becomes your new pending changes.
 
-1. **Decisions.** The choices above.
-2. **Rerecording.** Your workspace is rewound, the incoming operations are applied, and the local operations you
-   kept are applied again on top. Those re-applied operations become your new pending changes.
+- **The side that loses goes back to how it was** before either of you changed it. A book you moved onto a shelf that the
+  other person deleted is back on its old shelf.
+- **Keeping your side brings back what they deleted**, with your edit in it. If they had edited it before they deleted it,
+  those edits are kept too.
+- **Cutting and pasting an element is a move**, so an edit that someone else made to it meanwhile goes with it.
+- **Undo still works after a merge.** Undoing something from before it puts the old value back as a new edit.
 
-Re-applying rather than copying matters. An operation runs again in its new context, so a recorded refactoring can
-reach more elements than it did when it was first recorded, such as ones the other side added.
+This holds for EMF models, and in the browser for a project shared with a metamodel. Without one, or with
+[conflict rules of your own](#conflict-rules-of-your-own), the operations you kept are applied again on top of theirs instead. An element
+that the other person deleted then stays deleted.
 
 `push` uses the same machinery. It tries to commit first. If someone else's commit got there first, it updates,
 merges under the policy you gave it, and commits on top. That is the rebase in the guide's
@@ -165,6 +171,8 @@ EmfWorkspace.of(conn).reserving(ONE_PUBLISHED).checkout("docs", metamodel);
 
 - **A rule can raise a conflict, never hide one.** The built-in rules and the project's settings still apply.
 - **Claims are compared only when they share a key**, so give claims that can conflict the same `keys()`.
+- **A project with such a rule merges edits**, not versions, so [what an answer does](#what-happens-after-you-choose)
+  is a little different.
 - **Keeping your side does not undo theirs.** It puts your edits back on top of the server's version. If both documents
   are then published, it is for the person or your code to put one back.
 - **It holds only in the clients that install it.** A browser, or a client without the rule, merges without it, and the

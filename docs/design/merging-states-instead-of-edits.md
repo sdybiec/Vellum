@@ -2,13 +2,14 @@
 
 *For the owner, deciding whether to change how Vellum merges, and for whoever builds it.*
 
-**Status:** partly built: the comparison of §6, in tests only; its results are in §7. Vellum still merges edits. Written 2026-12-30, after the fixes for merges that involve a deleted element.
+**Status:** partly built: wherever a merge knows the model's structure, Vellum merges versions (§9). Undo is as §5 says. A merge that does not know the structure,
+or has rules written against operations, still merges edits, so the passes of §3 are still there. Written 2026-12-30. Sections 1 to 7 are
+as they were before the decision.
 
-The short version: Vellum merges the two users' *edits*, and corrects the kept ones until they fit. EMFStore did the same until 22
-December. It now merges three *versions* of the model, writes the result, and records what that changed as the new pending edits. The merge bugs
-fixed this week cannot arise that way, because an edit that undid another leaves nothing to merge. Vellum already has most
-of the parts. The proposal was a comparison first, in tests only, and a decision after it. The comparison found four faults left in today's merge, all
-small, and a loss that merging versions cannot avoid. **It does not make the case for switching yet.**
+The short version: Vellum merged the two users' *edits*, and corrected the kept ones until they fit. EMFStore did the same until 22
+December, and now merges three *versions* of the model. The comparison of §7 found four more faults, and fixing those one at a time left thousands in
+an exhaustive check of small histories. So the owner chose the other way: **a merge that is a function of three versions, whose cases can be
+counted and all be checked.** §9 says what it does, what checked it, and what it does not cover.
 
 ---
 
@@ -155,8 +156,54 @@ is a rule to choose, not a fault of either.
 **So:** fix the four faults in today's merge first. They are small, and with them the two agree on nearly everything but the rules above. Keep the
 comparison as a test. Take up step 2 if merge faults keep coming after that.
 
-## 8. For the owner
+## 8. What the owner decided
 
-1. Fix the four faults of §7 in today's merge and leave step 2 for later, as recommended, or go on to step 2?
-2. May undo across a merge compensate instead of taking the edit back? Step 2 depends on it.
-3. May a custom `ReservationContributor` keep a project on today's merge, or is dropping it a matter for 2.0?
+1. Not the four fixes but the switch. With the four fixed, `Merger` still broke a rule in thousands of 91,970 small histories. Correctness comes before the cost named in §7.
+2. Undo across a merge may compensate: it is a new edit that puts the old value back.
+3. A custom `ReservationContributor` keeps a project on the merge of edits. Dropping it stays a matter for 2.0.
+
+## 9. What was built
+
+`VersionMerge` works out the merged version, `MergeOfVersions` reads the versions, asks and records, and `VersionDifference` writes the
+new pending edits. They read only what either side touched and what holds or refers to it.
+
+**The rules.** Written from the rules of EMFStore's merge, not from its code.
+
+- Each version is a set of properties: an element's existence and place, an attribute, a link, a map entry, each value of a list, a list's order. Equal values in one list are numbered.
+- Changes that need each other are decided together: a deletion with everything inside, both ends of a pair, a user's command, and a new link with the
+  deletion of what it points to. Each clash is asked once.
+- **A change that loses gives the base value back.** A book moved onto a shelf that the winner deleted is back where it was. EMFStore puts it at the top of the model.
+- Something new inside something that the winner deleted is not created. The user was asked.
+- **An element whose deletion lost has the values it had when it was deleted**, unless the other side changed them. This closes the loss that §7 calls unavoidable.
+- When both reorder a list, theirs comes first, and nobody is asked.
+- When two changes that were fine alone make a loop, or put two in a place for one, that is a further clash.
+- If mine wins where two elements have one key, both stay, as before.
+
+**What users see differently.** Keeping mine brings back an element that the other user deleted; it could not before. A cut and paste is a move, so the
+other user's edit of the element goes along with it. Something undone asks nothing. An undo step from before a merge does not take the edit back but
+records the opposite.
+
+**What still merges edits:**
+
+- a neutral project that nobody told its structure (`SynchronizationController.withStructure`, or the browser without a schema);
+- an application's own `ReservationContributor` or conflict strategy, and a feature with `uniqueKey`;
+- a merge that touches a containing reference between types the schema does not know, or a map or feature map that may contain elements.
+
+**What checked it.**
+
+| check | size | result |
+| --- | --- | --- |
+| `EveryMergeOfASmallModelTest`, complete, also through `Merger` | 21,242,764 merges | sound, nothing uncontested lost, lands and rewinds, in all |
+| the same, the sample that each build takes | 826,686 merges | the same |
+| live EMF models, 300 sessions of two users under either choice | about 520 merges | clients agree with the server |
+| torture on one JVM, with its long runs | 10 tests | clients agree with the server, to the order of map entries |
+| the browser's engine against the JVM | 120 merges | the same to the byte |
+
+The small models have containment, two-way references of each kind, plain links, lists with repeats, maps and feature maps. "Complete" means every pair of versions that a few
+edits reach, over every base. It says nothing of larger models except that the rules look at one property and its neighbors at a time.
+
+**A limit.** An edit of a map does not say where the entry goes, so a merge keeps their order of a map, and entries that I removed and that stay go to the
+end.
+
+**Not done:** removing the merge of edits, which waits for the list above; the torture tiers over HTTP, JDBC and Hessian run the new merge but their long runs were not made;
+speed on a large model was not measured.

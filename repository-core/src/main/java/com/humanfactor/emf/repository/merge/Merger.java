@@ -210,10 +210,10 @@ public final class Merger {
                     if (!touchesSettings(decision)) {
                         return domainPolicy.resolve(decision);
                     }
-                    if (!policy.asksAPerson()) {
-                        throw new MergeAbortedException("a person has to decide about the project's settings");
+                    if (policy.asksAPerson()) {
+                        return policy.resolve(decision);
                     }
-                    return policy.resolve(decision);
+                    throw new MergeAbortedException("a person has to decide about the project's settings");
                 });
             }
         }

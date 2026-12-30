@@ -1006,6 +1006,14 @@ properties:
    captures that context-dependent effect, which naive replay of the raw operations
    would miss.
 
+**Where the model's structure is known, versions are merged instead.** A live EMF model says what each of its references is, and a
+project with a conformance schema does for a client without EMF. The merger then works out the base, the local and the incoming
+version from the operations, merges them property by property, and records what turns the incoming version into the
+result as the new pending operations. A change that loses gives the base value back; changes that need each other are decided
+together. Decisions still name operations, so §9.1 and the merge UI are the same. A project whose structure is unknown, or that has
+conflict rules of its own written against operations, is merged as described above
+([design note](design/merging-states-instead-of-edits.md) §9).
+
 ### 9.3 Merge UI & extensibility
 
 The Eclipse RCP client ships a **merge UI** that presents decisions and lets the

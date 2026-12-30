@@ -50418,3 +50418,28 @@ agree in all four, which is why the convergence tests are green. **Found in the 
 The note's §7 has the numbers from 10,000 sessions and 150 scenarios, and advises fixing the four before any switch.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 79 ledger entries ago.
+
+## 2026-12-30 — Vellum merges versions
+
+The four faults of the last entry, fixed one at a time, left an exhaustive check of small histories with thousands of broken merges. The owner chose
+step 2 of `merging-states-instead-of-edits.md` instead, and the fixes were dropped. **Wherever a merge knows the model's structure it now compares
+base, mine and theirs property by property**, and records the difference to theirs as the new pending edits (`VersionMerge`, `MergeOfVersions`,
+`VersionDifference`, all internal). A live EMF model knows its structure, and so does a session in the browser with a schema; a neutral client says it with
+`SynchronizationController.withStructure`. **Added to the published API:** that, `Merger.withStructure` and `mergingOperations`, `StructureFacts`, and
+`ConflictDetector.policy` and `looksOnlyAtProperties`. Nothing was removed.
+
+**Behavior that changed**, in the note's §9: keeping mine brings back what the other side deleted; a cut and paste takes the other user's edit along; a
+change that loses gives the base value back; undo of an edit from before a merge is a new edit. Two tests said otherwise and were changed:
+`aCutAndPasteIsAMoveAndTakesAnotherUsersEditAlong` and `anElementTheyDeletedIsListedAndKeepingMineBringsItBack`.
+
+**Checked** by `EveryMergeOfASmallModelTest`: every merge of small models, 21,242,764 in the complete run and a sample at each build. By the torture
+harness, which now runs the new merge, and by 120 merges replayed in the browser's engine (`parity/versions`, in `run-parity-conflicts.mjs`).
+
+**Found by torture, not by the exhaustive check:** clients differed in the order of a map's entries. An edit cannot say where an entry goes, and
+taking one entry out and in again counts as no edit on the way to the server. The exhaustive check had been told to ignore that order; it now
+compares it.
+
+**Still merging edits**, so the repair passes stay: projects of unknown structure, custom `ReservationContributor`s and strategies, `uniqueKey` features, and
+maps that may contain elements.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 80 ledger entries ago.

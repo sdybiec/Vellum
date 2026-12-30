@@ -339,7 +339,7 @@
         </div>
         <div class="note">
           <div class="top"><span class="name"><a href="../merging-states-instead-of-edits.md">Merging states instead of edits</a></span><span class="src">merging-states-instead-of-edits.md</span> <span class="v prop">partly built</span></div>
-          <p><strong>A proposal.</strong> Vellum merges two users&rsquo; edits and corrects the kept ones until they fit; EMFStore 2 compares three versions of the model and records what the result changed. Why the first keeps producing bugs, what the second would cost, and a comparison in tests before deciding.</p>
+          <p>Vellum merged two users&rsquo; edits and corrected the kept ones until they fit; EMFStore 2 compares three versions of the model and records what the result changed. <strong>Built:</strong> the merge of versions, wherever the model&rsquo;s structure is known, checked on every merge of small models. <strong>Not built:</strong> removing the merge of edits, which projects without a schema and custom conflict rules still use.</p>
         </div>
         <div class="note">
           <div class="top"><span class="name"><a href="../server-metamodel-understanding.md">How far the server should understand the metamodel</a></span><span class="src">server-metamodel-understanding.md</span> <span class="v prop">not built</span></div>

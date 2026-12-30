@@ -10,8 +10,13 @@
  * This is the surface the browser `WorkspaceHost` / `WorkspaceFacade` `conflicts` / `resolve` verbs expose; here we
  * assert the engine behind them, byte-for-byte, with no TS build.
  *
+ * It then replays the merges that `VersionMergeParityFixturesTest` wrote. With a schema a session compares versions
+ * (`VersionMerge`) and not operations, which no other corpus reaches; the merged project and the new pending edits have
+ * to be the JVM's to the byte.
+ *
  *   node vellum-engine-mergecore/parity/run-parity-conflicts.mjs
  */
+import { readFileSync } from "node:fs";
 import { loadMergeCoreBundle } from "./load-bundle.mjs";
 
 const BASE = {
@@ -76,6 +81,27 @@ check("inbox cleared after resolve", JSON.parse(session.conflicts()).length === 
 // 4. resolve with nothing pending is a clean no-op.
 const noop = JSON.parse(session.resolve("PreferLocal"));
 check("resolve with an empty inbox is UP_TO_DATE", noop.status === "UP_TO_DATE");
+
+// 5. The merge of versions agrees with the JVM on every merge of its corpus.
+const corpus = JSON.parse(
+  readFileSync(new URL("../../vellum-client-web/parity/versions/merges.json", import.meta.url), "utf8"),
+);
+check("the corpus of version merges asks in some and not in others",
+  corpus.merges.some((m) => m.decisions > 0) && corpus.merges.some((m) => m.decisions === 0));
+const differing = corpus.merges.flatMap((m, i) => {
+  const s = bundle.openSession(JSON.stringify(m.base), "versions", "v0");
+  s.useSchema(JSON.stringify(corpus.schema));
+  s.recordAll(JSON.stringify(m.local));
+  const got = JSON.parse(s.applyIncoming(JSON.stringify(m.incoming), m.policy, "v1"));
+  const same =
+    got.status === "MERGED" &&
+    got.decisionCount === m.decisions &&
+    JSON.stringify(got.mergedProject) === JSON.stringify(m.project) &&
+    JSON.stringify(got.mergedPending) === JSON.stringify(m.pending);
+  return same ? [] : [i];
+});
+check(`${corpus.merges.length} merges of versions agree with the JVM (differing: ${differing.join(", ") || "none"})`,
+  differing.length === 0);
 
 console.log("=== conflict/resolve parity ===");
 let failed = 0;

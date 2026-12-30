@@ -2,7 +2,7 @@ package com.humanfactor.emf.repository.model;
 
 /**
  * What each reference of a metamodel is, as a merge of three versions needs to know it
- * ({@link com.humanfactor.emf.repository.merge.VersionMerge}). A live EMF model answers from its {@code EClass}, and a
+ * ({@link com.humanfactor.emf.repository.merge.Merger#withStructure}). A live EMF model answers from its {@code EClass}, and a
  * project's conformance schema for a plain project.
  */
 public interface StructureFacts {
