@@ -203,15 +203,18 @@ class SubtreeOpsThroughEveryReaderTest {
                 // "the reader narrowed per element" and not merely "the round trip survived" — the round trip is
                 // DeleteVsDeleteConvergesTest's subject, and a probe that restates it would go red and green with
                 // it while adding no information.
-                InMemoryProject workspace = seeded();
-                subtreeDelete().apply(workspace);
-                MergeResult merged = new Merger().merge(workspace, List.of(subtreeDelete()),
-                        List.of(deleteTheChild()), new PreferLocalPolicy());
-                int redundant = deletesNaming(merged.mergedPending(), CHILD);
-                if (redundant != 0) {
-                    fail("the merge kept " + redundant + " operation(s) still deleting `child` after the incoming "
-                            + "span deleted it — the strip tested `deletedByIncoming.contains(modelElementId())`, "
-                            + "and that id is `parent`, so the whole subtree operation survived intact");
+                // Both merges: of versions, which these elements without references get, and of operations.
+                for (Merger merger : List.of(new Merger(), new Merger().mergingOperations())) {
+                    InMemoryProject workspace = seeded();
+                    subtreeDelete().apply(workspace);
+                    MergeResult merged = merger.merge(workspace, List.of(subtreeDelete()),
+                            List.of(deleteTheChild()), new PreferLocalPolicy());
+                    int redundant = deletesNaming(merged.mergedPending(), CHILD);
+                    if (redundant != 0) {
+                        fail("the merge kept " + redundant + " operation(s) still deleting `child` after the incoming "
+                                + "span deleted it — the strip tested `deletedByIncoming.contains(modelElementId())`, "
+                                + "and that id is `parent`, so the whole subtree operation survived intact");
+                    }
                 }
             }),
 

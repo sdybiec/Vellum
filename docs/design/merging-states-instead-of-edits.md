@@ -185,7 +185,7 @@ records the opposite.
 
 **What still merges edits:**
 
-- a neutral project that nobody told its structure (`SynchronizationController.withStructure`, or the browser without a schema);
+- a neutral project that nobody told its structure (`SynchronizationController.withStructure`, or the browser without a schema), if what the merge touches has references;
 - an application's own `ReservationContributor` or conflict strategy, and a feature with `uniqueKey`;
 - a merge that touches a containing reference between types the schema does not know, or a map or feature map that may contain elements.
 
