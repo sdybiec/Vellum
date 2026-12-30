@@ -216,4 +216,4 @@ end.
 
 The high ends have deletions, or all books on one shelf.
 
-**Not done:** removing the merge of edits, which waits for the list above. Speed on a live EMF model and in the browser was not measured.
+**Not done:** removing the merge of edits, which waits for the list above. One of its passes is gone: `stripRedundantDeletes`, which another had come to cover. Speed on a live EMF model and in the browser was not measured.

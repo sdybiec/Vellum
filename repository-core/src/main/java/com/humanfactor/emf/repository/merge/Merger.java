@@ -260,12 +260,11 @@ public final class Merger {
         // Phase 2: rerecord — rewind local, apply the raw incoming span (reproduces head), re-apply kept local, then
         // any synthesized (Tier C) ops. The applied span is incomingApply, not the canonized detection view.
         //
-        // Which elements exist before and after the incoming span is read from the overlay, which knows what it has
-        // changed, rather than by listing every element twice: on a large model those two lists were a third of the
+        // Which elements exist after the incoming span is read from the overlay, which knows what it has
+        // changed, rather than by listing every element: on a large model such lists were a third of the
         // merge's own time and did not depend on the size of the edit (design ledger, 2026-12-10).
         Replay replay = replay(workspace, local, kept, incomingApply);
         OverlayProject.Presence afterIncoming = replay.afterIncoming();
-        Set<ModelElementId> deletedByIncoming = replay.deletedByIncoming();
         List<AbstractOperation> rerecorded = replay.rerecorded();
         for (AbstractOperation op : synthesized) {
             op.apply(workspace);
@@ -297,10 +296,7 @@ public final class Merger {
         // reparent it fed was kept, and on replay the reparent had nothing to move.
         Live live = new Live(afterIncoming);
         for (AbstractOperation op : rerecorded) {
-            AbstractOperation stripped = stripRedundantDeletes(op, deletedByIncoming);
-            if (stripped != null) {
-                stripped = dropEditsOfAbsentOwners(stripped, live);
-            }
+            AbstractOperation stripped = dropEditsOfAbsentOwners(op, live);
             if (stripped != null) {
                 mergedPending.add(stripped);
             }
@@ -311,17 +307,15 @@ public final class Merger {
     }
 
     /**
-     * What replaying the kept edits over the incoming span produced: the edits as re-recorded, which elements were present
-     * when they were replayed, and which the incoming span had deleted, net of any it re-created.
+     * What replaying the kept edits over the incoming span produced: the edits as re-recorded, and which elements were
+     * present when they were replayed.
      */
-    private record Replay(List<AbstractOperation> rerecorded, OverlayProject.Presence afterIncoming,
-                          Set<ModelElementId> deletedByIncoming) {}
+    private record Replay(List<AbstractOperation> rerecorded, OverlayProject.Presence afterIncoming) {}
 
     /** Rewinds {@code local} on {@code workspace}, applies the raw incoming span and re-applies {@code kept} over it. */
     private static Replay replay(OverlayProject workspace, List<AbstractOperation> local, List<AbstractOperation> kept,
                                  List<AbstractOperation> incomingApply) {
         rewind(local, workspace);
-        OverlayProject.Presence beforeIncoming = workspace.presence();
         for (AbstractOperation op : incomingApply) {
             op.apply(workspace);
         }
@@ -342,7 +336,7 @@ public final class Merger {
                 rerecorded.add(MergeRerecord.normalizeAndApply(release, workspace));
             }
         }
-        return new Replay(rerecorded, afterIncoming, beforeIncoming.goneBy(afterIncoming));
+        return new Replay(rerecorded, afterIncoming);
     }
 
     /**
@@ -493,8 +487,9 @@ public final class Merger {
             if (!cd.isDelete() || there.size() == cd.elements().size()) {
                 return op;
             }
-            // A delete of what is not there: the edit that created it was rejected and this one was not. It removed
-            // nothing here, and the server refuses a delete that names an element it does not have.
+            // A delete of what is not there: the incoming span deleted it, or the edit that created it was rejected and
+            // this one was not. It removed nothing here, and the server refuses a delete that names an element it does
+            // not have. Per element: one side may delete a subtree and the other only a member of it.
             return there.isEmpty() ? null : new CreateDeleteOperation(there, true);
         }
         if (op instanceof FeatureOperation feature && !live.contains(feature.modelElementId())) {
@@ -583,49 +578,6 @@ public final class Merger {
         }
         return op;
     }
-
-    /**
-     * Drops any delete of an element the incoming span already deleted, descending into composites (a well-behaved
-     * delete is recorded as a composite of inbound-reference scrubs plus the delete, so the redundant delete can be
-     * nested). Returns the operation unchanged, a composite with the redundant deletes removed, or {@code null} to
-     * drop it entirely. The delete already applied as a no-op on the merged workspace (the element was gone), so
-     * dropping it from pending keeps workspace == head-after-mergedPending while making the package server-valid.
-     */
-    private static AbstractOperation stripRedundantDeletes(AbstractOperation op, Set<ModelElementId> deletedByIncoming) {
-        if (op instanceof CreateDeleteOperation cd && cd.isDelete()) {
-            // Per ELEMENT, not per operation. This tested deletedByIncoming.contains(cd.modelElementId()) — the
-            // head — so a delete was dropped only when its FIRST element had already gone. Two actors deleting
-            // exactly the same thing were fine; one deleting a subtree while the other deleted a member of it was
-            // not: the head survived the test, the whole operation was kept, and the re-commit named a child the
-            // incoming span had already removed. `delete of unknown element: child`, and per Canonization's own
-            // javadoc that refusal strands every other edit in the batch.
-            //
-            // Narrowing is sound for the same reason dropping was: every element removed here is one head has
-            // already lost, so deleting it again is a no-op there. workspace == head-after-mergedPending holds.
-            List<ModelElement> stillPresent = new ArrayList<>();
-            for (ModelElement element : cd.elements()) {
-                if (!deletedByIncoming.contains(element.id())) {
-                    stillPresent.add(element);
-                }
-            }
-            if (stillPresent.isEmpty()) {
-                return null;
-            }
-            return stillPresent.size() == cd.elements().size() ? op : new CreateDeleteOperation(stillPresent, true);
-        }
-        if (op instanceof CompositeOperation composite) {
-            List<AbstractOperation> kept = new ArrayList<>();
-            for (AbstractOperation sub : composite.subOperations()) {
-                AbstractOperation stripped = stripRedundantDeletes(sub, deletedByIncoming);
-                if (stripped != null) {
-                    kept.add(stripped);
-                }
-            }
-            return kept.isEmpty() ? null : new CompositeOperation(kept);
-        }
-        return op;
-    }
-
 
     /** Groups hard conflicts into decisions (connected components of the conflict graph), stamped with commit times. */
     private List<Decision> buildDecisions(ConflictResult conflicts, List<AbstractOperation> local,

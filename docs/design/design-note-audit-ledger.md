@@ -50440,8 +50440,9 @@ harness, where every other client now merges versions and the rest operations (`
 taking one entry out and in again counts as no edit on the way to the server. The exhaustive check had been told to ignore that order; it now
 compares it.
 
-**Falsifications.** The 18 rows about merging and conflicts were replayed. 17 went red. `merge-strip-narrows-per-element` stayed green, because its test had
-come to use the new merge; it now asks both merges, and is red again.
+**Falsifications.** The 18 rows about merging and conflicts were replayed. 17 went red. `merge-strip-narrows-per-element` stayed green, and does
+on `main` too: since the fixes for deleted elements, `dropEditsOfAbsentOwners` narrows a delete as well. So `stripRedundantDeletes` is gone, the row names the line
+that does it now, and its test asks both merges.
 
 **Still merging edits**, so the repair passes stay: projects of unknown structure, custom `ReservationContributor`s and strategies, `uniqueKey` features, and
 maps that may contain elements.

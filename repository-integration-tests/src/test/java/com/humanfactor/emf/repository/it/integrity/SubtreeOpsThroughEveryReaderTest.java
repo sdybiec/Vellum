@@ -69,7 +69,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  *
  * <p>That limitation is not hypothetical: it has already been paid once. The roster shipped with five readers,
  * and {@code DeleteVsDeleteConvergesTest} — written afterwards to pin an unrelated contract, that two deletes of
- * the same element converge — found two more, {@code Merger.stripRedundantDeletes} and
+ * the same element converge — found two more, {@code Merger.dropEditsOfAbsentOwners} and
  * {@code Canonization.dropRedundantDeletes}, both head-only. Neither was on this list, so this test was green
  * throughout. What located them was following one contract end to end rather than enumerating call sites, which
  * is the search this roster cannot perform on itself. They are entries six and seven now; the count is evidence
@@ -196,7 +196,7 @@ class SubtreeOpsThroughEveryReaderTest {
                 }
             }),
 
-            new Reader("Merger.stripRedundantDeletes — a partly-redundant subtree delete must narrow", () -> {
+            new Reader("Merger.dropEditsOfAbsentOwners — a partly-redundant subtree delete must narrow", () -> {
                 // The two sides overlap only PARTLY: local deletes the whole subtree, incoming deletes the child
                 // alone. Keeping the local operation whole re-deletes `child`, which head has already lost.
                 // Asserted on the merged operations themselves rather than on the server's refusal, so this says
@@ -212,8 +212,8 @@ class SubtreeOpsThroughEveryReaderTest {
                     int redundant = deletesNaming(merged.mergedPending(), CHILD);
                     if (redundant != 0) {
                         fail("the merge kept " + redundant + " operation(s) still deleting `child` after the incoming "
-                                + "span deleted it — the strip tested `deletedByIncoming.contains(modelElementId())`, "
-                                + "and that id is `parent`, so the whole subtree operation survived intact");
+                                + "span deleted it — `parent` is still there, and the whole subtree operation was kept "
+                                + "for it");
                     }
                 }
             }),
