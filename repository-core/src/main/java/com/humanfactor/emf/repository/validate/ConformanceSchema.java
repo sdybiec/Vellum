@@ -2,6 +2,7 @@ package com.humanfactor.emf.repository.validate;
 
 import com.humanfactor.emf.repository.model.ContainmentFacts;
 import com.humanfactor.emf.repository.model.KeyFacts;
+import com.humanfactor.emf.repository.model.StructureFacts;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -47,7 +48,7 @@ import java.util.Set;
  * by one validator. {@link ConformanceSchemaCodec} moves it over the wire, and the fields are what the rules
  * consult — no more, so that a rule and its input cannot drift apart.
  */
-public final class ConformanceSchema implements ContainmentFacts, KeyFacts {
+public final class ConformanceSchema implements ContainmentFacts, KeyFacts, StructureFacts {
 
     /** What kind of thing a feature holds, which decides which of a {@code ModelElement}'s four stores it is in. */
     public enum FeatureKind {
@@ -235,6 +236,52 @@ public final class ConformanceSchema implements ContainmentFacts, KeyFacts {
             }
         }
         return false;
+    }
+
+    private Feature reference(String type, String feature) {
+        SchemaClass declared = classes.get(type);
+        for (Feature f : declared == null ? List.<Feature>of() : declared.checkedFeatures()) {
+            if (f.name().equals(feature)) {
+                return f;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public Role role(String type, String feature) {
+        Feature f = ambiguous.contains(type) ? null : reference(type, feature);
+        if (f == null || f.kind() != FeatureKind.REFERENCE) {
+            return Role.UNSUPPORTED;
+        }
+        if (f.containment()) {
+            return f.many() ? Role.CONTAINS_MANY : Role.CONTAINS_ONE;
+        }
+        if (f.opposite() == null) {
+            return f.many() ? Role.MANY : Role.ONE;
+        }
+        Feature other = f.referenceType() == null ? null : reference(f.referenceType(), f.opposite());
+        return other == null || other.referenceType() == null ? Role.UNSUPPORTED
+                : StructureFacts.ofPair(f.many(), other.many(), other.referenceType() + "." + feature,
+                        f.referenceType() + "." + f.opposite());
+    }
+
+    @Override
+    public String opposite(String type, String feature) {
+        Feature f = reference(type, feature);
+        return f == null ? null : f.opposite();
+    }
+
+    @Override
+    public boolean followsAlone(String type, String feature) {
+        Feature f = reference(type, feature);
+        return f != null && !f.many();
+    }
+
+    /** This schema records whether a map or feature map contains nothing it holds only for some, so it says yes. */
+    @Override
+    public boolean containsInMap(String type, String feature) {
+        return true;
     }
 
     @Override

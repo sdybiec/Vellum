@@ -67,7 +67,12 @@ public final class VersionMerge {
      * @param feature the feature, or {@code null} for whether the element exists and for its place
      * @param member the map key or the list member, or {@code null} for the other kinds
      */
-    public record Slot(What what, ModelElementId element, String feature, Object member) { }
+    public record Slot(What what, ModelElementId element, String feature, Object member) {
+        /** Without the number that tells equal values of one list apart. */
+        Slot plain() {
+            return member instanceof Nth nth ? new Slot(what, element, feature, nth.value()) : this;
+        }
+    }
 
     /** The second and later of equal values in one list, so that each counts. */
     record Nth(Object value, int n) { }
@@ -407,18 +412,25 @@ public final class VersionMerge {
     // --- decided together -------------------------------------------------------
 
     private void joinCommands(Side side, Collection<Set<Slot>> commands) {
+        if (commands.isEmpty()) {
+            return;
+        }
+        Map<Slot, List<Change>> bySlot = new HashMap<>();
+        for (Change change : joined.keySet()) {
+            // What a command made is no part of the choice: losing the rest is no reason to lose that.
+            if (change.side() == side && !createdBy(side, change.slot().element())) {
+                bySlot.computeIfAbsent(change.slot().plain(), s -> new ArrayList<>()).add(change);
+            }
+        }
         for (Set<Slot> command : commands) {
             Change first = null;
             for (Slot slot : command) {
-                Change change = new Change(side, slot);
-                // What a command made is no part of the choice: losing the rest is no reason to lose that.
-                if (!joined.containsKey(change) || createdBy(side, slot.element())) {
-                    continue;
-                }
-                if (first == null) {
-                    first = change;
-                } else {
-                    join(first, change);
+                for (Change change : bySlot.getOrDefault(slot, List.of())) {
+                    if (first == null) {
+                        first = change;
+                    } else {
+                        join(first, change);
+                    }
                 }
             }
         }
@@ -500,7 +512,8 @@ public final class VersionMerge {
 
     /**
      * Joins a change with the other side's deletion of the element it changes, and of all that held it, if that side
-     * deleted them. An element put into a deleted one, or into something new inside one, needs that too.
+     * deleted them. An element put into a deleted one, or into something new inside one, needs that too, and so does a new
+     * link to a deleted one: dropping it would lose an edit nobody was asked about.
      */
     private boolean needsWhatTheyDeleted(Change change) {
         Slot slot = change.slot();
@@ -509,9 +522,18 @@ public final class VersionMerge {
         if (slot.what() == What.ORDER && follows(slot)) {
             return false; // it changes with other elements' links, which is no reason to keep this one
         }
+        boolean found = false;
+        boolean isLink = slot.what() != What.ORDER && slot.what() != What.PLACE;
+        Object value = isLink ? version.value(slot) : null;
+        for (ModelElementId target : targets(slot, value)) {
+            found |= needsWithWhatHeldIt(change, target);
+        }
+        if (isLink && value == null && facts.opposite(type(at), slot.feature()) != null) {
+            return found; // a removed link of a pair is gone either way
+        }
         if (!deletedBy(change.side().other(), at)) {
             if (slot.what() != What.PLACE || version.place(at) == null) {
-                return false;
+                return found;
             }
             at = version.place(at).container();
             Set<ModelElementId> seen = new HashSet<>();
@@ -519,6 +541,30 @@ public final class VersionMerge {
                 at = version.place(at) == null ? null : version.place(at).container();
             }
         }
+        return found | needsWithWhatHeldIt(change, at);
+    }
+
+    /** What a link leads to, or a map entry: its value, and its key. */
+    private static List<ModelElementId> targets(Slot slot, Object value) {
+        List<ModelElementId> targets = new ArrayList<>();
+        if (value == null) {
+            return targets;
+        }
+        for (Object each : List.of(value, slot.member() == null ? "" : withoutNumber(slot.member()))) {
+            if (each instanceof ModelElementId id) {
+                targets.add(id);
+            } else if (each instanceof MapValue cell && cell.isReference()) {
+                targets.add(cell.reference());
+            } else if (each instanceof FeatureMapEntry entry && entry.isReference()) {
+                targets.add(entry.value().reference());
+            }
+        }
+        return targets;
+    }
+
+    private boolean needsWithWhatHeldIt(Change change, ModelElementId needed) {
+        Version version = version(change.side());
+        ModelElementId at = needed;
         boolean found = false;
         while (at != null && deletedBy(change.side().other(), at)) {
             join(change, new Change(change.side().other(), new Slot(What.EXISTS, at, null, null)));

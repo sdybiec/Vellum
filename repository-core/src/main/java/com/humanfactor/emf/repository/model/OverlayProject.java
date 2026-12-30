@@ -250,6 +250,11 @@ public final class OverlayProject implements Project {
         return keys == KeyFacts.NONE ? base.keyFacts() : keys;
     }
 
+    @Override
+    public StructureFacts structureFacts() {
+        return base.structureFacts();
+    }
+
     /**
      * Whether making {@code child} a content of {@code newParent} would put it inside itself, on the overlay's state:
      * walks up from the new parent through the elements that hold each one through a containment feature.

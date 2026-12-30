@@ -7,6 +7,8 @@ import com.humanfactor.emf.repository.conflict.FineGrainedConflictStrategy;
 import com.humanfactor.emf.repository.conflict.Severity;
 import com.humanfactor.emf.repository.model.ContainmentFacts;
 import com.humanfactor.emf.repository.model.KeyFacts;
+import com.humanfactor.emf.repository.model.StructureFacts;
+import com.humanfactor.emf.repository.conflict.FeatureConflictPolicy;
 import com.humanfactor.emf.repository.model.InMemoryProject;
 import com.humanfactor.emf.repository.model.MapValue;
 import com.humanfactor.emf.repository.model.FeatureMapEntry;
@@ -85,19 +87,23 @@ public final class Merger {
     /** Which features contain, for a workspace that cannot say itself; see {@link #withContainment}. */
     private final ContainmentFacts containment;
     private final KeyFacts keys;
+    /** What references are; NONE to ask the project, null to merge operations whatever they are. */
+    private final StructureFacts structure;
 
     public Merger() {
         this(new ConflictDetector(new FineGrainedConflictStrategy()));
     }
 
     public Merger(ConflictDetector detector) {
-        this(detector, ContainmentFacts.NONE, KeyFacts.NONE);
+        this(detector, ContainmentFacts.NONE, KeyFacts.NONE, StructureFacts.NONE);
     }
 
-    private Merger(ConflictDetector detector, ContainmentFacts containment, KeyFacts keys) {
+    private Merger(ConflictDetector detector, ContainmentFacts containment, KeyFacts keys,
+                   StructureFacts structure) {
         this.detector = detector;
         this.containment = containment;
         this.keys = keys;
+        this.structure = structure;
     }
 
     /**
@@ -107,7 +113,7 @@ public final class Merger {
      * is already head, so the local one gives way. Pass the project's conformance schema.
      */
     public Merger withContainment(ContainmentFacts facts) {
-        return new Merger(detector, facts == null ? ContainmentFacts.NONE : facts, keys);
+        return new Merger(detector, facts == null ? ContainmentFacts.NONE : facts, keys, structure);
     }
 
     /**
@@ -116,7 +122,25 @@ public final class Merger {
      * so itself and needs no telling; pass the project's conformance schema for a plain one.
      */
     public Merger withKeys(KeyFacts facts) {
-        return new Merger(detector, containment, facts == null ? KeyFacts.NONE : facts);
+        return new Merger(detector, containment, facts == null ? KeyFacts.NONE : facts, structure);
+    }
+
+    /**
+     * This merger, told what the project's references are, for one that cannot say so itself; a live EMF model can, and
+     * needs no telling. A merger that knows compares the versions that the two sides' operations lead to
+     * ({@link VersionMerge}), and not the operations.
+     *
+     * <p>It still merges operations where a merge of versions has no rule: for what the facts do not know, for a pair
+     * that is its own opposite, for elements that a map or feature map contains, for a list that a
+     * {@link FeatureConflictPolicy} gives a key, and for a detector with a strategy or reservations of the application's.
+     */
+    public Merger withStructure(StructureFacts facts) {
+        return new Merger(detector, containment, keys, facts == null ? StructureFacts.NONE : facts);
+    }
+
+    /** This merger, always merging operations, as Vellum did up to 1.10. */
+    public Merger mergingOperations() {
+        return new Merger(detector, containment, keys, null);
     }
 
     public MergeResult merge(Project workspace, List<AbstractOperation> local,
@@ -175,6 +199,24 @@ public final class Merger {
         HeadlessMergePolicy domainPolicy = settings.map(ProjectSettings::joinKinds).filter(j -> !j.isEmpty())
                 .<HeadlessMergePolicy>map(j -> new JoinMergePolicy(featureJoins(j), policy))
                 .orElse(policy);
+
+        if (structure != null && detector.looksOnlyAtProperties()) {
+            StructureFacts facts = structure == StructureFacts.NONE ? workspace.structureFacts() : structure;
+            MergeOfVersions versions = facts == StructureFacts.NONE ? null
+                    : new MergeOfVersions(workspace, facts, local, incomingApply);
+            if (versions != null && versions.isSupported(detector.policy())) {
+                return versions.merge(local, incoming, incomingApply, localCommitTime,
+                        incomingCommitTime, decision -> {
+                    if (!touchesSettings(decision)) {
+                        return domainPolicy.resolve(decision);
+                    }
+                    if (!policy.asksAPerson()) {
+                        throw new MergeAbortedException("a person has to decide about the project's settings");
+                    }
+                    return policy.resolve(decision);
+                });
+            }
+        }
 
         ConflictResult conflicts = withDuplicatesOfTheMerge(detector.detect(incoming, local), workspace, local,
                 incoming, incomingApply);

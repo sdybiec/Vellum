@@ -155,7 +155,7 @@ public final class OverlayDiff {
     }
 
     /** Equal as elements, and with every keyed map's entries in the same order, which element equality ignores. */
-    static boolean sameContent(ModelElement want, ModelElement have) {
+    public static boolean sameContent(ModelElement want, ModelElement have) {
         ModelElement a = want.deepCopy();
         ModelElement b = have.deepCopy();
         if (!a.equals(b)) {

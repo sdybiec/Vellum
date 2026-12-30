@@ -238,7 +238,7 @@ public final class WorkspaceSession {
     }
     com.humanfactor.emf.repository.validate.ConformanceSchema schema =
         com.humanfactor.emf.repository.validate.ConformanceSchemaCodec.decode(schemaJson);
-    merger = new Merger().withContainment(schema).withKeys(schema);
+    merger = new Merger().withContainment(schema).withKeys(schema).withStructure(schema);
   }
 
   /** A reconcile reply: status, decision count, the pending batch and, unless omitted, the whole merged project. */

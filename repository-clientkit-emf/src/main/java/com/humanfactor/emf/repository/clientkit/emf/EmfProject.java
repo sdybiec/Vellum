@@ -776,6 +776,11 @@ public final class EmfProject implements Project {
         return f instanceof EReference reference && reference.isContainment();
     }
 
+    @Override
+    public com.humanfactor.emf.repository.model.StructureFacts structureFacts() {
+        return new EmfStructure(type -> EmfTypes.resolve(resource.getResourceSet(), metamodel, type));
+    }
+
     /** The lists whose {@code eKeys} a merge asks about: every one, unless {@link #askAboutDuplicatesIn} chose. */
     @Override
     public KeyFacts keyFacts() {

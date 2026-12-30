@@ -229,7 +229,45 @@ class EveryMergeOfASmallModelTest {
         if (lost != null) {
             return lost;
         }
-        return edits(theirs, merged);
+        String edits = edits(theirs, merged);
+        return edits != null ? edits : throughTheMerger(base, mine, theirs, winner, merged);
+    }
+
+    /** {@link Merger}, given the same versions as operations on a larger model, comes to the same result. */
+    private static String throughTheMerger(InMemoryProject base, InMemoryProject mine, InMemoryProject theirs, Side winner,
+                                           InMemoryProject merged) {
+        Project workspace = withMore(mine);
+        MergeResult result = new Merger().withStructure(FACTS).merge(workspace, single(base, mine), single(base, theirs),
+                decision -> winner == Side.MINE ? MergeChoice.ACCEPT_LOCAL : MergeChoice.ACCEPT_INCOMING);
+        if (!same(workspace, withMore(merged))) {
+            return "the merger comes to another result";
+        }
+        Project landed = withMore(theirs);
+        result.mergedPending().forEach(edit -> edit.apply(landed));
+        return same(landed, workspace) ? null : "the merger's edits lead elsewhere";
+    }
+
+    /** With a shelf and books that no edit touches. */
+    private static Project withMore(InMemoryProject project) {
+        InMemoryProject more = (InMemoryProject) project.copy();
+        for (String each : List.of("far", "far1", "far2")) {
+            more.addElement(ModelElement.create(id(each), "Any"));
+        }
+        more.element(id("far")).references(BOOKS).addAll(List.of(id("far1"), id("far2")));
+        link(more, "far1", CITES, "far2", CITED_BY);
+        return more;
+    }
+
+    /** The edits that lead from one version to another, none of them a command, whose parts would stand or fall together. */
+    private static List<AbstractOperation> single(Project from, Project to) {
+        Set<ModelElementId> all = new LinkedHashSet<>();
+        from.elementIds().forEach(all::add);
+        to.elementIds().forEach(all::add);
+        List<AbstractOperation> edits = new ArrayList<>();
+        for (AbstractOperation edit : VersionDifference.between(from, to, all, FACTS)) {
+            edits.addAll(edit instanceof CompositeOperation command ? command.subOperationsStar() : List.of(edit));
+        }
+        return edits;
     }
 
     /** A change that only one side made, or both alike, is in the result, unless a question took it or it cannot be. */

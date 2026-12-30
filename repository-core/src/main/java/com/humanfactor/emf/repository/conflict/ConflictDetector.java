@@ -126,7 +126,16 @@ public final class ConflictDetector {
     }
 
     /** The per-feature policy the built-in claims are made under, so that they agree with the strategy's grading. */
-    private FeatureConflictPolicy policy() {
+    /**
+     * Whether this detector's rules are only those that a merge of versions has too. An application's own strategy or
+     * reservations look at operations, which such a merge does not see.
+     */
+    public boolean looksOnlyAtProperties() {
+        return reservations.isEmpty() && config.strategy() instanceof FineGrainedConflictStrategy;
+    }
+
+    /** What it was told about features. */
+    public FeatureConflictPolicy policy() {
         if (candidatePolicy != null) {
             return candidatePolicy;
         }

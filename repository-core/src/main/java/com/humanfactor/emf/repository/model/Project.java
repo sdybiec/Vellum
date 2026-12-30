@@ -81,6 +81,14 @@ public interface Project {
     }
 
     /**
+     * What this model's references are, by its own metamodel; {@link StructureFacts#NONE} for a neutral project, whose
+     * merge is told by the project's schema instead.
+     */
+    default StructureFacts structureFacts() {
+        return StructureFacts.NONE;
+    }
+
+    /**
      * Whether moving {@code child} under {@code newParent} would put it inside itself — the parent is the child or
      * lies in its subtree — in a model that <b>cannot hold a containment cycle</b>.
      *

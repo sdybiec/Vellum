@@ -91,15 +91,15 @@ class ADeletedElementComesBackAsItWasTest {
         assertEquals(2, many(shelf(ada, "painting"), "books").size());
     }
 
-    @Test void aPasteOfACutThatWasRejectedIsRejectedToo() {
+    @Test void aCutAndPasteIsAMoveAndTakesAnotherUsersEditAlong() {
         open();
         EObject music = book(ben, "music");
         run(ada, () -> set(book(ada, "music"), "title", "kept"));
         run(ben, () -> many(shelf(ben, "music"), "books").remove(music));
         run(ben, () -> many(shelf(ben, "painting"), "books").add(music));
-        sync("Ada's edit is kept");
+        sync("both are kept");
         assertEquals("kept", get(music, "title"));
-        assertSame(shelf(ben, "music"), music.eContainer());
+        assertSame(shelf(ben, "painting"), music.eContainer());
     }
 
     @Test void anElementInAnotherDocumentStaysThere() {
