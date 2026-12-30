@@ -647,6 +647,9 @@ public final class CommandStackChangeRecorder implements ChangeRecorder, Command
                 EmfProject.observeWriteThrough(space, entry.recorded().reverse());
             }
             commandBuffer.clear(); // the inverses got the model back; they are not an edit to record
+            if (entry.recorded() != null) {
+                inner.undone(entry.recorded());
+            }
             redoable.push(entry);
             return;
         }

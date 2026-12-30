@@ -364,7 +364,7 @@ class AProjectOpensAsSeveralLiveModelsTest {
 
     /** Two clients edit at random and take turns to sync; every client and a fresh checkout hold the same project. */
     @Test void clientsThatEditAtRandomConverge() {
-        for (int seed = 0; seed < 60; seed++) {
+        for (int seed = 0; seed < 200; seed++) {
             service = new RepositoryService(new InMemoryPersistenceProvider());
             twoModels();
             Map<Resource, VellumCommandStack> stacks = new HashMap<>();
@@ -374,7 +374,7 @@ class AProjectOpensAsSeveralLiveModelsTest {
                 String at = "seed " + seed + " round " + round;
                 for (EmfWorkspaceProject client : clients) {
                     for (int i = random.nextInt(5); i > 0; i--) {
-                        editAtRandom(client, stacks, random, client == clients.get(0), at);
+                        editAtRandom(client, stacks, random, at);
                     }
                     wellFormed(client, at);
                 }
@@ -395,7 +395,7 @@ class AProjectOpensAsSeveralLiveModelsTest {
     }
 
     private void editAtRandom(EmfWorkspaceProject client, Map<Resource, VellumCommandStack> stacks, Random random,
-                              boolean mayDeleteModels, String at) {
+                              String at) {
         List<EmfWorkspaceModel> models = client.models().stream().filter(m -> m.root() != null).toList();
         if (models.isEmpty()) {
             return;
@@ -418,10 +418,8 @@ class AProjectOpensAsSeveralLiveModelsTest {
                 }
             }
             case 2 -> {
-                // Between books that came with their models: undoing the command that created a book would delete it with
-                // links to it left, which a merge does not handle for a project of one model either.
-                List<EObject> targets = books(other).stream().filter(b -> cameWithItsModel(client, b)).toList();
-                if (book != null && cameWithItsModel(client, book) && !targets.isEmpty()) {
+                List<EObject> targets = List.copyOf(books(other));
+                if (book != null && !targets.isEmpty()) {
                     EObject target = targets.get(random.nextInt(targets.size()));
                     stack.execute(command(client, () -> cites(book).add(target)));
                 }
@@ -443,8 +441,7 @@ class AProjectOpensAsSeveralLiveModelsTest {
             case 5 -> client.createModel("", fresh, shelf(fresh), id(fresh + "-shelf"));
             case 6 -> client.directory().rename(one.node(), fresh);
             case 7 -> {
-                // By one user: two who delete a model that one of them has just added to is refused, as with one model.
-                if (models.size() > 1 && mayDeleteModels) {
+                if (models.size() > 1) {
                     stack.execute(command(client, () -> {
                         for (EObject each : books) {
                             cites(each).clear();
@@ -455,19 +452,12 @@ class AProjectOpensAsSeveralLiveModelsTest {
                 }
             }
             default -> {
-                // An undo of an older edit is undoIsForEachModel's: re-creating an element deleted some edits ago while
-                // another user links to it is one more thing a merge does not handle, with one model or several.
-                if (CommandStackChangeRecorder.installedOn(stack).orElseThrow().undoOutcome()
-                        == CommandStackChangeRecorder.UndoOutcome.POP) {
+                if (stack.canUndo()) {
                     stack.undo();
                 }
             }
         }
         wellFormed(client, at);
-    }
-
-    private static boolean cameWithItsModel(EmfWorkspaceProject client, EObject book) {
-        return id(client, book).endsWith("-book");
     }
 
     /** Every resource holds its model's root and nothing else at the top, and knows every element's id. */

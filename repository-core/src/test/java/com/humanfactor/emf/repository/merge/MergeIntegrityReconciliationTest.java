@@ -71,6 +71,26 @@ class MergeIntegrityReconciliationTest {
         assertEquals(workspace, replay, "committing mergedPending onto head must reproduce the local workspace");
     }
 
+    /** The edit that created it conflicts and is rejected; the delete of the whole, made later, does not and is kept. */
+    @Test
+    void aKeptDeleteDoesNotNameAnElementWhoseCreateWasRejected() {
+        ModelElementId note = ModelElementId.fromString("note");
+        ModelElement held = ModelElement.create(note, "Note");
+        List<AbstractOperation> local = new ArrayList<>(List.of(
+                new CompositeOperation(List.of(new CreateDeleteOperation(held, false),
+                        new MultiReferenceOperation(book, "notes", true, 0, List.of(note)))),
+                new CompositeOperation(List.of(new CreateDeleteOperation(
+                        List.of(ModelElement.create(book, "Book"), held), true)))));
+        List<AbstractOperation> incoming = List.of(new CreateDeleteOperation(ModelElement.create(book, "Book"), true));
+        InMemoryProject ws = workspaceWith(local);
+
+        MergeResult r = merger.merge(ws, local, incoming, new PreferIncomingPolicy());
+
+        assertTrue(r.isMerged());
+        assertEquals(List.of(), r.mergedPending(), "nothing is left to delete");
+        assertPendingReproducesWorkspace(incoming, r.mergedPending(), ws);
+    }
+
     @Test
     void deleteVsMultiReferenceScrubsTheDanglingValueUnderPreferLocal() {
         AbstractOperation addRef = new MultiReferenceOperation(book, "tags", true, 0, List.of(author));

@@ -801,12 +801,13 @@ public final class SynchronizationController {
         // an EMF save is, so any edge left naming an absent element is removed here — from the model, inside model
         // work so a recorder does not echo it, and from the batch, recorded like any edit so the durable log carries
         // it. Without this head held the dangling edge, and two live replicas of that head disagreed about it
-        // (design ledger, 2026-12-09). Only the edges to what this batch deleted, and only where they are: the project
+        // (design ledger, 2026-12-09). An item pasted back is the other half: what one of its references names may have
+        // been deleted while it was cut. Only the edges to what this batch deleted or created, and only where they are: the project
         // says which elements refer to those, from an index on a live model, so the whole model is not walked.
-        java.util.Set<ModelElementId> deleted = DanglingEdges.deletedBy(projectSpace.pendingOperations());
-        if (!deleted.isEmpty()) {
+        List<AbstractOperation> batch = projectSpace.pendingOperations();
+        if (DanglingEdges.createsOrDeletes(batch)) {
             projectSpace.runOnModelThread(() -> {
-                for (AbstractOperation scrub : DanglingEdges.scrubEdgesTo(projectSpace.project(), deleted)) {
+                for (AbstractOperation scrub : DanglingEdges.scrubForCommit(projectSpace.project(), batch)) {
                     projectSpace.record(scrub);
                 }
             });

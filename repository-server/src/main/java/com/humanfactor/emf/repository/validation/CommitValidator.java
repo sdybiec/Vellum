@@ -175,6 +175,13 @@ public final class CommitValidator {
                 for (IntroducedEdges.Edge edge : IntroducedEdges.removedBy(op)) {
                     removed.add(edgeKey(fo.modelElementId(), edge));
                 }
+            } else if (op instanceof CreateDeleteOperation cd && cd.isDelete()) {
+                // Pasted and deleted again in one package: its edges go with it.
+                for (ModelElement element : cd.elements()) {
+                    for (IntroducedEdges.Edge edge : IntroducedEdges.of(element)) {
+                        removed.add(edgeKey(element.id(), edge));
+                    }
+                }
             }
         }
     }

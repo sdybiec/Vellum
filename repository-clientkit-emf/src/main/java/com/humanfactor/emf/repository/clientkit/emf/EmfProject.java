@@ -45,7 +45,8 @@ public final class EmfProject implements Project {
     private final EmfElementIds ids;
     private final Map<ModelElementId, EObject> byId = new LinkedHashMap<>();
     /**
-     * Objects removed from this model by id, kept while something may still point at them; see {@link #referrersOf}.
+     * Objects removed from this model by id: something may still point at them ({@link #referrersOf}), and one whose
+     * element comes back is that element again ({@link #reserve}). {@link EmfElementIds} remembers them all anyway.
      * A plain remove (EMF's Cut) leaves other references on the detached object, and {@link #byId} forgets the id, so
      * without this a commit could not find the object its referrers still name.
      */
@@ -299,6 +300,51 @@ public final class EmfProject implements Project {
     }
 
     /**
+     * Whether {@code cut}, an object this project removed, is still only that: in no resource, so not in another
+     * document it was moved to, and under nothing but objects this project removed too, or a command's undo record.
+     *
+     * <p>Such an object comes back itself when its element does, as when a merge rejects the delete. A new object
+     * would be a second one with the same id: a plain remove leaves references to the first, so a list held the id
+     * twice, and the user who cut the first could still paste it.
+     */
+    private boolean isNowhere(EObject cut) {
+        for (EObject up = cut; up != null && !isUndoRecord(up); up = up.eContainer()) {
+            ModelElementId id = ids.known(up);
+            if (id == null || byId.get(id) == up || up != cut && removed.get(id) != up) {
+                return false;
+            }
+        }
+        return cut.eResource() == null;
+    }
+
+    /** An EMF {@code ChangeDescription}, which contains what its command removed; by name, as this kit does not need that bundle. */
+    private static boolean isUndoRecord(EObject eo) {
+        return "http://www.eclipse.org/emf/2003/Change".equals(eo.eClass().getEPackage().getNsURI());
+    }
+
+    /** {@code cut} as a new object of its class would be, out of what contains it; what refers to it one way still does. */
+    private static EObject emptied(EObject cut) {
+        EcoreUtil.remove(cut);
+        for (EStructuralFeature f : cut.eClass().getEAllStructuralFeatures()) {
+            boolean container = f instanceof EReference r && r.isContainer();
+            if (f.isChangeable() && !f.isDerived() && !container && cut.eIsSet(f)) {
+                cut.eUnset(f);
+            }
+        }
+        return cut;
+    }
+
+    /** Points this project's references to {@code cut}, which another document holds now, at {@code back}. */
+    private void takeThePlaceOf(EObject cut, EObject back) {
+        for (EStructuralFeature.Setting setting : List.copyOf(index().getInverseReferences(cut, false))) {
+            ModelElementId owner = ids.known(setting.getEObject());
+            if (owner != null && byId.get(owner) == setting.getEObject() && setting.getEStructuralFeature().isChangeable()) {
+                EcoreUtil.replace(setting, cut, back);
+            }
+        }
+    }
+
+    /**
      * Creates {@code element}'s object, featureless, if this project does not hold it yet; a root until a containment
      * reference re-parents it, unless {@link #deferRoots} has been called. {@link #addElement} then writes its features.
      *
@@ -316,10 +362,14 @@ public final class EmfProject implements Project {
                 throw new IllegalArgumentException("no EClass '" + element.type() + "' reachable from "
                         + metamodel.getNsURI());
             }
-            eo = EcoreUtil.create(eClass);
+            EObject cut = removed.remove(element.id());
+            boolean same = cut != null && cut.eClass() == eClass && isNowhere(cut);
+            eo = same ? emptied(cut) : EcoreUtil.create(eClass);
             ids.give(eo, element.id()); // remembered, so a detach that clears it can be undone; see settle
             byId.put(element.id(), eo);
-            removed.remove(element.id());
+            if (cut != null && !same) {
+                takeThePlaceOf(cut, eo);
+            }
             structuralVersion++; // a new id joined the project
             if (!rootsDeferred) {
                 contentsOf(homeOf(eo)).addUnique(eo); // a root until a containment reference re-parents it; see settle
@@ -655,8 +705,7 @@ public final class EmfProject implements Project {
      * because the target holds the way back — and {@code getInverseReferences} reads them off the target itself. This
      * class once read them off the target as well; a falsification showed the second reading added nothing, and it was
      * removed (design ledger, 2026-12-09). A map entry that refers is reported as the element owning the map.
-     * Targets this model no longer holds are found through {@link #removed}; one nothing refers to any more is
-     * forgotten here.
+     * Targets this model no longer holds are found through {@link #removed}.
      */
     @Override
     public java.util.Set<ModelElementId> referrersOf(java.util.Set<ModelElementId> targets) {
@@ -673,12 +722,8 @@ public final class EmfProject implements Project {
             if (target == null) {
                 continue;
             }
-            int found = referrers.size();
             for (EStructuralFeature.Setting setting : index.getInverseReferences(target, false)) {
                 addOwner(setting.getEObject(), referrers);
-            }
-            if (referrers.size() == found && !byId.containsKey(id)) {
-                removed.remove(id); // nothing points at it any more, so nothing will ask
             }
         }
         return referrers;

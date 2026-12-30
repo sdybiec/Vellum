@@ -90,6 +90,11 @@ public final class NotificationChangeRecorder implements ChangeRecorder {
         this.sink = sink;
     }
 
+    /** Told that an undo of {@code edit} got the model back and recorded nothing. */
+    void undone(AbstractOperation edit) {
+        translator.putBack(edit.involvedModelElements(), resource);
+    }
+
     /**
      * Stops recording the operations this recorder translates until {@link #resume()}. This is how a
      * synchronizing client applies <em>incoming remote</em> changes to its live EMF model without
