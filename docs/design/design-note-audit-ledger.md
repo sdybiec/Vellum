@@ -50482,3 +50482,19 @@ the caller has applied the edit, and the test now does. The merge also replays t
 maps that may contain elements.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 81 ledger entries ago.
+
+## 2026-12-30 — Vellum 1.11.0 prepared: merging versions, branches, several live models
+
+`mvn -Pbump -Dnewversion=1.11.0 validate` moved every stated version from 1.10.0 to 1.11.0, and
+`java tools/ReleaseGate.java --tag v1.11.0` agrees.
+
+**A minor**: additions to the published API only, and the database does not change. It carries PRs #118 to #121. **Users will see
+different merges**, so the notes open with that and list each change of behavior. They ask for the server first, because #119 made the server
+accept a package it refused before.
+
+**Checked before the release**, beside CI and the rehearsal: Bindery's full build, and Regatta Workbench's shared-regatta and timing tests,
+against this version installed locally. The release does not start unless both pass. No local sweep ran on this commit; it changes version strings only.
+
+**What was not measured**: the new merge's speed on live EMF models and in the browser.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 82 ledger entries ago.
