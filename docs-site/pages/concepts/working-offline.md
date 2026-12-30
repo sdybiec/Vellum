@@ -1,7 +1,7 @@
 ---
 drawn_from:
-  docs/Vellum-Specification.md: 40b8e390ff5cc8a7
-  docs/design/the-pending-log.md: a88c634406c26263
+  docs/Vellum-Specification.md: 08bc24fcd0e6afaf
+  docs/design/the-pending-log.md: 4a0d88a0a9f744e4
   docs/design/vellum-offline-client.md: 91049f769b98a577
   docs/design/sync-and-rebase.md: e85b3918a3700de1
 ---
@@ -49,6 +49,8 @@ stateDiagram-v2
   together: the change to the base is recorded before the log moves, and on reopening the workspace keeps whichever
   side the log names. A workspace that cannot tell refuses to open rather than show a base that does not match its
   version.
+- **A merge that waits for its commit is kept whole.** After [merging a branch](conflicts-and-merging.md#merging-a-branch), the
+  pending log holds the changes and the version they came from, written in one step.
 - **Reopening is not a special mode.** The workspace reads the base and the log, replays the pending operations,
   and carries on exactly as before. Nothing downstream knows it recovered.
 
