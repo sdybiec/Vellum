@@ -1503,6 +1503,8 @@ public final class com.humanfactor.emf.repository.merge.DanglingEdges {
   public static boolean deletesSomething(java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
   public static java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation> scrub(com.humanfactor.emf.repository.model.Project);
   public static java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation> scrubEdgesTo(com.humanfactor.emf.repository.model.Project, java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
+  public static boolean createsOrDeletes(java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
+  public static java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation> scrubForCommit(com.humanfactor.emf.repository.model.Project, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
   public static java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> deletedBy(java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
 }
 public final class com.humanfactor.emf.repository.merge.Decision extends java.lang.Record {
