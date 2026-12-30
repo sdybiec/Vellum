@@ -74,7 +74,7 @@ public final class DirectoryFacade {
     public ModelElementId createFolder(String parentPath, String name) {
         ModelElementId parent = resolve(parentPath);
         requireFree(parent, name, parentPath);
-        ModelElementId id = ModelElementId.create();       // final id, offline (offline-client spec §6.5)
+        ModelElementId id = newNodeId();       // final id, offline (offline-client spec §6.5)
         InMemoryModelElement folder = new InMemoryModelElement(id, FOLDER);
         folder.setAttribute(Structure.NAME, name);
         applyRecord(new CreateDeleteOperation(folder, false));
@@ -89,7 +89,7 @@ public final class DirectoryFacade {
     /** {@link #createModel(String, String, ModelElementId)}, recording the metamodel the model uses, by its nsURI. */
     public ModelElementId createModel(String folderPath, String name, ModelElementId domainRoot,
                                       String metamodelNsUri) {
-        return createModel(ModelElementId.create(), folderPath, name, domainRoot, metamodelNsUri);
+        return createModel(newNodeId(), folderPath, name, domainRoot, metamodelNsUri);
     }
 
     /**
@@ -137,7 +137,7 @@ public final class DirectoryFacade {
     public ModelElementId createFile(String folderPath, String name, String blobHash, long size, String contentType) {
         ModelElementId folder = resolve(folderPath);
         requireFree(folder, name, folderPath);
-        ModelElementId id = ModelElementId.create();
+        ModelElementId id = newNodeId();
         InMemoryModelElement file = new InMemoryModelElement(id, FileNodes.TYPE);
         file.setAttribute(Structure.NAME, name);
         file.setAttribute(FileNodes.BLOB_HASH, blobHash);
@@ -299,6 +299,11 @@ public final class DirectoryFacade {
     // ---------------- internals ----------------
 
     private Project project() { return projectSpace.project(); }
+
+    /** A new id that says it is a tree node's, so that a client keeping models apart needs no type to tell. */
+    private static ModelElementId newNodeId() {
+        return ModelElementId.fromString(ReservedIds.STRUCTURE_PREFIX + ModelElementId.create().value());
+    }
 
     private ModelElementId rootId() {
         if (!project().contains(Structure.STRUCTURE_ROOT)) {

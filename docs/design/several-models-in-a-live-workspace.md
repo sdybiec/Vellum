@@ -1,6 +1,6 @@
 # Design note — Several models in a live workspace
 
-**Status:** **partly built**: section 2 is built; sections 3 to 5 are a proposal. · **Scope:** what the EMF client kit and
+**Status:** **partly built**: sections 2 and 3 are built; section 4 is accepted and not built; section 5 is a proposal. · **Scope:** what the EMF client kit and
 the server need so that an application can open a project with folders and several models, each as a live EMF
 resource, and work on it as it does on a project with one model · **Related:**
 [reserved-structure-metamodel.md](reserved-structure-metamodel.md) (the folder tree),
@@ -15,7 +15,7 @@ keeping, resuming, offline opening, undo and conflicts, cannot use any of that:
 
 | Tried | What happens today |
 |---|---|
-| Open a project with a tree through `EmfWorkspace` | refused: `no EClass 'ProjectStructure' reachable from` the metamodel |
+| Open a project with a tree through `EmfWorkspace` | was refused: `no EClass 'ProjectStructure' reachable from` the metamodel; opens as several models (section 3) |
 | Commit declaring a second metamodel | refused as metamodel skew: a project records one |
 | Use two metamodels that each declare `Book` | an element carries only `Book`; `EmfTypes` refuses the name, `StructuredEmfProject` gives it to the first metamodel listed |
 | Two users add the first folder before syncing | the second could never commit; fixed (section 2) |
@@ -32,30 +32,50 @@ no conflict to ask about. `settleNames()` renames afterwards. What is already co
 follows from the node's id, so two clients that settle the same clash agree. It is a call, not part of the merge,
 because an application may prefer to ask its user.
 
-## 3. One live resource for each model
+## 3. One live resource for each model (built)
 
-`EmfWorkspace` gains a way to open a project as several models. The handle holds one `ResourceSet` with a resource for
-each `Model` node, and the tree beside them in a neutral store, as `File` nodes are kept today
-(`EmfProjectWithFiles`).
+`EmfWorkspace.withSeveralModels()` opens a project as several models, by every call that opens one: checkout, share,
+create locally, resume, and open a kept copy. The handle then answers `models()`, one for each `Model` node that names
+a root, each with a live resource of its own; `directory()`, the folders; and `createModel` and `deleteModel`, which
+change content and node as one operation. All the resources are in one `ResourceSet`, and the tree is beside them in a
+neutral store, as `File` nodes are (`EmfProjectWithFiles`). Without the call a handle is what it was.
 
 - **One index of ids over all the resources.** Not one `EmfProject` for each model, as `StructuredEmfProject` has for
   each metamodel: that one cannot hold a reference from one model to another, and links between models are a main
   reason to put them in one project.
-- **An element is in the resource of the root that contains it.** A root belongs to the `Model` node that names it. A
-  root no node names yet (an operation creates the root before its node) waits in a holding resource and moves when the
-  node arrives.
+- **An element is in the resource of the root that contains it**, and a root is in the resource of the `Model` node
+  that names it. Any other root is in the handle's own `resource()`, and moves when a node names it. A resource goes
+  by its root, so renaming or moving a model leaves its editor and its undo alone.
 - **One recorder and one command stack for each resource**, all writing to the project's one pending list. So undo is
-  for each model, and commit, update and conflicts stay for the whole project.
-- **A kept copy is still one unit**: a file for each model and one for the tree, written first and switched to
-  together, with one pending list and one history check.
+  for each model, and commit, update and conflicts stay for the whole project. The recorders share what they have seen
+  move and what a running command has collected, because a move or a two-way link between two models notifies in both
+  resources and is one edit.
+- **Undo adds the opposite edit when another model's edit came after.** The pending list is shared, so an edit in one
+  model always buries the last edit of the other. Discarding the history there, the default with one model, would leave
+  each model one step of undo.
+- **A kept copy is one file**, the whole project with its tree in the wire form. The proposal was a file for each
+  model. XMI would have named elements of another model by its file, and every file would have had to be switched to
+  together. A copy kept of the project as one model still opens, with its uncommitted work.
+- **A tree node says so in its id**, which starts with `structure:`. Its type cannot: an application may have a class
+  `Folder` or `Model` of its own. Nodes made before this are told by type, or by their containers up to the root.
 
-A project without a tree opens as it does today, through the calls that exist now.
+Not covered yet: carrying uncommitted work across an upgrade (refused, with a message that says to commit first), and
+`EmfFollower`, which still opens a project as one model.
+
+**Merges this makes easier to reach.** A random test of two clients found three merges that fail, and each fails in a
+project of one model too, so they are not fixed here. The test stays off them:
+
+| Two users | What happens |
+|---|---|
+| One deletes an element the other's elements still refer to, by a two-way reference | the clients can end up different, or the update fails with "the merged result did not land" |
+| One deletes an element, adds the same one back and deletes it again, and the other links to it | the update fails with "the merged result did not land". Undo for each model makes adding back more likely |
+| Both delete one element, and one of them had just added something inside it, in edits that are commands | the second commit is refused, "delete of unknown element", until the user reverts |
 
 ## 4. Several metamodels, and classes of one name
 
 These are two questions with one answer.
 
-**Proposal.** The metamodel a project records stays what it is: the one its unqualified type names belong to. Any
+**Accepted 2026-12-30, not built.** The metamodel a project records stays what it is: the one its unqualified type names belong to. Any
 further metamodel is named by the `Model` nodes that use it, and its elements carry a qualified type,
 `<nsURI>#<name>`.
 
@@ -88,8 +108,8 @@ this. Until it is built, the server refuses to upgrade a project that uses more 
 ## 6. Order
 
 1. Section 2. Built.
-2. Section 3, for a project whose models share one metamodel. Useful without the rest.
-3. Section 4.
+2. Section 3, for a project whose models share one metamodel. Built.
+3. Section 4. Next.
 4. Section 5.
 
 An older client cannot open a project that has a tree. It is refused when it opens the project, before it can write.

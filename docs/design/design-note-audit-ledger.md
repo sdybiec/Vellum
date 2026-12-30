@@ -50343,3 +50343,29 @@ merge's new line removed, the three in which both users create a reserved elemen
 **What it does not say.** `settleNames()` is a call. No client makes it yet, the workbench and the browser included.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 75 ledger entries ago.
+
+## 2026-12-30 — One live resource for each model of a project
+
+Section 3 of [several-models-in-a-live-workspace.md](several-models-in-a-live-workspace.md), built, with section 4 accepted and not
+started. `EmfWorkspace.withSeveralModels()` opens a project with folders as one live resource, recorder and undo for each model, over
+one id index, one pending list and one kept copy.
+
+**Three things the proposal had not seen.** A kept copy is one file and not one for each model, because XMI names another model's elements
+by its file. A tree node cannot be told by its type, because an application may declare a class `Folder`, so new nodes have an id that starts
+with `structure:`. And the recorders have to share what they buffer: with a buffer each, the two sides of a link between two models were
+recorded at different times, which the random test found as a commit refused for an unknown element.
+
+**Checked** by `AProjectOpensAsSeveralLiveModelsTest`: cases through a real `RepositoryService`, and two clients that edit at random and
+are compared with a fresh checkout after every round. The random case runs 60 seeds in the suite and ran 24,000 once, by hand, with none
+different.
+
+**Found, and not fixed: three merges that fail in a project of one model too.** Each was reproduced through an ordinary handle. A
+deleted element that others still refer to by a two-way reference can leave clients different. An element deleted, added back and
+deleted again while another user links to it stops the update with "the merged result did not land". And two users who delete one element, one of
+them after adding something inside it in a command, leave the second with a commit refused on every retry. The random test stays off all three,
+and says so where it does. The note has them in a table.
+
+**What it does not say.** Uncommitted work is not carried across an upgrade of a project opened this way: it is refused with a message.
+`EmfFollower` still opens a project as one model.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 76 ledger entries ago.

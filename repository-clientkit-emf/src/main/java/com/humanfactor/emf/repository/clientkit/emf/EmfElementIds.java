@@ -34,6 +34,10 @@ public final class EmfElementIds {
     private final XMIResource resource;
     private final Map<EObject, ModelElementId> remembered = new IdentityHashMap<>();
 
+    /** The other resources of a project with several models, whose objects this memo also names. Usually empty. */
+    private final java.util.Set<XMIResource> others = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    private NotificationTranslator.Moves sharedMoves; // null unless this memo is one project's several models'
+
     /**
      * The one memo for {@code resource}: the one already attached to it, or a new one, attached.
      *
@@ -81,18 +85,62 @@ public final class EmfElementIds {
         }
     }
 
+    /** One memo for several models: every recorder over them shares what it has seen move. */
+    void nameSeveralModels() {
+        if (sharedMoves == null) {
+            sharedMoves = new NotificationTranslator.Moves();
+        }
+    }
+
+    /** What the recorders of a project's several models share, or {@code null} when there is one resource. */
+    NotificationTranslator.Moves sharedMoves() {
+        return sharedMoves;
+    }
+
+    /** Names the objects of {@code other} too, which holds none yet. */
+    void alsoIn(XMIResource other) {
+        if (others.add(other)) {
+            other.eAdapters().add(new Shared(this));
+        }
+    }
+
+    void noLongerIn(XMIResource other) {
+        if (others.remove(other)) {
+            other.eAdapters().removeIf(adapter -> adapter instanceof Shared shared && shared.ids == this);
+        }
+    }
+
+    /** Gives a new object the id it has in the project, before anything holds it. */
+    void give(EObject eo, ModelElementId id) {
+        remembered.put(eo, id);
+        XMIResource keeper = keeperOf(eo);
+        if (keeper != null) {
+            keeper.setID(eo, id.value());
+        }
+    }
+
+    /** The resource that keeps {@code eo}'s id: its own, or with several models none while it is detached. */
+    private XMIResource keeperOf(EObject eo) {
+        if (sharedMoves == null) {
+            return resource;
+        }
+        org.eclipse.emf.ecore.resource.Resource now = eo.eResource();
+        return now == resource || now instanceof XMIResource xmi && others.contains(xmi) ? (XMIResource) now : null;
+    }
+
     public ModelElementId of(EObject eo) {
         ModelElementId known = remembered.get(eo);
         if (known != null) {
-            if (resource.getID(eo) == null) {
-                resource.setID(eo, known.value()); // restore the id the resource cleared on detach
-            }
+            restore(eo, known); // the resource cleared it on detach
             return known;
         }
-        String id = resource.getID(eo);
+        XMIResource keeper = keeperOf(eo);
+        String id = keeper == null ? null : keeper.getID(eo);
         if (id == null) {
             id = UUID.randomUUID().toString();
-            resource.setID(eo, id);
+            if (keeper != null) {
+                keeper.setID(eo, id);
+            }
         }
         ModelElementId elementId = ModelElementId.fromString(id);
         remembered.put(eo, elementId);
@@ -106,9 +154,16 @@ public final class EmfElementIds {
      */
     ModelElementId known(EObject eo) {
         ModelElementId known = remembered.get(eo);
-        if (known != null && resource.getID(eo) == null) {
-            resource.setID(eo, known.value());
+        if (known != null) {
+            restore(eo, known);
         }
         return known;
+    }
+
+    private void restore(EObject eo, ModelElementId known) {
+        XMIResource keeper = keeperOf(eo);
+        if (keeper != null && keeper.getID(eo) == null) {
+            keeper.setID(eo, known.value());
+        }
     }
 }

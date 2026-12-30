@@ -1,5 +1,11 @@
 package com.humanfactor.emf.repository.clientkit.emf.workspace;
 
+import com.humanfactor.emf.repository.model.ModelElement;
+import com.humanfactor.emf.repository.client.workspace.directory.FolderDeletePolicy;
+import com.humanfactor.emf.repository.client.workspace.directory.DirectoryFacade;
+import com.humanfactor.emf.repository.client.workspace.directory.DirectoryCollisionException;
+import com.humanfactor.emf.repository.client.workspace.directory.DirNode;
+import com.humanfactor.emf.repository.client.workspace.directory.AutoRename;
 import com.humanfactor.emf.repository.api.CheckoutResult;
 import com.humanfactor.emf.repository.change.LogMessage;
 import com.humanfactor.emf.repository.client.ConflictPreview;
@@ -125,6 +131,8 @@ public final class EmfWorkspaceProject implements AutoCloseable {
     private final InMemoryProject files;
     /** How {@link #share(String)} publishes a local project; the endpoint above serves everything else. */
     private ServerConnection connection;
+    private EmfProjectWithFiles live;
+    private LiveModels models; // null ⇒ one model, in one resource
     private String declaredMetamodelId;
 
     private EmfWorkspaceProject(String projectId, XMIResource resource, EPackage metamodel, EmfModelMapper mapper,
@@ -286,6 +294,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
                                              int elementTotal) {
         EmfModelMapper mapper = new EmfModelMapper();
         ResourceSet resourceSet = mapper.newResourceSet(metamodel);
+        boolean several = recording instanceof RecordingEachModel;
         // Populate the write-through resource from the checkout BEFORE the recorder is installed, so the initial
         // load is not mistaken for local edits.
         //
@@ -295,7 +304,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         // so this bar has a real total rather than UNKNOWN. Its own task, because the decode's is finished.
         progress.begin("Building the model", elementTotal);
         // The File nodes go beside the model, not into it: no metamodel defines them (EmfProjectWithFiles).
-        InMemoryProject files = takeFiles(base);
+        InMemoryProject files = several ? EmfProjectWithFiles.takeBeside(base, metamodel, resourceSet) : takeFiles(base);
         XMIResource resource;
         try {
             resource = mapper.toResource(base, metamodel, resourceSet, URI.createURI(resourceName));
@@ -333,11 +342,15 @@ public final class EmfWorkspaceProject implements AutoCloseable {
                                             String clientId, Clock clock,
                                             Function<XMIResource, ChangeRecorder> recording,
                                             String declaredMetamodelId, InMemoryProject files) {
-        Project project = new EmfProjectWithFiles(new EmfProject(resource, metamodel), files);
+        EmfProjectWithFiles project = recording instanceof RecordingEachModel
+                ? EmfProjectWithFiles.ofSeveralModels(resource, metamodel, files)
+                : new EmfProjectWithFiles(new EmfProject(resource, metamodel), files);
         ProjectSpace space = new ProjectSpace(projectId, project, version);
         // Built here, where the resource is populated and the recorder is not yet installed — the ordering the
         // comment above protects. EmfWorkspace.recordedBy is what varies this; the default is the flat one.
-        ChangeRecorder recorder = recording.apply(resource);
+        LiveModels models = recording instanceof RecordingEachModel
+                ? new LiveModels(project, resource, recording) : null;
+        ChangeRecorder recorder = models == null ? recording.apply(resource) : models.recorder();
         // The opposite overlay on the merge, from the metamodel this workspace was built with: two actors
         // forcing one single-valued opposite endpoint to different owners is a contradiction neither operation
         // names. On the merger only — see SynchronizationController.withMergeOpposites for why that is sound
@@ -350,6 +363,11 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         EmfWorkspaceProject handle = new EmfWorkspaceProject(projectId, resource, metamodel, mapper, managed, space,
                 clientId, clock, conn.endpoint(), files);
         handle.connection = conn;
+        handle.live = project;
+        handle.models = models;
+        if (models != null) {
+            models.follow(space, managed);
+        }
         handle.declaredMetamodelId = declaredMetamodelId;
         // Asked now, while the server has just answered, so that a keepWithPending made after it stops answering
         // still records the copy's history (see rootDigest). Best effort: lineageAt asks again if this fails.
@@ -501,7 +519,13 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         }
         MessageDigest sha = sha256();
         try (OutputStream out = new DigestOutputStream(Files.newOutputStream(partial), sha)) {
-            resource.save(out, Map.of(XMLResource.OPTION_ENCODING, "UTF-8"));
+            if (models == null) {
+                resource.save(out, Map.of(XMLResource.OPTION_ENCODING, "UTF-8"));
+            } else {
+                // The whole project in one file, tree included: one XMI file per model would name the others' elements
+                // by their files, and would need all of them switched to together.
+                WireCodec.writeProjectStream(space.project(), out);
+            }
         }
         return new Written(partial, HexFormat.of().formatHex(sha.digest()));
     }
@@ -519,7 +543,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
      * its pending batch does. Written before the copy is moved into place, like the batch; null when there are none.
      */
     private Path keepFiles(Path whole, String digest) throws IOException {
-        if (!files.elementIds().iterator().hasNext()) {
+        if (models != null || !files.elementIds().iterator().hasNext()) {
             return null;
         }
         Path target = filesBeside(whole, digest);
@@ -788,16 +812,17 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         try {
             EmfModelMapper mapper = new EmfModelMapper();
             ResourceSet resourceSet = mapper.newResourceSet(metamodel);
-            XMIResource resource = (XMIResource) resourceSet.createResource(URI.createURI(resourceName));
             sink.begin("Reading the copy kept from the last session", ProgressSink.UNKNOWN);
-            try (InputStream in = Files.newInputStream(kept.file())) {
-                resource.load(in, KEPT_COPY_LOAD_OPTIONS);
+            Copy copy;
+            try {
+                copy = readCopy(kept, mapper, resourceSet, metamodel, resourceName, recording);
             } finally {
                 sink.done();
             }
-            String digest = digestOf(kept.file());
+            XMIResource resource = copy.resource();
+            String digest = copy.digest();
             handle = wire(conn, projectId, resource, mapper, kept.version(), metamodel, clientId, clock,
-                    recording, declaredMetamodelId, keptFiles(kept.file().toAbsolutePath(), digest));
+                    recording, declaredMetamodelId, copy.beside());
             // Seeded with the copy's own chain, so an update that verifies history folds from what this copy
             // is rather than from what the server says the version is.
             handle.space.recordHistoryChain(kept.version(),
@@ -841,12 +866,11 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         }
         EmfModelMapper mapper = new EmfModelMapper();
         ResourceSet resourceSet = mapper.newResourceSet(metamodel);
-        XMIResource resource = (XMIResource) resourceSet.createResource(URI.createURI(resourceName));
         sink.begin("Reading the copy kept from the last session", ProgressSink.UNKNOWN);
-        try (InputStream in = Files.newInputStream(kept.file())) {
-            resource.load(in, KEPT_COPY_LOAD_OPTIONS);
-            return wire(conn, projectId, resource, mapper, null, metamodel, clientId, clock, recording,
-                    declaredMetamodelId, keptFiles(kept.file().toAbsolutePath(), digestOf(kept.file())));
+        try {
+            Copy copy = readCopy(kept, mapper, resourceSet, metamodel, resourceName, recording);
+            return wire(conn, projectId, copy.resource(), mapper, null, metamodel, clientId, clock, recording,
+                    declaredMetamodelId, copy.beside());
         } catch (IOException failed) {
             throw new UncheckedIOException("Could not read the copy of " + projectId + " at " + kept.file(), failed);
         } finally {
@@ -915,12 +939,21 @@ public final class EmfWorkspaceProject implements AutoCloseable {
 
     /** The EMF object with the given resource id, or {@code null} if absent (a typed {@code resource().getEObject}). */
     public EObject eObject(String id) {
-        return resource.getEObject(id);
+        return models == null ? resource.getEObject(id) : live.eObject(ModelElementId.fromString(id));
     }
 
     /** A neutral {@link Project} snapshot of the current resource state (spec §5.3). */
     public Project model() {
-        return mapper.toProject(resource);
+        if (models == null) {
+            return mapper.toProject(resource);
+        }
+        InMemoryProject all = new InMemoryProject();
+        for (ModelElementId id : live.elementIds()) {
+            if (live.isInAModel(id)) {
+                all.addElement(EmfModelMapper.toModelElement(live.eObject(id), live::idOf));
+            }
+        }
+        return all;
     }
 
     /** The File nodes beside the model, live. */
@@ -1008,6 +1041,168 @@ public final class EmfWorkspaceProject implements AutoCloseable {
     public EmfWorkspaceProject edit(Consumer<XMIResource> editor) {
         editor.accept(resource);
         return this;
+    }
+
+    // --- several models ---------------------------------------------------------
+
+    private String idOf(EObject eo) {
+        if (models == null) {
+            return resource.getID(eo);
+        }
+        ModelElementId id = live.idOf(eo);
+        return id == null ? null : id.value();
+    }
+
+    private LiveModels severalModels() {
+        if (models == null) {
+            throw new IllegalStateException(projectId + " was opened as one model. Open it with "
+                    + "EmfWorkspace.withSeveralModels() to work with its folders and models.");
+        }
+        return models;
+    }
+
+    /**
+     * The models the project's folders list, by path, each with its own live resource. Empty for a project without
+     * folders: its content is in {@link #resource()}, until {@link DirectoryFacade#listExistingModel} lists it.
+     *
+     * @throws IllegalStateException when the project was not opened {@linkplain EmfWorkspace#withSeveralModels as
+     *                               several models}
+     */
+    public List<EmfWorkspaceModel> models() {
+        return severalModels().list(new DirectoryFacade(space));
+    }
+
+    /**
+     * The project's folders. A change made through them is a pending operation like any edit, and the resources of
+     * {@link #models} follow it. Deleting a {@code Model} node here leaves its content in the project, listed nowhere;
+     * {@link #deleteModel} deletes both.
+     *
+     * @throws IllegalStateException as {@link #models}
+     */
+    public DirectoryFacade directory() {
+        severalModels();
+        return new DirectoryFacade(space);
+    }
+
+    /**
+     * Calls {@code listener} when a model gets a resource or loses it: added or deleted here, or by another user and
+     * seen by an update. During an update the listener is called before the verb returns, so it must not edit.
+     */
+    public void onModelsChanged(Runnable listener) {
+        severalModels().onChanged(listener);
+    }
+
+    /**
+     * Adds a model to the project: {@code content}, listed in {@code folderPath} under {@code name}. One pending
+     * operation, so another user gets the content and its node together.
+     *
+     * @param content the model's elements, with ids the project does not have yet. They may refer to elements of the
+     *                project's other models by id
+     * @param root    the element of {@code content} that contains the rest
+     * @throws com.humanfactor.emf.repository.client.workspace.directory.DirectoryCollisionException when the folder has
+     *         something of that name; nothing has changed
+     */
+    public EmfWorkspaceModel createModel(String folderPath, String name, Project content, ModelElementId root) {
+        severalModels();
+        if (!content.contains(root)) {
+            throw new IllegalArgumentException("the content does not hold its root " + root.value());
+        }
+        DirectoryFacade directory = new DirectoryFacade(space);
+        for (DirNode there : directory.list(folderPath)) {
+            if (there.name().equals(name)) {
+                throw new DirectoryCollisionException(there.path(), there.id(),
+                        AutoRename.autoName(name, ModelElementId.create()));
+            }
+        }
+        List<ModelElement> elements = new ArrayList<>();
+        elements.add(content.elementForReading(root).deepCopy());
+        for (ModelElementId id : content.elementIds()) {
+            if (live.contains(id)) {
+                throw new IllegalArgumentException("the project already has an element with the id " + id.value());
+            }
+            if (!id.equals(root)) {
+                elements.add(content.elementForReading(id).deepCopy());
+            }
+        }
+        space.beginComposite();
+        try {
+            applyAndRecord(new CreateDeleteOperation(elements, false));
+            directory.createModel(folderPath, name, root, metamodel.getNsURI());
+        } finally {
+            space.endComposite();
+        }
+        return models().stream().filter(model -> model.rootId().equals(root)).findFirst().orElseThrow();
+    }
+
+    /**
+     * Deletes a model: its content and its node in the folders, as one pending operation. References to it from other
+     * models are not changed; release them first.
+     */
+    public void deleteModel(EmfWorkspaceModel model) {
+        severalModels();
+        EObject root = live.eObject(model.rootId());
+        space.beginComposite();
+        try {
+            if (root != null) {
+                List<ModelElement> elements = new ArrayList<>();
+                elements.add(EmfModelMapper.toModelElement(root, live::idOf));
+                root.eAllContents().forEachRemaining(eo -> {
+                    if (live.idOf(eo) != null) { // null for a map entry, which is part of its owner
+                        elements.add(EmfModelMapper.toModelElement(eo, live::idOf));
+                    }
+                });
+                applyAndRecord(new CreateDeleteOperation(elements, true));
+            }
+            new DirectoryFacade(space).delete(model.node(), FolderDeletePolicy.REQUIRE_EMPTY);
+        } finally {
+            space.endComposite();
+        }
+    }
+
+    /** Model work, so no recorder records what applying {@code op} notifies. */
+    private void applyAndRecord(AbstractOperation op) {
+        space.runOnModelThread(() -> op.apply(space.project()));
+        space.record(op);
+    }
+
+    /** What a kept copy holds: the resource its models start in, what goes beside them, and the file's digest. */
+    private record Copy(XMIResource resource, InMemoryProject beside, String digest) {
+    }
+
+    private static Copy readCopy(KeptCopy kept, EmfModelMapper mapper, ResourceSet resourceSet, EPackage metamodel,
+                                 String resourceName, Function<XMIResource, ChangeRecorder> recording)
+            throws IOException {
+        String digest = digestOf(kept.file());
+        URI uri = URI.createURI(resourceName);
+        if (recording instanceof RecordingEachModel && !startsAsXml(kept.file())) {
+            Project whole;
+            try (InputStream in = Files.newInputStream(kept.file())) {
+                whole = WireCodec.readProjectStream(in);
+            }
+            InMemoryProject beside = EmfProjectWithFiles.takeBeside(whole, metamodel, resourceSet);
+            return new Copy(mapper.toResource(whole, metamodel, resourceSet, uri), beside, digest);
+        }
+        // Also for several models: a copy an earlier session kept of the project as one.
+        XMIResource resource = (XMIResource) resourceSet.createResource(uri);
+        try (InputStream in = Files.newInputStream(kept.file())) {
+            resource.load(in, KEPT_COPY_LOAD_OPTIONS);
+        }
+        return new Copy(resource, keptFiles(kept.file().toAbsolutePath(), digest), digest);
+    }
+
+    private static boolean startsAsXml(Path file) throws IOException {
+        try (InputStream in = Files.newInputStream(file)) {
+            return in.read() == '<';
+        }
+    }
+
+    /** A workspace's recording, saying that each model has a resource of its own and a recorder of its own over it. */
+    record RecordingEachModel(Function<XMIResource, ChangeRecorder> each)
+            implements Function<XMIResource, ChangeRecorder> {
+        @Override
+        public ChangeRecorder apply(XMIResource resource) {
+            return each.apply(resource);
+        }
     }
 
     // --- sync verbs -------------------------------------------------------------
@@ -1111,10 +1306,12 @@ public final class EmfWorkspaceProject implements AutoCloseable {
             Set<String> mine = new HashSet<>();
             collectCreated(space.pendingOperations(), mine);
             List<EmfConflict> conflicts = new ArrayList<>();
-            for (EmfConflict c : EmfConflict.of(preview.decisions(), preview.theirs(), resource)) {
+            for (EmfConflict c : models == null
+                    ? EmfConflict.of(preview.decisions(), preview.theirs(), resource)
+                    : EmfConflict.of(preview.decisions(), preview.theirs(), this::eObject)) {
                 // Head lacks an element they deleted, and one I have just added. Only the pending edits tell the two
                 // apart, and not only the edits in conflict: I may have added it in an earlier one.
-                conflicts.add(c.deletedByThem() && mine.contains(resource.getID(c.element()))
+                conflicts.add(c.deletedByThem() && mine.contains(idOf(c.element()))
                         ? new EmfConflict(c.element(), false, c.features(), c.linked()) : c);
             }
             return List.copyOf(conflicts);
@@ -1144,7 +1341,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         requireShared("resolve the conflicts of");
         Set<String> ids = new HashSet<>();
         for (EObject eo : theirs) {
-            String id = resource.getID(eo);
+            String id = idOf(eo);
             if (id != null) {
                 ids.add(id);
             }

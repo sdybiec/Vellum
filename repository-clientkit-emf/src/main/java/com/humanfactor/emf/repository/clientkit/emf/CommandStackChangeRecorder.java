@@ -71,7 +71,7 @@ public final class CommandStackChangeRecorder implements ChangeRecorder, Command
     /** The copy (or model) recorded over; its metamodel supplies the defaults the stale-edit check needs. */
     private final XMIResource resource;
     private final VellumCommandStack commandStack;
-    private final List<AbstractOperation> commandBuffer = new ArrayList<>();
+    private final List<AbstractOperation> commandBuffer; // one for all the models of a project; see Moves
     /**
      * What each undoable command put in the pending log, newest last — the ledger an undo pops from.
      *
@@ -118,6 +118,8 @@ public final class CommandStackChangeRecorder implements ChangeRecorder, Command
     public CommandStackChangeRecorder(XMIResource resource, VellumCommandStack commandStack) {
         this.resource = resource;
         this.inner = new NotificationChangeRecorder(resource);
+        NotificationTranslator.Moves moves = EmfElementIds.forResource(resource).sharedMoves();
+        this.commandBuffer = moves == null ? new ArrayList<>() : moves.buffer();
         this.commandStack = Objects.requireNonNull(commandStack, "commandStack");
         inner.onOwnWorkDropped(this::theSpaceChangedTheModelUnderTheStack);
     }
@@ -169,13 +171,6 @@ public final class CommandStackChangeRecorder implements ChangeRecorder, Command
      */
     private final Boundary boundary = new Boundary();
 
-    /**
-     * The observer this recorder registers on the stack — a named class rather than an anonymous one.
-     *
-     * <p>The name is what makes {@link #installedOn} possible: the object on the stack's observer list is this,
-     * not the recorder, so finding the recorder from the stack means recognising its observer and following the
-     * enclosing reference back. Anonymous, it would have no type to recognise.
-     */
     private final class Boundary implements CommandObserver {
 
         @Override
@@ -544,11 +539,17 @@ public final class CommandStackChangeRecorder implements ChangeRecorder, Command
         KEEP_COMPENSATING
     }
 
-    private UndoAfterDivergence undoAfterDivergence = UndoAfterDivergence.DISCARD_HISTORY;
+    private UndoAfterDivergence undoAfterDivergence; // null until chosen; see undoAfterDivergence()
 
     /** The mode in force; {@link UndoAfterDivergence#DISCARD_HISTORY} unless a consumer has said otherwise. */
     public UndoAfterDivergence undoAfterDivergence() {
-        return undoAfterDivergence;
+        if (undoAfterDivergence != null) {
+            return undoAfterDivergence;
+        }
+        // Several models share the pending list, so an edit in one always buries the last edit of another. Discarding
+        // there would leave each model one step of undo.
+        return EmfElementIds.forResource(resource).sharedMoves() != null
+                ? UndoAfterDivergence.KEEP_COMPENSATING : UndoAfterDivergence.DISCARD_HISTORY;
     }
 
     /**
@@ -599,7 +600,7 @@ public final class CommandStackChangeRecorder implements ChangeRecorder, Command
         if (recorded == null || !projectSpace.get().pendingOperations().contains(recorded)) {
             return UndoOutcome.COMPENSATE; // committed away, or already compensating after an earlier divergence
         }
-        return undoAfterDivergence == UndoAfterDivergence.DISCARD_HISTORY
+        return undoAfterDivergence() == UndoAfterDivergence.DISCARD_HISTORY
                 ? UndoOutcome.COMPENSATE_AND_DISCARD_HISTORY
                 : UndoOutcome.COMPENSATE;
     }
@@ -658,7 +659,7 @@ public final class CommandStackChangeRecorder implements ChangeRecorder, Command
             discardUndoHistory();
             return;
         }
-        if (buried && undoAfterDivergence == UndoAfterDivergence.DISCARD_HISTORY) {
+        if (buried && undoAfterDivergence() == UndoAfterDivergence.DISCARD_HISTORY) {
             discardUndoHistory(); // the stack no longer describes the log; stop offering a pop that cannot land
             return;
         }

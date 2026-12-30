@@ -274,15 +274,39 @@ public final class RecorderManagedController {
         });
     }
 
+    private Runnable windowClosing; // null ⇒ nothing to do before recording resumes
+
+    /** Runs {@code step} at the end of the outermost window, applied or failed, while recording is still suspended. */
+    void onWindowClosing(Runnable step) {
+        this.windowClosing = step;
+    }
+
+    private <T> Supplier<T> thenClosing(Supplier<T> op) {
+        return () -> {
+            try {
+                return op.get();
+            } finally {
+                if (windowDepth == 1 && windowClosing != null) {
+                    windowClosing.run();
+                }
+            }
+        };
+    }
+
+    boolean isInWindow() {
+        return windowDepth > 0;
+    }
+
     /**
-     * Run {@code op} with the recorder suspended, resuming it even if {@code op} throws. Exposed for callers that
+     * Run {@code work} with the recorder suspended, resuming it even if {@code work} throws. Exposed for callers that
      * apply an incoming span through a path this wrapper does not name.
      *
      * <p>Nesting is honoured: an inner call joins the outer window rather than closing it, so reconciliation
      * happens once, against everything the whole bracket announced. The alternative — an inner {@code finally}
      * reporting on a fraction of the window — is the same defect that made {@code suspend()} a counter.
      */
-    public <T> T suspended(Supplier<T> op) {
+    public <T> T suspended(Supplier<T> work) {
+        Supplier<T> op = thenClosing(work);
         long before = recorder.droppedWhileSuspended();
         if (windowDepth == 0) {
             announced.clear();

@@ -8,13 +8,16 @@ import com.humanfactor.emf.repository.model.settings.Settings;
  */
 public final class ReservedIds {
 
-    /** What the id of every fixed element of the project's structure starts with: the root is {@code structure:root}. */
+    /**
+     * What the id of every element of the project's structure starts with: the root is {@code structure:root}. A folder
+     * or a model node has a random id after it, which no two actors share; nodes made before 1.11 lack the prefix.
+     */
     public static final String STRUCTURE_PREFIX = "structure:";
 
     private ReservedIds() {
     }
 
-    /** Whether {@code id} is one Vellum fixes: a structure element's, or the settings root's. */
+    /** Whether {@code id} is one of Vellum's own elements: a structure element's, or the settings root's. */
     public static boolean isReserved(ModelElementId id) {
         return id != null && (id.value().startsWith(STRUCTURE_PREFIX) || id.equals(Settings.SETTINGS_ROOT));
     }
