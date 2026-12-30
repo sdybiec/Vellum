@@ -115,4 +115,23 @@ public interface Project {
     default java.util.Set<ModelElementId> referrersOf(java.util.Set<ModelElementId> targets) {
         return Referrers.byWalking(this, targets);
     }
+
+    /**
+     * The ids of the elements holding any of {@code contents} through a containment reference. An entry of a map or a
+     * feature map does not count.
+     *
+     * <p>The default picks them out of {@link #referrersOf} by {@code containment}. A live EMF model is asked by the
+     * merge too, and knows the container of each object, so it answers at once and by its own metamodel.
+     */
+    default java.util.Set<ModelElementId> containersOf(java.util.Set<ModelElementId> contents,
+                                                       ContainmentFacts containment) {
+        java.util.Set<ModelElementId> containers = new java.util.LinkedHashSet<>();
+        for (ModelElementId id : contents.isEmpty() ? java.util.Set.<ModelElementId>of() : referrersOf(contents)) {
+            ModelElement holder = elementForReading(id);
+            if (holder != null && Referrers.contains(holder, contents, containment)) {
+                containers.add(id);
+            }
+        }
+        return containers;
+    }
 }

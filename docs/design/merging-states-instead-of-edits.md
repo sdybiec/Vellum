@@ -206,15 +206,22 @@ edits reach, over every base. It says nothing of larger models except that the r
 **A limit.** An edit of a map does not say where the entry goes, so a merge keeps their order of a map, and entries that I removed and that stay go to the
 end.
 
-**Speed.** One merge on one machine, best of four, in milliseconds. It reads who contains and refers to what was touched, so it grows with the model.
+**Speed.** One merge on one machine, in milliseconds: the best of four for a plain model, the median of five for a live EMF model, writing the result included.
 
-| model | edits on each side | merge of edits | merge of versions |
-| --- | --- | --- | --- |
-| 2,000 books | 30 | 2 to 6 | 5 to 12 |
-| 2,000 books | 1,000 | 31 to 83 | 66 to 106 |
-| 100,000 books | 30 | 0.5 to 174 | 57 to 659 |
-| 100,000 books | 1,000 | 57 to 401 | 253 to 827 |
+| model | edits on each side | plain: edits | plain: versions | live: edits | live: versions |
+| --- | --- | --- | --- | --- | --- |
+| 2,000 books | 30 | 0.5 to 5 | 2 to 9 | 2 to 13 | 3 to 15 |
+| 2,000 books | 1,000 | 31 to 78 | 88 to 106 | 44 to 114 | 93 to 141 |
+| 100,000 books, 50 on a shelf | 30 | 0.6 to 19 | 1 to 55 | 5 to 8 | 8 to 11 |
+| 100,000 books, 50 on a shelf | 1,000 | 43 to 153 | 39 to 199 | 134 to 264 | 119 to 212 |
+| 100,000 books on one shelf | 30 | 0.6 to 182 | 1 to 414 | 3 to 385 | 3 to 607 |
+| 100,000 books on one shelf | 1,000 | 42 to 285 | 38 to 531 | 94 to 649 | 85 to 1,062 |
 
-The high ends have deletions, or all books on one shelf.
+The high ends have deletions: a deletion compares the whole list that it leaves.
 
-**Not done:** removing the merge of edits, which waits for the list above. One of its passes is gone: `stripRedundantDeletes`, which another had come to cover. Speed on a live EMF model and in the browser was not measured.
+At first the merge read everything above each edited element, and a live merge of 30 edits in 100,000 books took 94 to 147 ms, or 426 to 648 on one shelf. It now
+reads a container that nobody touched in two cases only. After a move it reads all of them, since only a move can end up below something deleted or inside itself: whoever deletes
+an element names what is inside. And for an element with another key, the list that holds it. Both ways of choosing gave the same questions and the same edits in 826,811 merges of small models and in
+the live-model and torture tests. `WhatContainsAnEditedElementTest` holds the two cases, which those models are too shallow to reach.
+
+**Not done:** removing the merge of edits, which waits for the list above. One of its passes is gone: `stripRedundantDeletes`, which another had come to cover. Speed in the browser was not measured.

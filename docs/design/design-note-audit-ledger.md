@@ -50498,3 +50498,20 @@ against this version installed locally. The release does not start unless both p
 **What was not measured**: the new merge's speed on live EMF models and in the browser.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 82 ledger entries ago.
+
+## 2026-12-30 — A merge of versions reads less of the model
+
+Measured on live EMF models, where it had not been: 30 edits on each side in a model of 100,000 books took 94 ms, against 6 for the merge of edits, and 84% of that
+went into finding what contains the edited books. Now it takes 8, and 1,000 edits take 119 instead of 489. The tables are in §9 of `merging-states-instead-of-edits.md`.
+Version 1.11.0 has the slower merge.
+
+**Two changes.** `Project.containersOf` asks a model what contains an element. A live one knows without a search, and a plain one searches as before. And the merge asks
+only after a move, or for an element with another key; it used to climb to the top from every edit. **Added to the published API:** `containersOf`, with a default. Nothing was removed.
+
+**A green comparison that proved too little.** The old and the new choice of elements gave the same questions and edits in 826,811 merges of small models. So they did with
+either of the two cases taken out, because the small models never reach them. `WhatContainsAnEditedElementTest` does, and fails without each; it also fails if a plain edit reads the
+shelf again. `ALiveModelKnowsWhatContainsAnElementTest` holds the live answer to the search's.
+
+**Still slower than the merge of edits:** deleting from one list of 100,000, at 0.6 to 1.1 s against 0.4 to 0.6.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 83 ledger entries ago.

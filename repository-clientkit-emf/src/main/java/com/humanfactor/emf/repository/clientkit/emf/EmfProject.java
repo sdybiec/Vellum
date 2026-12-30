@@ -729,6 +729,22 @@ public final class EmfProject implements Project {
         return referrers;
     }
 
+    /** Each object knows its container, so this needs neither the index nor {@code containment}. */
+    @Override
+    public java.util.Set<ModelElementId> containersOf(java.util.Set<ModelElementId> contents,
+                                                      com.humanfactor.emf.repository.model.ContainmentFacts containment) {
+        java.util.Set<ModelElementId> containers = new java.util.LinkedHashSet<>();
+        for (ModelElementId id : contents) {
+            EObject held = byId.get(id);
+            EObject container = held == null ? null : held.eContainer();
+            if (container != null && !EmfMaps.isMapEntry(container)
+                    && !EmfFeatureMaps.isFeatureMapMember(held.eContainmentFeature())) {
+                addOwner(container, containers);
+            }
+        }
+        return containers;
+    }
+
     /** Builds the inverse-reference index now rather than on the first commit that needs it. */
     void indexReferrers() {
         index();

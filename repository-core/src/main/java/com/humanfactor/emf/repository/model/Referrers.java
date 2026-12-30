@@ -29,6 +29,20 @@ public final class Referrers {
         return referrers;
     }
 
+    /** Whether {@code element} holds any of {@code contents} through a reference that {@code containment} says contains. */
+    static boolean contains(ModelElement element, Set<ModelElementId> contents, ContainmentFacts containment) {
+        for (Map.Entry<String, List<ModelElementId>> refs : element.allReferences().entrySet()) {
+            if (containment.containsThrough(element.type(), refs.getKey())) {
+                for (ModelElementId ref : refs.getValue()) {
+                    if (contents.contains(ref)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     /** Whether {@code element} holds an edge to any of {@code targets}. */
     public static boolean names(ModelElement element, Set<ModelElementId> targets) {
         for (List<ModelElementId> refs : element.allReferences().values()) {
