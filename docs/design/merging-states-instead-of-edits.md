@@ -2,12 +2,13 @@
 
 *For the owner, deciding whether to change how Vellum merges, and for whoever builds it.*
 
-**Status:** a proposal, nothing built. Written 2026-12-30, after the fixes for merges that involve a deleted element.
+**Status:** partly built: the comparison of §6, in tests only; its results are in §7. Vellum still merges edits. Written 2026-12-30, after the fixes for merges that involve a deleted element.
 
 The short version: Vellum merges the two users' *edits*, and corrects the kept ones until they fit. EMFStore did the same until 22
 December. It now merges three *versions* of the model, writes the result, and records what that changed as the new pending edits. The merge bugs
 fixed this week cannot arise that way, because an edit that undid another leaves nothing to merge. Vellum already has most
-of the parts. The proposal is a comparison first, in tests only, and a decision after it.
+of the parts. The proposal was a comparison first, in tests only, and a decision after it. The comparison found four faults left in today's merge, all
+small, and a loss that merging versions cannot avoid. **It does not make the case for switching yet.**
 
 ---
 
@@ -109,8 +110,53 @@ deletes, without two deletes of one thing becoming a conflict to ask about.
 
 Whichever is chosen, the random two-user test stays. It found every bug in this note's table, and the hand-written cases had found none.
 
-## 7. For the owner
+## 7. What the comparison found
 
-1. Is step 1 worth building now, or after the folder work?
+`VersionMerge` (650 lines, test code) merges three neutral projects. `CompareMergesOfLiveModelsTest` and `CompareMergesUnderTortureTest` run it on
+the inputs of every merge that two users of live EMF models, and the torture harness, really make. It was written from the rules in §2, not from EMFStore's
+code, and is not EMFStore's merge. It ran twice for each merge: with today's rules, where an edit wins or loses as one (the table), and property by property.
+
+| | Live models, 10,000 sessions | Torture, 150 scenarios |
+|---|---|---|
+| Merges | 18,404 | 4,002 |
+| The same result | 17,400 (94.5%) | 3,601 (90.0%) |
+| Only the order of a list differs | 284 | 17 |
+| Today's merge lost an edit that nobody contested | 513 (2.8%) | 21 |
+| Today's merge left an element without a container | 28 | 0 |
+| The version merge forgot an edit | 179 (1.0%) | 13 |
+| Equal values in one list, taken for one value | 0 | 349 |
+| Not explained by a rule | 0 | 1 |
+| Decisions, today / version merge | 11,362 / 7,013 | 1,924 / 1,781 |
+
+Each row counts a merge once, under the first cause that applies. In every merge the version merge's result was sound (one container each, both ends of a pair, nothing dangling), held every
+uncontested change, and landed on the server's version as a difference. The one unexplained case is a move out of something the other user deleted, as in fault 4.
+
+**Faults left in today's merge.** None makes the clients differ, so the random tests that compare clients could not see them.
+
+1. *Taking something out of an element counts as using it.* I delete a shelf; the other user deletes, or moves away, a book on it. Or I delete a
+   book, and the other user deletes another that it cites, which takes the citation out of mine. Nothing conflicts, but the user is asked, and if the other
+   side wins, my deletion is dropped. 474 of the 505 lost deletions in the live models.
+2. *An edit that I have since undone still conflicts.* I link my book to another, then delete my book; the other user deletes the other one. The link is
+   compared with their deletion, and my deletion is dropped with it. The other 31.
+3. *A deleted book comes back without its shelf.* I delete a book, then its empty shelf. The other user's use of the book wins. The book returns, the shelf
+   does not, and the book is left at the top of the model.
+4. *A move is lost with the place it left.* I move a book from one shelf to another; the other user deletes the first shelf. If the move is dropped with
+   that shelf, a book I had just made goes too. 8 merges in each run.
+
+**What merging versions costs.** A version shows only the last state. If I rename a book and then delete it, and the deletion loses, today's merge
+still has the new name and the version merge does not. The same holds for a new element that I made and then moved into something the other side deleted: the
+move loses, and the element goes with it. A list that may hold one value twice needs its own rule.
+
+**Property by property** asks a little less, and keeps an element alive when one user edits it and the other deletes it. That
+is a rule to choose, not a fault of either.
+
+**Not measured:** recording the difference as pending edits, undo, the browser, speed, and projects without a schema.
+
+**So:** fix the four faults in today's merge first. They are small, and with them the two agree on nearly everything but the rules above. Keep the
+comparison as a test. Take up step 2 if merge faults keep coming after that.
+
+## 8. For the owner
+
+1. Fix the four faults of §7 in today's merge and leave step 2 for later, as recommended, or go on to step 2?
 2. May undo across a merge compensate instead of taking the edit back? Step 2 depends on it.
 3. May a custom `ReservationContributor` keep a project on today's merge, or is dropping it a matter for 2.0?

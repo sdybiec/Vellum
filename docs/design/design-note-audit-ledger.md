@@ -50405,3 +50405,16 @@ compared, and what would change: pending edits, undo, `ReservationContributor`, 
 tests before any decision.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 78 ledger entries ago.
+
+## 2026-12-30 — Two merges side by side, in tests
+
+Step 1 of `merging-states-instead-of-edits.md`: `VersionMerge`, a merge of three versions, runs beside `Merger` on every merge of the two random
+harnesses (`CompareMergesOfLiveModelsTest`, `CompareMergesUnderTortureTest`). **Test code only; nothing ships and no merge changed.** The tests hold
+the version merge to being sound, losing nothing uncontested and landing; they count how today's merge differs and print it.
+
+**Found in today's merge, and not fixed:** taking something out of an element counts as using it, so deleting that element is asked about and can be
+lost; so does an edit the user has since undone (together 2.7% of the live merges); a deleted element can come back without its container; a move can be lost with the place it left. The clients
+agree in all four, which is why the convergence tests are green. **Found in the version merge:** it forgets an edit made before one that lost.
+The note's §7 has the numbers from 10,000 sessions and 150 scenarios, and advises fixing the four before any switch.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 79 ledger entries ago.

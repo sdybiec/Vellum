@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.Consumer;
 
 /**
  * One simulated user (design note §"Recommended shape", item 2). Wraps the trio — a
@@ -416,7 +417,7 @@ final class ClientActor {
                     return CommitResult.Status.NOTHING_TO_COMMIT;
                 }
                 case REJECTED -> {
-                    controller.update(REBASE_POLICY); // base moved: rebase pending onto head, then retry the commit
+                    merge(); // base moved: rebase pending onto head, then retry the commit
                     rebases++;
                 }
             }
@@ -457,7 +458,7 @@ final class ClientActor {
             if (result.status() == CommitResult.Status.NOTHING_TO_COMMIT) {
                 return CommitResult.Status.NOTHING_TO_COMMIT;
             }
-            controller.update(REBASE_POLICY); // base moved: rebase pending onto head, then wait and retry
+            merge(); // base moved: rebase pending onto head, then wait and retry
             rebases++;
             if (!budget.pause()) {
                 break; // interrupted: let the shutdown stand rather than turning it into another attempt
@@ -512,10 +513,28 @@ final class ClientActor {
             APPLIED_UNDER_PENDING.incrementAndGet();
         } else if (result.status() == UpdateResult.Status.CONFLICT) {
             GATED_TO_MERGE.incrementAndGet();
-            controller.update(REBASE_POLICY);
+            merge();
             rebases++;
         }
     }
+
+    /** Rebases the pending edits onto head, inside this thread's {@link #mergeWatch} if a test set one. */
+    private void merge() {
+        MergeWatch watch = mergeWatch.get();
+        if (watch == null) {
+            controller.update(REBASE_POLICY);
+        } else {
+            watch.around(space, backend, controller::update);
+        }
+    }
+
+    /** Runs {@code update} with a policy that lets the local side win, as this actor does. */
+    interface MergeWatch {
+        void around(ProjectSpace space, Backend backend,
+                    Consumer<HeadlessMergePolicy> update);
+    }
+
+    static final ThreadLocal<MergeWatch> mergeWatch = new ThreadLocal<>();
 
     /** Updates this JVM's actors applied under pending edits, since the last reset; see {@link #autoUpdate}. */
     static int appliedUnderPending() {
