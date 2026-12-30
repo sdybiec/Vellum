@@ -50370,6 +50370,32 @@ and says so where it does. The note has them in a table.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 76 ledger entries ago.
 
+## 2026-12-30 — Merges that involve a deleted element
+
+The three merges the entry above left open are fixed, with three more the same random test then reached. All were in a project of one
+model too, and all are about an element that is deleted on one side and not gone on the other.
+
+**One object for one element.** EMF's plain remove leaves references to the object it took out. When a merge rejected a delete, the client kit
+made a second object for the same id, beside the first in every list that still held it: that was two of the three. `EmfProject` now
+gives the element its own object back, unless that object is in another document by then; the references move to the new one in that case.
+
+**A package names only what is there.** A delete that is kept no longer names an element whose create was rejected. A paste is rejected with
+the cut it follows, since that element never left. A commit leaves out links that a pasted element brought to something deleted
+meanwhile (`DanglingEdges.scrubForCommit`), and the server takes an element that one package creates and deletes with its links.
+
+**Undo and the top of a resource.** EMF puts an undone move back at the top before it leaves its container, and the recorder missed the arrival: redo
+then recorded a create. **The landing check compared an element with itself** when adding another had just written its paired list, and
+let a different order through; `OverlayDiff` now reads it first.
+
+**Checked** by `ADeletedElementComesBackAsItWasTest`, a case for each and 300 random sessions of two users under either choice, and by
+`MergeIntegrityReconciliationTest`. By hand, 40,000 random sessions: 2 failed, against 33 of 1,500 before. The random test of several live
+models no longer stays off anything, and passed 1,500 seeds.
+
+**Found, and not fixed.** Both failures are one case, in the note: the removal of a deleted element from its old list is replayed after a later add
+to that list, and the order differs from the server's until the next checkout.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 77 ledger entries ago.
+
 ## 2026-12-30 — A workspace on any branch, and a merge looked at before it is committed
 
 The desktop workspace updated from and committed to `trunk` only, and in the browser a merge of a branch committed at once, from the
@@ -50395,4 +50421,4 @@ Hessian stub failed for not overriding it, and all three Hessian clients now sen
 **What it does not say.** After two branches each merged the other at the same time, a conflict settled in one of the merges can be
 asked about again. The workbench has no command for a merge.
 
-**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 77 ledger entries ago.
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 78 ledger entries ago.

@@ -120,6 +120,18 @@ final class NotificationTranslator {
     }
 
     /**
+     * Takes which of {@code moved} are at the top of {@code resource} as there already, after an undo that put them
+     * back. EMF puts one at the top before it takes it out of its container, so it was not seen to arrive.
+     */
+    void putBack(java.util.Set<ModelElementId> moved, Resource resource) {
+        for (EObject top : resource.getContents()) {
+            if (top.eContainer() == null && moved.contains(ids.known(top))) {
+                roots.add(top);
+            }
+        }
+    }
+
+    /**
      * Records that {@code added} was put in a container: its creation, with its contents, or nothing if it was at the top of
      * the resource. One that is new and brings a former top element with it takes that one's place, content and all.
      */
