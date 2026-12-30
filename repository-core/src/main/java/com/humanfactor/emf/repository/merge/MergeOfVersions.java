@@ -297,6 +297,10 @@ final class MergeOfVersions {
         if (aborted[0]) {
             return MergeResult.aborted(decisions);
         }
+        List<AbstractOperation> toTheEnd = new ArrayList<>();
+        Map<Slot, Set<Object>> removed = new LinkedHashMap<>();
+        local.forEach(op -> removedEntries(op, removed));
+        removed.forEach((map, keys) -> putAtTheEnd(map, keys, result.project(), toTheEnd));
         for (ModelElementId id : touched) {
             ModelElement merged = result.project().contains(id) ? result.project().elementForReading(id) : null;
             ModelElement now = mine.contains(id) ? mine.elementForReading(id) : null;
@@ -307,13 +311,65 @@ final class MergeOfVersions {
                 workspace.addElement(merged.deepCopy());
             }
         }
-        List<AbstractOperation> pending = new ArrayList<>(leadThere(local, result.project()) ? local
-                : VersionDifference.between(theirs, result.project(), touched, facts));
+        List<AbstractOperation> pending = new ArrayList<>(local);
+        if (!toTheEnd.isEmpty() || !leadThere(local, result.project())) {
+            pending = VersionDifference.between(theirs, result.project(), touched, facts);
+            pending.addAll(toTheEnd);
+        }
         for (AbstractOperation op : synthesized) {
             op.apply(workspace);
             pending.add(op);
         }
         return MergeResult.merged(decisions, pending);
+    }
+
+    private static void removedEntries(AbstractOperation op, Map<Slot, Set<Object>> into) {
+        if (op instanceof CompositeOperation composite) {
+            composite.subOperations().forEach(sub -> removedEntries(sub, into));
+        } else if (op instanceof MapOperation map && map.newValue() == null) {
+            into.computeIfAbsent(new Slot(What.ORDER, map.modelElementId(), map.featureName(), null),
+                    m -> new LinkedHashSet<>()).add(map.key());
+        }
+    }
+
+    /**
+     * Puts the entries I removed that are there after all at the end of their map, here and with edits for the server. An
+     * operation on a map does not say where the entry was, so its place in the base and in theirs is not known, and a
+     * client that guesses has another model than the server.
+     */
+    private void putAtTheEnd(Slot map, Set<Object> keys, Project merged, List<AbstractOperation> edits) {
+        ModelElementId id = map.element();
+        String f = map.feature();
+        List<Object> back = new ArrayList<>();
+        for (Object key : keys) {
+            if (holdsEntry(merged, id, f, key) && holdsEntry(theirs, id, f, key)) {
+                back.add(key);
+            }
+        }
+        if (back.isEmpty() || merged.elementForReading(id).allMaps().get(f).size() < 2) {
+            return;
+        }
+        Map<Object, MapValue> entries = merged.element(id).mapValues(f);
+        Object last = null;
+        for (Object key : entries.keySet()) {
+            last = back.contains(key) ? last : key;
+        }
+        if (last != null) {
+            back.add(0, last); // out and in again of one entry alone would be taken for no edit (Canonization)
+        }
+        List<AbstractOperation> in = new ArrayList<>();
+        for (Object key : back) {
+            MapValue cell = entries.remove(key);
+            entries.put(key, cell);
+            edits.add(new MapOperation(id, f, key, cell, null));
+            in.add(new MapOperation(id, f, key, null, cell));
+        }
+        edits.addAll(in);
+    }
+
+    private static boolean holdsEntry(Project project, ModelElementId id, String feature, Object key) {
+        return project.contains(id) && project.elementForReading(id).allMaps().getOrDefault(feature, Map.of())
+                .containsKey(key);
     }
 
     /**

@@ -134,6 +134,30 @@ final class EditGenerator {
      * drift this repository spends its guards on.
      */
     static final java.util.Set<String> SINGLE_VALUED_OPPOSITES = java.util.Set.of(BIDI_OPPOSITE);
+
+    /** What the references are. The two-way one is given as two of one way: a neutral edit writes only one end. */
+    static final com.humanfactor.emf.repository.model.StructureFacts STRUCTURE =
+            new com.humanfactor.emf.repository.model.StructureFacts() {
+        @Override public Role role(String type, String feature) {
+            return switch (feature) {
+                case CONTAINMENT_FEATURE -> Role.CONTAINS_MANY;
+                case "author", "editor", BIDI_OPPOSITE -> Role.ONE;
+                default -> Role.MANY;
+            };
+        }
+
+        @Override public String opposite(String type, String feature) {
+            return null;
+        }
+
+        @Override public boolean followsAlone(String type, String feature) {
+            return false;
+        }
+
+        @Override public boolean containsInMap(String type, String feature) {
+            return false;
+        }
+    };
     private static final String[] MULTI_REFS = {"tags", "related"};
     private static final String MULTI_ATTR = "keywords";
     private static final String MAP = "props";

@@ -46,7 +46,7 @@ import com.humanfactor.emf.repository.operation.FeatureTouch;
  * choice across them. A resolution keeps theirs for all of a linked set or for none of it.
  *
  * @param element       the element, as this model holds it
- * @param deletedByThem whether the server head no longer holds the element
+ * @param deletedByThem whether the server head no longer holds the element; keeping mine brings it back
  * @param features      the features both sides wrote, in the order the local edits first wrote them
  * @param linked        the other elements decided together with this one, as this model holds them; empty when it
  *                      is decided alone

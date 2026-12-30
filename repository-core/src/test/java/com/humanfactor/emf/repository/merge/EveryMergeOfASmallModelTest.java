@@ -8,7 +8,9 @@ import com.humanfactor.emf.repository.merge.VersionMerge.Side;
 import com.humanfactor.emf.repository.merge.VersionMerge.Slot;
 import com.humanfactor.emf.repository.merge.VersionMerge.What;
 import com.humanfactor.emf.repository.model.InMemoryProject;
+import com.humanfactor.emf.repository.model.FeatureMapEntry;
 import com.humanfactor.emf.repository.model.KeyFacts;
+import com.humanfactor.emf.repository.model.MapValue;
 import com.humanfactor.emf.repository.model.ModelElement;
 import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.model.Project;
@@ -162,6 +164,43 @@ class EveryMergeOfASmallModelTest {
         everyMerge(versions, 12);
     }
 
+    /** A map and a feature map, whose entries hold values or lead to elements that may go. */
+    @Test
+    void mapsAndGroups() {
+        List<InMemoryProject> versions = new ArrayList<>();
+        MapValue[] cells = {null, MapValue.datatype("1"), MapValue.ref(id("a")), MapValue.ref(id("b"))};
+        FeatureMapEntry text = new FeatureMapEntry("text", MapValue.datatype("x"));
+        FeatureMapEntry toA = new FeatureMapEntry("to", MapValue.ref(id("a")));
+        for (List<FeatureMapEntry> entries : List.of(List.<FeatureMapEntry>of(), List.of(text), List.of(text, text),
+                List.of(text, toA), List.of(toA, text))) {
+            for (MapValue one : cells) {
+                for (MapValue two : cells) {
+                    for (boolean a : new boolean[] {true, false}) {
+                        InMemoryProject p = new InMemoryProject();
+                        List.of("o", "a", "b").forEach(x -> p.addElement(ModelElement.create(id(x), "Any")));
+                        if (!entries.isEmpty()) {
+                            p.element(id("o")).featureMap("group").addAll(entries);
+                        }
+                        if (one != null) {
+                            p.element(id("o")).mapValues("map").put("k", one);
+                        }
+                        if (two != null) {
+                            p.element(id("o")).mapValues("map").put(id("a"), two);
+                        }
+                        if (!a) {
+                            if (two != null || cells[2].equals(one) || entries.contains(toA)) {
+                                continue;
+                            }
+                            p.removeElement(id("a"));
+                        }
+                        versions.add(p);
+                    }
+                }
+            }
+        }
+        everyMerge(versions, 6);
+    }
+
     // --- every merge ------------------------------------------------------------
 
     private static void everyMerge(List<InMemoryProject> versions, int step) {
@@ -212,7 +251,7 @@ class EveryMergeOfASmallModelTest {
         for (InMemoryProject only : my.equals(was) && same(mine, base) ? List.of(theirs)
                 : their.equals(was) && same(theirs, base) ? List.of(mine)
                 : same(mine, theirs) ? List.of(mine) : List.<InMemoryProject>of()) {
-            if (!same(only, merged) || !result.clashes().isEmpty()) {
+            if (!sameButForMapOrder(only, merged) || !result.clashes().isEmpty()) {
                 return "only one side changed anything, and the result is another";
             }
         }
@@ -239,7 +278,7 @@ class EveryMergeOfASmallModelTest {
         Project workspace = withMore(mine);
         MergeResult result = new Merger().withStructure(FACTS).merge(workspace, single(base, mine), single(base, theirs),
                 decision -> winner == Side.MINE ? MergeChoice.ACCEPT_LOCAL : MergeChoice.ACCEPT_INCOMING);
-        if (!same(workspace, withMore(merged))) {
+        if (!sameButForMapOrder(workspace, withMore(merged))) {
             return "the merger comes to another result";
         }
         Project landed = withMore(theirs);
@@ -293,7 +332,9 @@ class EveryMergeOfASmallModelTest {
                     boolean inTheirs = (int) their.getOrDefault(slot, 0) > i;
                     counted += (had ? inMine && inTheirs : inMine || inTheirs) ? 1 : 0;
                 }
-                if (counted != (int) now.getOrDefault(slot, 0) && merged.contains(slot.element())) {
+                boolean wentWithAnother = slot.member() instanceof FeatureMapEntry entry && entry.isReference()
+                        && (back.contains(entry.value().reference()) || !merged.contains(entry.value().reference()));
+                if (counted != (int) now.getOrDefault(slot, 0) && !wentWithAnother && merged.contains(slot.element())) {
                     return "a value counted wrong";
                 }
                 continue;
@@ -313,6 +354,7 @@ class EveryMergeOfASmallModelTest {
             }
             if (want == null && slot.member() instanceof ModelElementId target && back.contains(target)
                     || want == null && before instanceof ModelElementId partner && back.contains(partner)
+                    || want == null && before instanceof MapValue cell && cell.isReference() && back.contains(cell.reference())
                     || want == null && before instanceof String holder && back.contains(id(holder))) {
                 continue; // it went with something that is back
             }
@@ -373,7 +415,7 @@ class EveryMergeOfASmallModelTest {
         for (int i = edits.size() - 1; i >= 0; i--) {
             edits.get(i).reverse().apply(landed);
         }
-        return same(landed, theirs) ? null : "the edits do not undo";
+        return sameButForMapOrder(landed, theirs) ? null : "the edits do not undo";
     }
 
     // --- versions ---------------------------------------------------------------
@@ -397,6 +439,17 @@ class EveryMergeOfASmallModelTest {
             return "in two places, or inside itself";
         }
         for (ModelElementId id : project.elementIds()) {
+            for (Map<Object, MapValue> map : project.element(id).allMaps().values()) {
+                if (map.entrySet().stream().anyMatch(e -> e.getKey() instanceof ModelElementId key && !project.contains(key)
+                        || e.getValue().isReference() && !project.contains(e.getValue().reference()))) {
+                    return "a dangling map entry";
+                }
+            }
+            for (List<FeatureMapEntry> entries : project.element(id).allFeatureMaps().values()) {
+                if (entries.stream().anyMatch(e -> e.isReference() && !project.contains(e.value().reference()))) {
+                    return "a dangling group entry";
+                }
+            }
             for (Map.Entry<String, List<ModelElementId>> each : project.element(id).allReferences().entrySet()) {
                 String f = each.getKey();
                 for (ModelElementId target : each.getValue()) {
@@ -453,6 +506,10 @@ class EveryMergeOfASmallModelTest {
             element.attributes().forEach((f, v) -> facts.put(new Slot(What.ATTRIBUTE, id, f, null), v));
             element.allMultiAttributes().forEach((f, values) ->
                     values.forEach(v -> facts.merge(new Slot(What.VALUE, id, f, v), 1, (x, y) -> (int) x + (int) y)));
+            element.allMaps().forEach((f, map) -> map.forEach((key, cell) ->
+                    facts.put(new Slot(What.ENTRY, id, f, key), cell)));
+            element.allFeatureMaps().forEach((f, values) ->
+                    values.forEach(v -> facts.merge(new Slot(What.VALUE, id, f, v), 1, (x, y) -> (int) x + (int) y)));
             element.allReferences().forEach((f, targets) -> targets.forEach(target -> {
                 switch (FACTS.role("Any", f)) {
                     case CONTAINS_ONE, CONTAINS_MANY -> facts.put(new Slot(What.PLACE, target, null, null), id.value());
@@ -469,13 +526,25 @@ class EveryMergeOfASmallModelTest {
         return ModelElementId.fromString(id);
     }
 
+    /** An edit puts a map's entry at the end and cannot say otherwise, so a merge does not keep where I had one. */
+    private static boolean sameButForMapOrder(Project one, Project other) {
+        return show(one, true).equals(show(other, true));
+    }
+
     static String show(Project project) {
+        return show(project, false);
+    }
+
+    private static String show(Project project, boolean sorted) {
         Map<String, String> elements = new TreeMap<>();
         for (ModelElementId id : project.elementIds()) {
             ModelElement e = project.elementForReading(id);
             Map<String, Object> holds = new TreeMap<>(e.attributes());
             holds.putAll(e.allMultiAttributes());
             holds.putAll(e.allReferences());
+            holds.putAll(e.allFeatureMaps());
+            e.allMaps().forEach((f, map) -> holds.put(f, map.isEmpty() ? List.of()
+                    : sorted ? map.entrySet().stream().map(String::valueOf).sorted().toList().toString() : map.toString()));
             holds.values().removeIf(v -> v instanceof List<?> list && list.isEmpty());
             elements.put(id.value(), holds.toString());
         }

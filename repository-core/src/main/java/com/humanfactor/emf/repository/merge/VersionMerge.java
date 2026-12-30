@@ -696,9 +696,10 @@ public final class VersionMerge {
             if (facts.role(type(place.container()), place.feature()) == Role.CONTAINS_ONE) {
                 ModelElementId other = taken.put(place, each.getKey());
                 if (other != null) {
-                    settle(standing(new Slot(What.PLACE, other, null, null)),
-                            standing(new Slot(What.PLACE, each.getKey(), null, null)), place);
-                    return true;
+                    if (settle(standing(new Slot(What.PLACE, other, null, null)),
+                            standing(new Slot(What.PLACE, each.getKey(), null, null)))) {
+                        return true;
+                    }
                 }
             }
         }
@@ -714,8 +715,9 @@ public final class VersionMerge {
                 if (partner != null && (all.contains(partner) || untouched.test((ModelElementId) partner))) {
                     Slot other = taken.put(List.of(slot.feature(), partner), slot);
                     if (other != null) {
-                        settle(standing(other), standing(slot), partner);
-                        return true;
+                        if (settle(standing(other), standing(slot))) {
+                            return true;
+                        }
                     }
                 }
             }
@@ -734,19 +736,23 @@ public final class VersionMerge {
         return changes;
     }
 
-    /** Settles that two slots want one thing: a clash if each side led to one of them, or else one change is undone. */
-    private void settle(List<Change> one, List<Change> other, Object wanted) {
+    /**
+     * Settles that two slots want one thing: a clash if each side led to one of them, or else one change is undone.
+     * False if no change led there: a base that is no sound model stays as it is.
+     */
+    private boolean settle(List<Change> one, List<Change> other) {
         if (one.size() == 1 && other.size() == 1 && decideBetween(one.get(0), other.get(0))) {
-            return;
+            return true;
         }
         List<Change> candidates = new ArrayList<>(one);
         if (candidates.isEmpty() || !other.isEmpty() && winner(other.get(0)) == null) {
             candidates = new ArrayList<>(other);
         }
         if (candidates.isEmpty()) {
-            throw new IllegalStateException("two elements hold " + wanted + " in the base already");
+            return false;
         }
         revoked.addAll(candidates);
+        return true;
     }
 
     /**
@@ -786,13 +792,15 @@ public final class VersionMerge {
                 fine.addAll(path);
                 continue;
             }
-            breakLoop(path.subList(path.indexOf(at), path.size()));
-            return true;
+            if (breakLoop(path.subList(path.indexOf(at), path.size()))) {
+                return true;
+            }
+            fine.addAll(path); // the base had it
         }
         return false;
     }
 
-    private void breakLoop(List<ModelElementId> loop) {
+    private boolean breakLoop(List<ModelElementId> loop) {
         List<ModelElementId> sorted = new ArrayList<>(loop);
         sorted.sort((a, b) -> a.value().compareTo(b.value())); // whatever order the versions list their elements in
         List<Change> moves = new ArrayList<>();
@@ -806,12 +814,12 @@ public final class VersionMerge {
                 if (first.side() == Side.MINE && !first.slot().equals(second.slot())
                         && standing(first.slot()).size() == 1 && standing(second.slot()).size() == 1
                         && decideBetween(first, second)) {
-                    return;
+                    return true;
                 }
             }
         }
         if (moves.isEmpty()) {
-            throw new IllegalStateException("a loop in the base: " + loop);
+            return false;
         }
         Change out = moves.get(0);
         for (Change move : moves) {
@@ -820,6 +828,7 @@ public final class VersionMerge {
             }
         }
         revoked.addAll(standing(out.slot()));
+        return true;
     }
 
     /** Two elements of one list with the same {@code eKeys}, which neither side's version had together. */
@@ -870,16 +879,33 @@ public final class VersionMerge {
                     both |= first != null && first.side() != change.side();
                     first = first == null ? change : first;
                 }
-                if (both) {
-                    for (Change change : behind) {
-                        join(first, change);
-                    }
-                    decide(first);
+                if (both && settleKeys(behind)) {
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    /**
+     * Asks about the changes that gave two elements one key. If mine are chosen, both elements stay and theirs loses
+     * nothing: two equal keys are a model still, and taking out an element the other side added would lose all it holds.
+     */
+    private boolean settleKeys(List<Change> behind) {
+        Set<Slot> my = new LinkedHashSet<>();
+        Set<Slot> their = new LinkedHashSet<>();
+        behind.forEach(change -> (change.side() == Side.MINE ? my : their).add(change.slot()));
+        Clash clash = new Clash(Collections.unmodifiableSet(my), Collections.unmodifiableSet(their));
+        Side winner = Objects.requireNonNull(resolver.winner(clash), "winner");
+        clashes.put(clash, winner);
+        if (winner == Side.MINE) {
+            return false;
+        }
+        for (Change change : behind) {
+            join(behind.get(0), change);
+        }
+        decided.put(find(behind.get(0)), winner);
+        return true;
     }
 
     private static boolean alike(Version version, ModelElementId owner, String feature, List<String> eKeys,
@@ -989,6 +1015,16 @@ public final class VersionMerge {
     private void order(Slot slot, ModelElement element) {
         List<Object> members = membersOf(element, slot.feature());
         if (members.size() < 2) {
+            return;
+        }
+        if (element.allMaps().containsKey(slot.feature())) {
+            // An edit cannot say where an entry goes, so theirs stay where they are and the others follow.
+            Set<Object> ordered = new LinkedHashSet<>();
+            for (Version version : List.of(theirs, mine, base)) {
+                ordered.addAll(version.members(slot.element(), slot.feature()));
+            }
+            ordered.retainAll(new HashSet<>(members));
+            write(element, slot.feature(), new ArrayList<>(ordered));
             return;
         }
         boolean mineFirst = holds(Side.MINE, slot) && !holds(Side.THEIRS, slot) || !theirs.has(slot.element());

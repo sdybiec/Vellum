@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.change.LogMessage;
+import com.humanfactor.emf.repository.model.StructureFacts;
 import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.model.OverlayProject;
 import com.humanfactor.emf.repository.model.Project;
@@ -74,6 +75,7 @@ public final class SynchronizationController {
     private final ConflictDetection conflictDetection;
     private final String clientId;
     private Merger merger;
+    private StructureFacts structure = StructureFacts.NONE;
     /** What {@link #merger} grades with. */
     private ConflictDetector detector;
     private ReservationContributor[] reservations = {};
@@ -207,7 +209,7 @@ public final class SynchronizationController {
         this.detector = ConflictDetector.reservationBacked(
                 FeatureConflictPolicy.defaults(), java.util.Set.copyOf(singleValuedOpposites))
                 .withReservations(reservations);
-        this.merger = new Merger(detector);
+        this.merger = new Merger(detector).withStructure(structure);
         return this;
     }
 
@@ -235,7 +237,18 @@ public final class SynchronizationController {
         all.addAll(List.of(rules));
         this.reservations = all.toArray(new ReservationContributor[0]);
         this.detector = detector.withReservations(rules);
-        this.merger = new Merger(detector);
+        this.merger = new Merger(detector).withStructure(structure);
+        return this;
+    }
+
+    /**
+     * Says what the references of this project are, for a neutral workspace, so that its merges compare versions and not
+     * operations ({@link Merger#withStructure}); a compiled schema of the metamodel can say it. A live EMF model needs no
+     * telling. Clients of one project need not all be told: what each commits is right on its own.
+     */
+    public SynchronizationController withStructure(StructureFacts facts) {
+        this.structure = facts;
+        this.merger = merger.withStructure(facts);
         return this;
     }
 

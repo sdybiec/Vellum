@@ -429,10 +429,10 @@ final class VersionDifference {
             List<Object> held = new ArrayList<>(now.elementForReading(id).allMaps().getOrDefault(f, Map.of()).keySet());
             for (int i = 0; i < keys.size() && !held.equals(keys); i++) {
                 if (!held.get(i).equals(keys.get(i))) { // a map has no move: out, and in again at the end
-                    for (Object key : keys.subList(i, keys.size())) {
-                        add(new MapOperation(id, f, key, map.get(key), null));
-                        add(new MapOperation(id, f, key, null, map.get(key)));
-                    }
+                    List<Object> rest = keys.subList(i, keys.size());
+                    // All out before the first is in: one entry's out and in together would be taken for no edit.
+                    rest.forEach(key -> add(new MapOperation(id, f, key, map.get(key), null)));
+                    rest.forEach(key -> add(new MapOperation(id, f, key, null, map.get(key))));
                     break;
                 }
             }
