@@ -71,17 +71,19 @@ class MergeIntegrityReconciliationTest {
         assertEquals(workspace, replay, "committing mergedPending onto head must reproduce the local workspace");
     }
 
-    /** The edit that created it conflicts and is rejected; the delete of the whole, made later, does not and is kept. */
+    /** The edit that created it also names the author, so it conflicts and is rejected; the later delete is kept. */
     @Test
     void aKeptDeleteDoesNotNameAnElementWhoseCreateWasRejected() {
         ModelElementId note = ModelElementId.fromString("note");
         ModelElement held = ModelElement.create(note, "Note");
         List<AbstractOperation> local = new ArrayList<>(List.of(
                 new CompositeOperation(List.of(new CreateDeleteOperation(held, false),
-                        new MultiReferenceOperation(book, "notes", true, 0, List.of(note)))),
+                        new MultiReferenceOperation(book, "notes", true, 0, List.of(note)),
+                        new AttributeOperation(author, "name", null, "mine"))),
                 new CompositeOperation(List.of(new CreateDeleteOperation(
                         List.of(ModelElement.create(book, "Book"), held), true)))));
-        List<AbstractOperation> incoming = List.of(new CreateDeleteOperation(ModelElement.create(book, "Book"), true));
+        List<AbstractOperation> incoming = List.of(new CreateDeleteOperation(ModelElement.create(book, "Book"), true),
+                new AttributeOperation(author, "name", null, "theirs"));
         InMemoryProject ws = workspaceWith(local);
 
         MergeResult r = merger.merge(ws, local, incoming, new PreferIncomingPolicy());

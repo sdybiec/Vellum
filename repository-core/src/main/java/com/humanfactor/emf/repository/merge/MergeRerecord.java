@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * Re-records a merge's rerecorded operations as <b>well-formed</b> operations against the state they actually land on
@@ -89,18 +90,27 @@ final class MergeRerecord {
 
     /** As {@link #normalizeAndApply(AbstractOperation, Project)}, for one of a batch whose later creates are {@code toCome}. */
     static AbstractOperation normalizeAndApply(AbstractOperation op, Project ws, CreatesToCome toCome) {
+        return normalizeAndApply(op, ws, toCome, new MovesAcrossADelete(move -> false));
+    }
+
+    /** As {@link #normalizeAndApply(AbstractOperation, Project, CreatesToCome)}, with the batch's {@code moves} mended. */
+    static AbstractOperation normalizeAndApply(AbstractOperation op, Project ws, CreatesToCome toCome,
+                                               MovesAcrossADelete moves) {
         if (op instanceof CompositeOperation composite) {
             // Each sub-op is normalized against the state the previous sub-ops leave, so the whole composite stays
             // well-formed and its reverse (sub-ops reversed, in reverse order) is faithful. A composite that reduces
             // to no live sub-ops is itself dropped.
             List<AbstractOperation> subs = new ArrayList<>(composite.subOperations().size());
             for (AbstractOperation sub : composite.subOperations()) {
-                AbstractOperation rebuilt = normalizeAndApply(sub, ws, toCome);
+                AbstractOperation rebuilt = normalizeAndApply(sub, ws, toCome, moves);
                 if (rebuilt != null) {
                     subs.add(rebuilt);
                 }
             }
             return subs.isEmpty() ? null : new CompositeOperation(subs);
+        }
+        if (op instanceof ReparentOperation move) {
+            op = moves.mended(move, ws);
         }
         AbstractOperation wellFormed = wellFormed(op, ws);
         if (wellFormed == null) {
@@ -115,6 +125,47 @@ final class MergeRerecord {
         }
         wellFormed.apply(ws);
         return wellFormed;
+    }
+
+    /**
+     * The kept moves of one replay into or out of a container that is gone, where the recorded move would change nothing.
+     *
+     * <p>Decided as each one is replayed and not before, because it depends on where the child is by then: an earlier
+     * edit may have brought its container back, or a move of it may have been held back.
+     */
+    static final class MovesAcrossADelete {
+        private final Predicate<ReparentOperation> leftWithoutAContainer;
+        private final Map<ModelElementId, ReparentOperation> heldBack = new HashMap<>();
+
+        /** @param leftWithoutAContainer whether the child of a move out of a deleted container has no other container */
+        MovesAcrossADelete(Predicate<ReparentOperation> leftWithoutAContainer) {
+            this.leftWithoutAContainer = leftWithoutAContainer;
+        }
+
+        /** {@code move}, or what it comes to here: from where the child still is, or an add if it is nowhere. */
+        private AbstractOperation mended(ReparentOperation move, Project ws) {
+            ReparentOperation mended = move;
+            if (ws.element(move.oldParent()) == null) {
+                ReparentOperation held = heldBack.get(move.child());
+                if (held != null && isAtItsOldPlace(held, ws)) {
+                    mended = new ReparentOperation(move.child(), held.oldParent(), held.oldFeature(), held.oldIndex(),
+                            move.newParent(), move.newFeature(), move.newIndex());
+                } else if (ws.contains(move.child()) && leftWithoutAContainer.test(move)
+                        && !ws.closesContainmentCycle(move.child(), move.newParent())) {
+                    return new MultiReferenceOperation(move.newParent(), move.newFeature(), false, null, true,
+                            move.newIndex(), List.of(move.child()), true);
+                }
+            }
+            if (ws.element(mended.newParent()) == null && isAtItsOldPlace(mended, ws)) {
+                heldBack.put(mended.child(), mended);
+            }
+            return mended;
+        }
+
+        private static boolean isAtItsOldPlace(ReparentOperation move, Project ws) {
+            ModelElement parent = ws.element(move.oldParent());
+            return parent != null && parent.references(move.oldFeature()).contains(move.child());
+        }
     }
 
     /**

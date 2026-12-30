@@ -1,5 +1,6 @@
 package com.humanfactor.emf.repository.conflict;
 
+import com.humanfactor.emf.repository.merge.AbortOnHardConflictPolicy;
 import com.humanfactor.emf.repository.merge.MergeResult;
 import com.humanfactor.emf.repository.merge.Merger;
 import com.humanfactor.emf.repository.merge.PreferLocalPolicy;
@@ -18,10 +19,11 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A reparent <b>names both its parents</b> to the conflict strategy, so a concurrent delete of either one is
- * graded rather than ignored.
+ * A reparent <b>names both its parents</b> to the conflict strategy, and uses the one it moves into: a concurrent delete
+ * of that one is graded rather than ignored. A delete of the one it moves out of takes nothing away from it.
  *
  * <h2>The defect this was written for</h2>
  * {@link ReparentOperation} carefully overrides {@code involvedModelElements()} to name the child and both
@@ -74,9 +76,26 @@ class AReparentNamesBothParentsTest {
     }
 
     @Test
-    void deletingTheContainerAReparentMovesOutOfIsAConflict() {
-        assertNotEquals(Severity.NONE, strategy.conflicts(deleteOf(OLD_PARENT), move()),
-                "and the old parent's feature is written too — the reparent removes the child from it");
+    void deletingTheContainerAReparentMovesOutOfIsNoConflict() {
+        assertEquals(Severity.NONE, strategy.conflicts(deleteOf(OLD_PARENT), move()),
+                "the child is leaving it, and a delete that meant the child too names the child");
+    }
+
+    /** It was one, because the kept move found no old parent and did nothing. Now the child arrives. */
+    @Test
+    void aMoveOutOfADeletedContainerStillArrives() {
+        Project workspace = seeded();
+        move().apply(workspace);
+
+        MergeResult result = new Merger().merge(workspace, List.of(move()), List.of(deleteOf(OLD_PARENT)),
+                new AbortOnHardConflictPolicy());
+
+        assertTrue(result.isMerged());
+        assertEquals(List.of(CHILD), workspace.element(NEW_PARENT).references("parts"));
+        Project head = seeded();
+        deleteOf(OLD_PARENT).apply(head);
+        result.mergedPending().forEach(op -> op.apply(head));
+        assertEquals(head, workspace);
     }
 
     @Test

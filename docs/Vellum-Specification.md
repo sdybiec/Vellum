@@ -888,12 +888,12 @@ classDiagram
 
 ```
 function conflicts(a, b):
+    # delete vs an edit that uses the element; asked of each edit as a whole
+    if deletes(a) intersects uses(b):  return HARD
+    if deletes(b) intersects uses(a):  return HARD
+
     if a is Composite:  return max over sub in subOps*(a) of conflicts(sub, b)
     if b is Composite:  return max over sub in subOps*(b) of conflicts(a, sub)
-
-    # delete vs any op touching the same element
-    if a is CreateDelete and a.isDelete and b refersTo(a.element):  return HARD
-    if b is CreateDelete and b.isDelete and a refersTo(b.element):  return HARD
 
     if not sameElement(a, b) or not sameFeature(a, b):  return NONE
 
@@ -920,6 +920,18 @@ function requires(a, b):
 
 `refersTo(element)` is true if the op changes one of the element's attributes/
 references, or names the element's id as a value in a reference operation.
+
+`uses(edit)` is every element the edit refers to, except where a delete takes
+nothing away from it:
+
+- an element that a reference is only taken *out of*, by a remove, a clear or a
+  move to another container. The element taken out is still used;
+- an element that the same edit deletes.
+
+A hard conflict is also left out when a later edit on the same side has undone the
+value, link or place it is about: a book linked to another and then deleted no longer
+uses the other, and dropping a link to an element that the side deletes is no use
+of it. It is put back if that later edit is in conflict itself.
 
 ### 8.5 Severity levels: hard vs soft
 

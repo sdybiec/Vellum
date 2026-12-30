@@ -176,9 +176,10 @@ public final class Merger {
                 .<HeadlessMergePolicy>map(j -> new JoinMergePolicy(featureJoins(j), policy))
                 .orElse(policy);
 
-        ConflictResult conflicts = withDuplicatesOfTheMerge(detector.detect(incoming, local), workspace, local,
-                incoming, incomingApply);
-        List<Decision> decisions = buildDecisions(conflicts, local, localCommitTime, incomingCommitTime);
+        SupersededEdits superseded = new SupersededEdits(local, incoming, detector.detect(incoming, local).conflicts(),
+                duplicatesOfTheMerge(workspace, local, incoming, incomingApply), detector);
+        List<Decision> decisions = buildDecisions(new ConflictResult(superseded.conflicts()), local, localCommitTime,
+                incomingCommitTime);
 
         // Phase 1: resolve decisions (may abort without touching the workspace).
         Set<AbstractOperation> rejected = identitySet();
@@ -205,7 +206,8 @@ public final class Merger {
         } catch (MergeAbortedException aborted) {
             return MergeResult.aborted(decisions);
         }
-        closeRejectionUnderRequires(detector, rejected, local);
+        closeRejectionUnderRequires(detector, rejected, local, superseded,
+                new ContainersToKeep(workspace::containsThrough, reparentsByChild(incomingApply).keySet()));
         closeRejectionOverPairs(rejected, local);
 
         List<AbstractOperation> kept = new ArrayList<>();
@@ -288,31 +290,34 @@ public final class Merger {
         // but with old values / indices corrected to what the workspace now holds, so the committed merge package is
         // cleanly invertible (design note finding #3). Uncontended ops rebuild to themselves.
         Map<ModelElementId, ReparentOperation> movedByIncoming = reparentsByChild(incomingApply);
+        Set<ModelElementId> deletedByIncoming = beforeIncoming.goneBy(afterIncoming);
         kept = withoutReservedElementsAlreadyThere(kept, workspace);
+        // Not a child the incoming side put somewhere with a plain add: it has a container, and would get a second.
+        MergeRerecord.MovesAcrossADelete moves = new MergeRerecord.MovesAcrossADelete(
+                move -> deletedByIncoming.contains(move.oldParent()) && !addsToAList(incomingApply, move.child()));
         List<AbstractOperation> rerecorded = new ArrayList<>(kept.size());
         MergeRerecord.CreatesToCome toCome = new MergeRerecord.CreatesToCome(kept);
         for (AbstractOperation op : kept) {
             AbstractOperation rebased = rebaseOntoIncomingReparent(op, movedByIncoming);
-            AbstractOperation applied = MergeRerecord.normalizeAndApply(rebased, workspace, toCome);
+            AbstractOperation applied = MergeRerecord.normalizeAndApply(rebased, workspace, toCome, moves);
             rerecorded.add(applied);
             AbstractOperation release = releaseOfAnOverwrittenPartner(rebased, applied, workspace, incomingApply, local);
             if (release != null) {
                 rerecorded.add(MergeRerecord.normalizeAndApply(release, workspace));
             }
         }
-        return new Replay(rerecorded, afterIncoming, beforeIncoming.goneBy(afterIncoming));
+        return new Replay(rerecorded, afterIncoming, deletedByIncoming);
     }
 
     /**
-     * {@code conflicts}, and those that only the merged state shows: two elements of one list left with the same key.
+     * The conflicts that only the merged state shows: two elements of one list left with the same key.
      * They have to be known before anything is decided, because a person is asked once and about everything, so the
      * merge is tried on overlays of the workspace first; {@code workspace} itself is not written.
      */
-    private static ConflictResult withDuplicatesOfTheMerge(ConflictResult conflicts, OverlayProject workspace,
-                                                           List<AbstractOperation> local,
-                                                           List<AbstractOperation> incoming,
-                                                           List<AbstractOperation> incomingApply) {
-        List<Conflict> duplicates = DuplicatesOfTheMerge.between(local, incoming, workspace.keyFacts(), workspace, () -> {
+    private static List<Conflict> duplicatesOfTheMerge(OverlayProject workspace, List<AbstractOperation> local,
+                                                       List<AbstractOperation> incoming,
+                                                       List<AbstractOperation> incomingApply) {
+        return DuplicatesOfTheMerge.between(local, incoming, workspace.keyFacts(), workspace, () -> {
             OverlayProject merged = new OverlayProject(workspace);
             replay(merged, local, local, incomingApply);
             return merged;
@@ -321,12 +326,6 @@ public final class Merger {
             replay(head, local, List.of(), incomingApply);
             return head;
         });
-        if (duplicates.isEmpty()) {
-            return conflicts;
-        }
-        List<Conflict> all = new ArrayList<>(conflicts.conflicts());
-        all.addAll(duplicates);
-        return new ConflictResult(all);
     }
 
     /**
@@ -380,6 +379,16 @@ public final class Merger {
         }
         return new ReparentOperation(local.child(), incoming.newParent(), incoming.newFeature(), incoming.newIndex(),
                 local.newParent(), local.newFeature(), local.newIndex());
+    }
+
+    private static boolean addsToAList(List<AbstractOperation> span, ModelElementId child) {
+        for (AbstractOperation op : span) {
+            if (op instanceof CompositeOperation composite ? addsToAList(composite.subOperations(), child)
+                    : op instanceof MultiReferenceOperation many && many.isAdd() && many.values().contains(child)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -770,20 +779,25 @@ public final class Merger {
 
     /**
      * A rejected operation drags with it any local operation that requires it (spec §8.4), and any later one that creates
-     * again what it deleted: a cut that did not happen has nothing to paste, and the element is where it was.
+     * again what it deleted: a cut that did not happen has nothing to paste, and the element is where it was. For the
+     * same reason it drags any later delete of the container it took something out of, and an edit it had superseded.
      */
     private static void closeRejectionUnderRequires(ConflictDetector detector, Set<AbstractOperation> rejected,
-                                                    List<AbstractOperation> local) {
+                                                    List<AbstractOperation> local, SupersededEdits superseded,
+                                                    ContainersToKeep containers) {
         boolean changed = true;
         while (changed) {
             changed = false;
             Set<ModelElementId> stillThere = new LinkedHashSet<>(); // deleted by a rejected operation before this one
+            containers.clear();
             for (AbstractOperation op : local) {
                 if (rejected.contains(op)) {
                     stillThere.addAll(DanglingEdges.deletedBy(List.of(op)));
+                    containers.rejected(op);
                     continue;
                 }
-                boolean goes = !stillThere.isEmpty() && createsAny(op, stillThere);
+                boolean goes = !stillThere.isEmpty() && createsAny(op, stillThere) || containers.deletedBy(op)
+                        || superseded.goesWith(op, rejected);
                 for (AbstractOperation r : goes ? List.<AbstractOperation>of() : new ArrayList<>(rejected)) {
                     if (op != r && detector.requires(op, r)) {
                         goes = true;
@@ -795,6 +809,66 @@ public final class Merger {
                     changed = true;
                 }
             }
+        }
+    }
+
+    /**
+     * The containers that rejected edits had emptied. I delete a book, then its shelf, and the book is kept because the
+     * other user refers to it: a shelf deleted all the same would leave the book at the top of the model.
+     *
+     * <p>Only where the model says which features contain. Not for a child that the incoming side moved: that one is
+     * where they put it.
+     */
+    private static final class ContainersToKeep {
+        private final ContainmentFacts containment;
+        private final Set<ModelElementId> movedByIncoming;
+        private final Map<ModelElementId, Set<String>> featuresTakenFrom = new LinkedHashMap<>();
+
+        ContainersToKeep(ContainmentFacts containment, Set<ModelElementId> movedByIncoming) {
+            this.containment = containment;
+            this.movedByIncoming = movedByIncoming;
+        }
+
+        void clear() {
+            featuresTakenFrom.clear();
+        }
+
+        void rejected(AbstractOperation op) {
+            if (op instanceof CompositeOperation composite) {
+                composite.subOperations().forEach(this::rejected);
+            } else if (op instanceof ReparentOperation move) {
+                taken(move.oldParent(), move.oldFeature(), List.of(move.child()));
+            } else if (op instanceof MultiReferenceOperation many && !many.isAdd()
+                    && !(op instanceof MReferenceMoveOperation)) {
+                taken(many.modelElementId(), many.featureName(), many.values());
+            } else if (op instanceof SingleReferenceOperation single && single.oldValue() != null) {
+                taken(single.modelElementId(), single.featureName(), List.of(single.oldValue()));
+            }
+        }
+
+        private void taken(ModelElementId container, String feature, List<ModelElementId> children) {
+            if (!movedByIncoming.containsAll(children)) {
+                featuresTakenFrom.computeIfAbsent(container, k -> new LinkedHashSet<>()).add(feature);
+            }
+        }
+
+        boolean deletedBy(AbstractOperation op) {
+            if (op instanceof CompositeOperation composite) {
+                for (AbstractOperation sub : composite.subOperations()) {
+                    if (deletedBy(sub)) {
+                        return true;
+                    }
+                }
+            } else if (op instanceof CreateDeleteOperation cd && cd.isDelete()) {
+                for (ModelElement element : cd.elements()) {
+                    for (String feature : featuresTakenFrom.getOrDefault(element.id(), Set.of())) {
+                        if (containment.containsThrough(element.type(), feature)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
         }
     }
 

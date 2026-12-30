@@ -94,6 +94,14 @@ public final class FineGrainedConflictStrategy implements ConflictDetectionStrat
     public Severity conflicts(AbstractOperation a, AbstractOperation b) {
         // The structural verdict, then the keyed-uniqueness and opposite overlays folded in by max: an overlay
         // can only raise severity, so it never violates the conservative-approximation contract (spec §8.2).
+        List<AbstractOperation> ofA = flatten(a);
+        List<AbstractOperation> ofB = flatten(b);
+        // Delete vs any edit that uses an element the delete removes → hard (§8.4). Asked of each side as a whole,
+        // because what an edit uses depends on what else it deletes.
+        if (intersects(ElementUses.deletedBy(ofA), ElementUses.of(ofB))
+                || intersects(ElementUses.deletedBy(ofB), ElementUses.of(ofA))) {
+            return Severity.HARD;
+        }
         Severity worst = Severity.max(baseConflicts(a, b), keyedUniquenessSeverity(a, b));
         return Severity.max(worst, OppositeReservations.conflict(a, b, singleValuedOpposites));
     }
@@ -106,20 +114,6 @@ public final class FineGrainedConflictStrategy implements ConflictDetectionStrat
         }
         if (b instanceof CompositeOperation c) {
             return maxConflict(c.subOperationsStar(), a, false);
-        }
-
-        // Delete vs any op referring to any element the delete removes → hard (§8.4).
-        //
-        // EVERY element, not modelElementId(). A CreateDeleteOperation carries a list and `apply` removes all of
-        // it; the accessor answers with elements.get(0). Grading against the head alone meant a subtree delete
-        // concurrent with an edit of one of its children graded NONE — the two sides then merge cleanly into a
-        // state where the edit survives and the element it edits does not. Reachable from JsonLdEditor, which
-        // builds subtree deletes from collectOwnedSubtree, and over the wire from any client that sends one.
-        if (isDelete(a) && refersToAny(b, deletedIds(a))) {
-            return Severity.HARD;
-        }
-        if (isDelete(b) && refersToAny(a, deletedIds(b))) {
-            return Severity.HARD;
         }
 
         if (!(a instanceof FeatureOperation fa) || !(b instanceof FeatureOperation fb)) {
@@ -205,12 +199,14 @@ public final class FineGrainedConflictStrategy implements ConflictDetectionStrat
         }
         // Create requirement (§8.4): any op referring to an element requires its create.
         if (b instanceof CreateDeleteOperation cd && !cd.isDelete()
-                && refersTo(a, cd.modelElementId())) {
+                && ElementUses.named(a).contains(cd.modelElementId())) {
             return true;
         }
-        // remove(x) requires a prior add(x) with overlapping values (§8.4).
+        // remove(x) requires a prior add(x) to the same list, with overlapping values (§8.4).
         if (isPlainMulti(a) && !((MultiReferenceOperation) a).isAdd()
                 && isPlainMulti(b) && ((MultiReferenceOperation) b).isAdd()
+                && ((MultiReferenceOperation) a).modelElementId().equals(((MultiReferenceOperation) b).modelElementId())
+                && ((MultiReferenceOperation) a).featureName().equals(((MultiReferenceOperation) b).featureName())
                 && intersects(((MultiReferenceOperation) a).values(),
                               ((MultiReferenceOperation) b).values())) {
             return true;
@@ -355,38 +351,6 @@ public final class FineGrainedConflictStrategy implements ConflictDetectionStrat
         return worst;
     }
 
-    private static boolean isDelete(AbstractOperation op) {
-        return op instanceof CreateDeleteOperation cd && cd.isDelete();
-    }
-
-    /**
-     * Every id a delete removes — the whole embedded subtree, not just the head {@code modelElementId()}.
-     *
-     * <p>A plain loop, NOT {@code stream().map(…).toList()}. This class is transpiled to JavaScript by J2CL,
-     * whose JRE emulation has no Java 16 {@code Stream.toList()}; the transpile fails with
-     * {@code cannot find symbol} while {@code mvn verify} stays green, because the reactor suite compiles
-     * against the real JDK and never runs the transpiler. Every other stream in this source root ends in
-     * {@code collect(java.util.stream.Collectors.toList())} for exactly this reason — a convention with no
-     * check behind it, which is why it was easy to miss.
-     */
-    private static List<ModelElementId> deletedIds(AbstractOperation op) {
-        List<ModelElementId> ids = new ArrayList<>();
-        for (ModelElement removed : ((CreateDeleteOperation) op).elements()) {
-            ids.add(removed.id());
-        }
-        return ids;
-    }
-
-    /** Whether {@code op} touches or names any of {@code ids}. */
-    private static boolean refersToAny(AbstractOperation op, List<ModelElementId> ids) {
-        for (ModelElementId id : ids) {
-            if (refersTo(op, id)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private static boolean isSingleValued(AbstractOperation op) {
         return op instanceof AttributeOperation || op instanceof SingleReferenceOperation;
     }
@@ -400,58 +364,6 @@ public final class FineGrainedConflictStrategy implements ConflictDetectionStrat
             return a.newValue();
         }
         return ((SingleReferenceOperation) op).newValue();
-    }
-
-    /** Whether {@code op} refers to {@code id} — changes its features or names it as a value. */
-    private static boolean refersTo(AbstractOperation op, ModelElementId id) {
-        if (op instanceof FeatureOperation fo && fo.modelElementId().equals(id)) {
-            return true;
-        }
-        return referencedIds(op).contains(id);
-    }
-
-    /**
-     * Every element id {@code op} names as a <b>value or an owner other than its own</b> — the second half of
-     * {@link #refersTo}, whose first half is {@code FeatureOperation.modelElementId()}.
-     *
-     * <p><b>A new operation kind has to be added here as well as there.</b> The two readers are independent, and
-     * {@code AbstractOperation.involvedModelElements()} is a third; an operation can override that one correctly
-     * and still be invisible to this one. {@link ReparentOperation} was, and the consequence was a delete of one
-     * of its parents going ungraded.
-     */
-    private static Set<ModelElementId> referencedIds(AbstractOperation op) {
-        Set<ModelElementId> ids = new HashSet<>();
-        if (op instanceof MReferenceMoveOperation mv) {
-            ids.add(mv.value());
-        } else if (op instanceof MultiReferenceOperation m) {
-            ids.addAll(m.values());
-        } else if (op instanceof SingleReferenceOperation sr) {
-            if (sr.oldValue() != null) ids.add(sr.oldValue());
-            if (sr.newValue() != null) ids.add(sr.newValue());
-        } else if (op instanceof MapOperation mp) {
-            addMapRef(ids, mp.oldValue());
-            addMapRef(ids, mp.newValue());
-            if (mp.key() instanceof ModelElementId keyId) {
-                ids.add(keyId); // an EObject key names the element it is keyed by
-            }
-        } else if (op instanceof FeatureMapOperation fm) {
-            addMapRef(ids, fm.entry().value()); // a reference-valued entry names its element
-        } else if (op instanceof ReparentOperation r) {
-            // BOTH containers. This operation is the one whose modelElementId() is deliberately NOT the element
-            // whose feature it writes — it is the child, narrowed so two reparents pair — so the parents reach this
-            // reader by no other route, and without them a delete of either one did not conflict with the move.
-            // The merge then kept a reparent whose old parent had gone, where it is a no-op; the client had already
-            // applied the move at record time and so kept an edge its committed package never carried.
-            ids.add(r.oldParent());
-            ids.add(r.newParent());
-        }
-        return ids;
-    }
-
-    private static void addMapRef(Set<ModelElementId> ids, MapValue cell) {
-        if (cell != null && cell.isReference()) {
-            ids.add(cell.reference());
-        }
     }
 
     private static boolean intersects(java.util.Collection<ModelElementId> a,

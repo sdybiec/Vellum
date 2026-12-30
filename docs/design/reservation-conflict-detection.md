@@ -61,7 +61,7 @@ strategy exactly:
 
 | Reservation | Contributed for | Conflicts when | Candidacy keys |
 |---|---|---|---|
-| `Existence` | `CreateDeleteOperation` + every op's *refers-to* set | a delete and a use name the same element | element id |
+| `Existence` | `CreateDeleteOperation` + what every edit *uses* (spec §8.4) | a delete and a use name the same element | element id |
 | `Slot` | `AttributeOperation`, `SingleReferenceOperation` | same `(element, feature, opType)`, different value → hard | owner element id |
 | `MultiReference` | `MultiReferenceOperation`, move | targets overlap — graded through the reference-index tables (shared target → Table 1, different → Table 2), **soft dropped to none for an unordered feature** | owner + each target id |
 | `MultiAttribute` | `MultiAttributeOperation`, move | the datatype analogue of `MultiReference` (spec §8.5): the same Table 1 / Table 2 grading over *values* rather than target ids, with the same order-relax drop | `(element, feature)` partition |

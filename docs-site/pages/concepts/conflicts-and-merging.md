@@ -1,6 +1,6 @@
 ---
 drawn_from:
-  docs/Vellum-Specification.md: 40b8e390ff5cc8a7
+  docs/Vellum-Specification.md: b942942069f0f886
   docs/design/the-conflict-inbox.md: 74721e800a2fdeee
   docs/design/sync-and-rebase.md: e85b3918a3700de1
   docs/design/customizing-conflict-detection.md: 211e60a870fcbb71
@@ -25,6 +25,7 @@ the other meaningless. Vellum checks this on the level of each element's attribu
 | Retitles book `b0` | Changes `b0`'s page count | **No conflict**: different features |
 | Sets `b0`'s title to *A* | Sets `b0`'s title to *B* | **Hard**: one title has to win |
 | Deletes book `b0` | Retitles book `b0` | **Hard**: the retitle has nothing left to apply to |
+| Deletes shelf `s0` with book `b0` on it | Deletes book `b0` | **No conflict**: both are gone |
 | Removes `w0` from a list | Adds `w0` to the same list | **Hard**: presence, not order |
 | Adds a book to the stock | Adds a different book to the stock | **Soft**: both are kept; only their order differs |
 

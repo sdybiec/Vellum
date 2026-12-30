@@ -50418,3 +50418,21 @@ agree in all four, which is why the convergence tests are green. **Found in the 
 The note's §7 has the numbers from 10,000 sessions and 150 scenarios, and advises fixing the four before any switch.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 79 ledger entries ago.
+
+---
+
+## The four faults that the comparison found are fixed (2026-12-30)
+
+`merging-states-instead-of-edits.md` §7 listed four merges that lost an edit nobody contested, or left a book without its shelf. All four are fixed in
+`repository-core`, for the browser as well. `ElementUses` is the one answer to what an edit uses, where the two detectors had a copy each; `SupersededEdits` leaves out
+conflicts over something the same side undid later. Lost edits in 10,000 live sessions went from 513 merges to 10, and questions to the user from 11,362 to 7,016.
+
+**Changed on purpose:** deleting the container that a move leaves is no longer a conflict. `AReparentNamesBothParentsTest` said it was, because the kept
+move did nothing once its old container was gone. It arrives now. **The first version of that fix was wrong:** a book moved twice, across the deleted shelf, ended in two
+containers. 20 torture scenarios did not show it, 150 did. The replay now carries such a book from where it still is.
+
+**Not changed:** I delete a shelf that the other user moved a book onto, and win. The book is left at the top of the model. It is a question for the owner (§8).
+
+Four rows of the falsification manifest moved with their code, one with a new message, and four are new.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 80 ledger entries ago.

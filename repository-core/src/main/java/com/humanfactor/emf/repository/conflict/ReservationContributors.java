@@ -89,9 +89,9 @@ final class ReservationContributors {
                         sink.add(new Reservations.Existence(removed.id(), Reservations.ExistenceRole.DELETE));
                     }
                 }
-                for (ModelElementId used : uses(p)) {
-                    sink.add(new Reservations.Existence(used, Reservations.ExistenceRole.USE));
-                }
+            }
+            for (ModelElementId used : ElementUses.of(primitives)) {
+                sink.add(new Reservations.Existence(used, Reservations.ExistenceRole.USE));
             }
         };
     }
@@ -226,54 +226,5 @@ final class ReservationContributors {
 
     private static Set<ModelElementId> targets(MultiReferenceOperation m) {
         return m instanceof MReferenceMoveOperation mv ? Set.of(mv.value()) : Set.copyOf(m.values());
-    }
-
-    /**
-     * The elements an operation touches or names — its own element (if a feature op) plus any referenced ids.
-     *
-     * <p><b>A reparent names three.</b> {@code modelElementId()} answers with the child, because that is the
-     * operation's pairing key rather than the element it writes; the elements it actually writes are the two
-     * parents. Reading the key alone left a delete of either parent unreserved against the move, so the
-     * delete-vs-use dimension did not grade a pair the pairwise strategy grades. Third independent copy of
-     * "what ids does this operation name" to need teaching about this operation, after
-     * {@code FineGrainedConflictStrategy.referencedIds} and {@code involvedModelElements()}.
-     */
-    private static Set<ModelElementId> uses(AbstractOperation op) {
-        Set<ModelElementId> ids = new HashSet<>();
-        if (op instanceof FeatureOperation fo) {
-            ids.add(fo.modelElementId());
-        }
-        if (op instanceof ReparentOperation r) {
-            ids.add(r.oldParent());
-            ids.add(r.newParent());
-        }
-        if (op instanceof MReferenceMoveOperation mv) {
-            ids.add(mv.value());
-        } else if (op instanceof MultiReferenceOperation m) {
-            ids.addAll(m.values());
-        } else if (op instanceof SingleReferenceOperation s) {
-            if (s.oldValue() != null) {
-                ids.add(s.oldValue());
-            }
-            if (s.newValue() != null) {
-                ids.add(s.newValue());
-            }
-        } else if (op instanceof MapOperation mp) {
-            addReferencedId(ids, mp.oldValue());
-            addReferencedId(ids, mp.newValue());
-            if (mp.key() instanceof ModelElementId keyId) {
-                ids.add(keyId); // an EObject key names the element it is keyed by
-            }
-        } else if (op instanceof FeatureMapOperation fm) {
-            addReferencedId(ids, fm.entry().value()); // a reference-valued entry names its element
-        }
-        return ids;
-    }
-
-    /** Adds a map value cell's referenced element id (if it is a reference cell) to the used set. */
-    private static void addReferencedId(Set<ModelElementId> ids, MapValue cell) {
-        if (cell != null && cell.isReference()) {
-            ids.add(cell.reference());
-        }
     }
 }
