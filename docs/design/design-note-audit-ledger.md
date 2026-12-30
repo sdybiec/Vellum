@@ -1,7 +1,7 @@
 # Design-note audit ledger
 
 **Status:** live · **Purpose:** track which documents have been read against the code, what was found, and
-what is still owed · **Coverage:** `docs/design/` holds 115 `.md` files. Three are not design notes and are named here so the count stays checkable: `README.md` (the index), `design-note-audit-ledger.md` (this file), and `verification-map.md` (a reference table, added while auditing the build). Of the 112 design notes that leaves, **all 112 are audited** and **0 notes outstanding** — the arithmetic is recomputed by [`LedgerCoverageTest`](../../repository-integration-tests/src/test/java/com/humanfactor/emf/repository/it/docs/LedgerCoverageTest.java), which fails the build the moment a note is added and left unplaced. (This sentence used to carry a breakdown of where those notes sit — so many in the table, so many reconciled, so many in dated entries. It is gone because it had drifted and nothing checked it: the parsed totals above are guarded, and a restated split beside them is a number that rots. Where any one note is placed is a search away.) The audited scope is those notes **plus the repo's two root documents**
+what is still owed · **Coverage:** `docs/design/` holds 116 `.md` files. Three are not design notes and are named here so the count stays checkable: `README.md` (the index), `design-note-audit-ledger.md` (this file), and `verification-map.md` (a reference table, added while auditing the build). Of the 113 design notes that leaves, **all 113 are audited** and **0 notes outstanding** — the arithmetic is recomputed by [`LedgerCoverageTest`](../../repository-integration-tests/src/test/java/com/humanfactor/emf/repository/it/docs/LedgerCoverageTest.java), which fails the build the moment a note is added and left unplaced. (This sentence used to carry a breakdown of where those notes sit — so many in the table, so many reconciled, so many in dated entries. It is gone because it had drifted and nothing checked it: the parsed totals above are guarded, and a restated split beside them is a number that rots. Where any one note is placed is a search away.) The audited scope is those notes **plus the repo's two root documents**
 (`README.md`, `IMPLEMENTATION.md`), **the operator docs in `docs/`**, **the 16 ADRs**, and **the spec
 citations carried in the Java source**, **the 16 module READMEs**, **the specification's prose**, **the two
 OpenAPI contracts**, **the package javadoc, CLI help text and npm manifests**, and **the Rubric grammar's two
@@ -50422,3 +50422,63 @@ Hessian stub failed for not overriding it, and all three Hessian clients now sen
 asked about again. The workbench has no command for a merge.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 78 ledger entries ago.
+
+## 2026-12-30 — Design note: merging states instead of edits
+
+`merging-states-instead-of-edits.md` compares Vellum's merge with EMFStore 2.11.2's, read in its source and not run. **A proposal, nothing
+built.** EMFStore replaced its merge of operations on 22 December with one that compares three versions of each property and records the
+difference it writes. The note lists the eight passes `Merger` runs to repair the kept operations, says what this week's bugs become when versions are
+compared, and what would change: pending edits, undo, `ReservationContributor`, projects without a schema. It proposes a comparison in
+tests before any decision.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 79 ledger entries ago.
+
+## 2026-12-30 — Two merges side by side, in tests
+
+Step 1 of `merging-states-instead-of-edits.md`: `VersionMerge`, a merge of three versions, runs beside `Merger` on every merge of the two random
+harnesses (`CompareMergesOfLiveModelsTest`, `CompareMergesUnderTortureTest`). **Test code only; nothing ships and no merge changed.** The tests hold
+the version merge to being sound, losing nothing uncontested and landing; they count how today's merge differs and print it.
+
+**Found in today's merge, and not fixed:** taking something out of an element counts as using it, so deleting that element is asked about and can be
+lost; so does an edit the user has since undone (together 2.7% of the live merges); a deleted element can come back without its container; a move can be lost with the place it left. The clients
+agree in all four, which is why the convergence tests are green. **Found in the version merge:** it forgets an edit made before one that lost.
+The note's §7 has the numbers from 10,000 sessions and 150 scenarios, and advises fixing the four before any switch.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 80 ledger entries ago.
+
+## 2026-12-30 — Vellum merges versions
+
+The four faults of the last entry, fixed one at a time, left an exhaustive check of small histories with thousands of broken merges. The owner chose
+step 2 of `merging-states-instead-of-edits.md` instead, and the fixes were dropped. **Wherever a merge knows the model's structure it now compares
+base, mine and theirs property by property**, and records the difference to theirs as the new pending edits (`VersionMerge`, `MergeOfVersions`,
+`VersionDifference`, all internal). A live EMF model knows its structure, and so does a session in the browser with a schema; a neutral client says it with
+`SynchronizationController.withStructure`. **Added to the published API:** that, `Merger.withStructure` and `mergingOperations`, `StructureFacts`, and
+`ConflictDetector.policy` and `looksOnlyAtProperties`. Nothing was removed.
+
+**Behavior that changed**, in the note's §9: keeping mine brings back what the other side deleted; a cut and paste takes the other user's edit along; a
+change that loses gives the base value back; two moves that nest elements in each other are a question, where mine was dropped without one; undo of
+an edit from before a merge is a new edit. Four tests said otherwise and were changed: the browser's `containment-loops.test.ts`, `aCutAndPasteIsAMoveAndTakesAnotherUsersEditAlong`,
+`anElementTheyDeletedIsListedAndKeepingMineBringsItBack` and `aLiveClientMergingKeepsOneOfTheMovesThatNestItemsInEachOther`.
+
+**Checked** by `EveryMergeOfASmallModelTest`: every merge of small models, 21,242,764 in the complete run and a sample at each build. By the torture
+harness, where every other client now merges versions and the rest operations (`-Dvellum.torture.merge` makes them alike), and by 120 merges replayed in the browser's engine (`parity/versions`, in `run-parity-conflicts.mjs`).
+
+**Found by torture, not by the exhaustive check:** clients differed in the order of a map's entries. An edit cannot say where an entry goes, and
+taking one entry out and in again counts as no edit on the way to the server. The exhaustive check had been told to ignore that order; it now
+compares it.
+
+**Falsifications.** The 18 rows about merging and conflicts were replayed. 17 went red. `merge-strip-narrows-per-element` stayed green, and does
+on `main` too: since the fixes for deleted elements, `dropEditsOfAbsentOwners` narrows a delete as well. So `stripRedundantDeletes` is gone, the row names the line
+that does it now, and its test asks both merges.
+Five rules of the new merge were broken by hand, one at a time. `EveryMergeOfASmallModelTest` caught four: loops, a place for one, shared partners, and the place
+of a returned map entry. Nothing caught the fifth, a value first set before a deletion that lost; `aValueFirstSetBeforeADeletionThatLosesIsKept` now does.
+
+**Found by the workbench's tests in the full sweep:** `TheSyncConflictOpensTheMergeWizardTest` recorded an edit without applying it to the model. The new
+merge takes my version from the model, so it saw no edit and asked nothing; an application with the same mistake would have lost its edit without a word. `ProjectSpace.record` says
+the caller has applied the edit, and the test now does. The merge also replays the recorded edits, and where they do not lead to the model it merges the edits instead, as before.
+`anEditRecordedButNeverAppliedIsStillAskedAboutAndKept` fails without that. No merge in the exhaustive sample, the live-model tests or the torture tests needs it.
+
+**Still merging edits**, so the repair passes stay: a log that does not lead to the model, projects of unknown structure, custom `ReservationContributor`s and strategies, `uniqueKey` features, and
+maps that may contain elements.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 81 ledger entries ago.

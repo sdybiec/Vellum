@@ -131,7 +131,7 @@ class AWholeProjectHandleListsAndResolvesConflictsTest {
         assertEquals("Bob's", ada.eObject("b0").eGet(feature("title")));
     }
 
-    @Test void anElementTheyDeletedIsListedAndCanOnlyGo() {
+    @Test void anElementTheyDeletedIsListedAndKeepingMineBringsItBack() {
         ada.edit(res -> EcoreUtil.delete(res.getEObject("b0")));
         ada.push("ada");
         set(bob, "b0", "title", "Bob's");
@@ -143,9 +143,11 @@ class AWholeProjectHandleListsAndResolvesConflictsTest {
         assertEquals(List.of(), conflicts.get(0).features());
 
         assertTrue(bob.resolveKeepingTheirs(Set.of()).isMerged());
-        EObject b0 = bob.eObject("b0");
-        assertTrue(b0 == null || b0.eResource() == null, "keeping mine cannot bring back what they deleted");
-        assertEquals(1, bob.resource().getContents().size());
+        assertEquals("Bob's", bob.eObject("b0").eGet(feature("title")));
+        assertEquals(2, bob.resource().getContents().size());
+        bob.push("kept");
+        ada.update();
+        assertEquals("Bob's", ada.eObject("b0").eGet(feature("title")));
     }
 
     @Test void conflictsDecidedApartAreNotLinked() {

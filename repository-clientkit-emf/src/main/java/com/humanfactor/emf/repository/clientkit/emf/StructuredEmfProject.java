@@ -279,6 +279,19 @@ public final class StructuredEmfProject implements Project {
         return false;
     }
 
+    /**
+     * Every registered metamodel's. The project's folders and what is kept neutral have no class, so a merge that touches
+     * their references compares operations.
+     */
+    @Override
+    public com.humanfactor.emf.repository.model.StructureFacts structureFacts() {
+        owned("structureFacts");
+        return new EmfStructure(type -> {
+            EPackage metamodel = metamodelOf(type);
+            return metamodel == null ? null : EmfTypes.resolve(null, metamodel, type);
+        });
+    }
+
     /** Every registered metamodel's: an element's type is one of theirs, or it is kept neutral and has no keys. */
     @Override
     public KeyFacts keyFacts() {

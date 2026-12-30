@@ -338,6 +338,10 @@
           <p><strong>Partly built.</strong> Compares the client-visible bugs fixed since 1.2.0 with EMFStore 2.11.0. Built: no version number is given twice under one project id, so a client with a deleted project open can neither update onto nor commit to a new one of the same id; the Java client puts a token on every commit; and it asks whether its session is good before it sends 1 MiB or more. Not built: project ids made by the server.</p>
         </div>
         <div class="note">
+          <div class="top"><span class="name"><a href="../merging-states-instead-of-edits.md">Merging states instead of edits</a></span><span class="src">merging-states-instead-of-edits.md</span> <span class="v prop">partly built</span></div>
+          <p>Vellum merged two users&rsquo; edits and corrected the kept ones until they fit; EMFStore 2 compares three versions of the model and records what the result changed. <strong>Built:</strong> the merge of versions, wherever the model&rsquo;s structure is known, checked on every merge of small models. <strong>Not built:</strong> removing the merge of edits, which projects without a schema and custom conflict rules still use.</p>
+        </div>
+        <div class="note">
           <div class="top"><span class="name"><a href="../server-metamodel-understanding.md">How far the server should understand the metamodel</a></span><span class="src">server-metamodel-understanding.md</span> <span class="v prop">not built</span></div>
           <p><strong>Not built.</strong> A proposal. The server already understands metamodels at its edges and through a neutral projection it validates against; this weighs six ways to go further and recommends keeping EMF off the commit path and doing metamodel evolution first: a versioned schema, recorded on every change, and uploads checked for compatibility. Since written, the server can run a migration an embedder registers (model-evolution &sect;6).</p>
         </div>

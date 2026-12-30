@@ -853,6 +853,8 @@ public final class com.humanfactor.emf.repository.conflict.ConflictDetector {
   public com.humanfactor.emf.repository.conflict.ConflictDetectionConfig config();
   public com.humanfactor.emf.repository.conflict.ConflictDetector withFeaturePolicy(java.util.function.UnaryOperator<com.humanfactor.emf.repository.conflict.FeatureConflictPolicy>);
   public com.humanfactor.emf.repository.conflict.Severity conflicts(com.humanfactor.emf.repository.operation.AbstractOperation, com.humanfactor.emf.repository.operation.AbstractOperation);
+  public boolean looksOnlyAtProperties();
+  public com.humanfactor.emf.repository.conflict.FeatureConflictPolicy policy();
   public boolean requires(com.humanfactor.emf.repository.operation.AbstractOperation, com.humanfactor.emf.repository.operation.AbstractOperation);
   public com.humanfactor.emf.repository.conflict.ConflictResult detect(java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
   public java.util.Set<com.humanfactor.emf.repository.operation.AbstractOperation> requiresClosure(com.humanfactor.emf.repository.operation.AbstractOperation, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
@@ -1673,6 +1675,8 @@ public final class com.humanfactor.emf.repository.merge.Merger {
   public com.humanfactor.emf.repository.merge.Merger(com.humanfactor.emf.repository.conflict.ConflictDetector);
   public com.humanfactor.emf.repository.merge.Merger withContainment(com.humanfactor.emf.repository.model.ContainmentFacts);
   public com.humanfactor.emf.repository.merge.Merger withKeys(com.humanfactor.emf.repository.model.KeyFacts);
+  public com.humanfactor.emf.repository.merge.Merger withStructure(com.humanfactor.emf.repository.model.StructureFacts);
+  public com.humanfactor.emf.repository.merge.Merger mergingOperations();
   public com.humanfactor.emf.repository.merge.MergeResult merge(com.humanfactor.emf.repository.model.Project, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, com.humanfactor.emf.repository.merge.HeadlessMergePolicy);
   public com.humanfactor.emf.repository.merge.MergeResult merge(com.humanfactor.emf.repository.model.Project, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, com.humanfactor.emf.repository.merge.HeadlessMergePolicy, java.time.Instant, java.time.Instant);
   public com.humanfactor.emf.repository.merge.MergeResult merge(com.humanfactor.emf.repository.model.Project, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, com.humanfactor.emf.repository.merge.HeadlessMergePolicy, java.time.Instant, java.time.Instant);
@@ -1866,6 +1870,7 @@ public final class com.humanfactor.emf.repository.model.ModelElementId implement
 }
 public final class com.humanfactor.emf.repository.model.OverlayDiff {
   public static void apply(com.humanfactor.emf.repository.model.OverlayProject);
+  public static boolean sameContent(com.humanfactor.emf.repository.model.ModelElement, com.humanfactor.emf.repository.model.ModelElement);
 }
 public final class com.humanfactor.emf.repository.model.OverlayProject implements com.humanfactor.emf.repository.model.Project {
   public com.humanfactor.emf.repository.model.OverlayProject(com.humanfactor.emf.repository.model.Project);
@@ -1888,6 +1893,7 @@ public final class com.humanfactor.emf.repository.model.OverlayProject implement
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
   public boolean containsThrough(java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.model.KeyFacts keyFacts();
+  public com.humanfactor.emf.repository.model.StructureFacts structureFacts();
   public boolean closesContainmentCycle(com.humanfactor.emf.repository.model.ModelElementId, com.humanfactor.emf.repository.model.ModelElementId);
 }
 public final class com.humanfactor.emf.repository.model.OverlayProject$Presence {
@@ -1905,6 +1911,7 @@ public interface com.humanfactor.emf.repository.model.Project {
   public abstract com.humanfactor.emf.repository.model.Project copy();
   public default boolean containsThrough(java.lang.String, java.lang.String);
   public default com.humanfactor.emf.repository.model.KeyFacts keyFacts();
+  public default com.humanfactor.emf.repository.model.StructureFacts structureFacts();
   public default boolean closesContainmentCycle(com.humanfactor.emf.repository.model.ModelElementId, com.humanfactor.emf.repository.model.ModelElementId);
   public default java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
 }
@@ -1922,6 +1929,25 @@ public final class com.humanfactor.emf.repository.model.ReservedIds {
 public final class com.humanfactor.emf.repository.model.StateDifference {
   public static java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> apply(com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.Project);
   public static java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> between(com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.Project);
+}
+public interface com.humanfactor.emf.repository.model.StructureFacts {
+  public static final com.humanfactor.emf.repository.model.StructureFacts NONE;
+  public abstract com.humanfactor.emf.repository.model.StructureFacts$Role role(java.lang.String, java.lang.String);
+  public abstract java.lang.String opposite(java.lang.String, java.lang.String);
+  public abstract boolean followsAlone(java.lang.String, java.lang.String);
+  public abstract boolean containsInMap(java.lang.String, java.lang.String);
+  public static com.humanfactor.emf.repository.model.StructureFacts$Role ofPair(boolean, boolean, java.lang.String, java.lang.String);
+}
+public final class com.humanfactor.emf.repository.model.StructureFacts$Role extends java.lang.Enum<com.humanfactor.emf.repository.model.StructureFacts$Role> {
+  public static final com.humanfactor.emf.repository.model.StructureFacts$Role CONTAINS_ONE;
+  public static final com.humanfactor.emf.repository.model.StructureFacts$Role CONTAINS_MANY;
+  public static final com.humanfactor.emf.repository.model.StructureFacts$Role ONE;
+  public static final com.humanfactor.emf.repository.model.StructureFacts$Role ONE_EXCLUSIVE;
+  public static final com.humanfactor.emf.repository.model.StructureFacts$Role MANY;
+  public static final com.humanfactor.emf.repository.model.StructureFacts$Role FOLLOWS;
+  public static final com.humanfactor.emf.repository.model.StructureFacts$Role UNSUPPORTED;
+  public static com.humanfactor.emf.repository.model.StructureFacts$Role[] values();
+  public static com.humanfactor.emf.repository.model.StructureFacts$Role valueOf(java.lang.String);
 }
 public final class com.humanfactor.emf.repository.model.settings.ProjectSettings extends java.lang.Record {
   public com.humanfactor.emf.repository.model.settings.ProjectSettings(java.lang.String, java.lang.String, java.util.List<com.humanfactor.emf.repository.model.settings.ProjectSettings$FeatureRule>);
@@ -2750,12 +2776,16 @@ public final class com.humanfactor.emf.repository.validate.ConformanceDryRun ext
   public boolean enforced();
   public java.util.List<com.humanfactor.emf.repository.validate.Violation> violations();
 }
-public final class com.humanfactor.emf.repository.validate.ConformanceSchema implements com.humanfactor.emf.repository.model.ContainmentFacts,com.humanfactor.emf.repository.model.KeyFacts {
+public final class com.humanfactor.emf.repository.validate.ConformanceSchema implements com.humanfactor.emf.repository.model.ContainmentFacts,com.humanfactor.emf.repository.model.KeyFacts,com.humanfactor.emf.repository.model.StructureFacts {
   public com.humanfactor.emf.repository.validate.ConformanceSchema(java.lang.String, java.util.Map<java.lang.String, com.humanfactor.emf.repository.validate.ConformanceSchema$SchemaClass>, java.util.Set<java.lang.String>);
   public java.lang.String metamodelId();
   public com.humanfactor.emf.repository.validate.ConformanceSchema$SchemaClass classNamed(java.lang.String);
   public boolean containsThrough(java.lang.String, java.lang.String);
   public boolean holdsMany(java.lang.String, java.lang.String);
+  public com.humanfactor.emf.repository.model.StructureFacts$Role role(java.lang.String, java.lang.String);
+  public java.lang.String opposite(java.lang.String, java.lang.String);
+  public boolean followsAlone(java.lang.String, java.lang.String);
+  public boolean containsInMap(java.lang.String, java.lang.String);
   public java.util.Set<java.lang.String> keyAttributes();
   public java.util.List<java.lang.String> eKeysOf(java.lang.String, java.lang.String);
   public boolean isAmbiguous(java.lang.String);
@@ -3215,6 +3245,7 @@ public final class com.humanfactor.emf.repository.client.SynchronizationControll
   public com.humanfactor.emf.repository.client.SynchronizationController(com.humanfactor.emf.repository.api.RepositoryEndpoint, com.humanfactor.emf.repository.client.ProjectSpace, java.lang.String, com.humanfactor.emf.repository.conflict.ConflictDetector, java.lang.String);
   public com.humanfactor.emf.repository.client.SynchronizationController withMergeOpposites(java.util.Set<java.lang.String>);
   public com.humanfactor.emf.repository.client.SynchronizationController withReservations(com.humanfactor.emf.repository.conflict.ReservationContributor...);
+  public com.humanfactor.emf.repository.client.SynchronizationController withStructure(com.humanfactor.emf.repository.model.StructureFacts);
   public com.humanfactor.emf.repository.client.SynchronizationController withHealth(com.humanfactor.emf.repository.client.health.ClientHealth);
   public void recordRetriesExhausted();
   public void recordRetriesExhausted(java.lang.String, int);
@@ -6311,6 +6342,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfProject imple
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
   public boolean containsThrough(java.lang.String, java.lang.String);
   public boolean holdsOne(java.lang.String, java.lang.String);
+  public com.humanfactor.emf.repository.model.StructureFacts structureFacts();
   public com.humanfactor.emf.repository.model.KeyFacts keyFacts();
   public void askAboutDuplicatesIn(java.util.function.Predicate<org.eclipse.emf.ecore.EReference>);
 }
@@ -6338,6 +6370,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfProjectWithFi
   public com.humanfactor.emf.repository.model.Project copy();
   public boolean containsThrough(java.lang.String, java.lang.String);
   public boolean holdsOne(java.lang.String, java.lang.String);
+  public com.humanfactor.emf.repository.model.StructureFacts structureFacts();
   public com.humanfactor.emf.repository.model.KeyFacts keyFacts();
   public void askAboutDuplicatesIn(java.util.function.Predicate<org.eclipse.emf.ecore.EReference>);
   public boolean closesContainmentCycle(com.humanfactor.emf.repository.model.ModelElementId, com.humanfactor.emf.repository.model.ModelElementId);
@@ -6539,6 +6572,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.StructuredEmfPro
   public com.humanfactor.emf.repository.model.ModelElement element(com.humanfactor.emf.repository.model.ModelElementId);
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
   public boolean containsThrough(java.lang.String, java.lang.String);
+  public com.humanfactor.emf.repository.model.StructureFacts structureFacts();
   public com.humanfactor.emf.repository.model.KeyFacts keyFacts();
   public com.humanfactor.emf.repository.model.ModelElement elementForReading(com.humanfactor.emf.repository.model.ModelElementId);
   public void addElement(com.humanfactor.emf.repository.model.ModelElement);

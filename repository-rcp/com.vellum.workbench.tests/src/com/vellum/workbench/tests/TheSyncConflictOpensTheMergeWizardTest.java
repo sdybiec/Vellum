@@ -514,7 +514,7 @@ public final class TheSyncConflictOpensTheMergeWizardTest extends WorkbenchBotTe
         List<Target> targets = stringAttributes(peer.project(), 2);
         // The SECOND of the two, which is the element the first peer already touched — a fresh checkout, so this
         // is not a stale-base edit, and its oldValue is whatever that first peer left.
-        peer.record(targets.get(1).toOperation("theirs, again"));
+        applyAndRecord(peer, targets.get(1).toOperation("theirs, again"));
         new ControllerSyncGateway(client, peer)
                 .commit(new LogMessage("alice", Instant.now(), "the peer landed again"));
     }
@@ -596,7 +596,7 @@ public final class TheSyncConflictOpensTheMergeWizardTest extends WorkbenchBotTe
         List<Target> local = collisions == 0 ? available.subList(0, 1) : available.subList(0, collisions);
         List<Target> theirs = collisions == 0 ? available.subList(1, 2) : local;
         for (Target target : local) {
-            mine.record(target.toOperation(MY_VALUE));
+            applyAndRecord(mine, target.toOperation(MY_VALUE));
         }
         assertTrue("there is something to sync", mine.hasPendingOperations());
 
@@ -606,7 +606,7 @@ public final class TheSyncConflictOpensTheMergeWizardTest extends WorkbenchBotTe
         CheckoutResult peerCheckout = client.checkout(projectId, Branch.DEFAULT);
         ProjectSpace peer = new ProjectSpace(projectId, peerCheckout.project(), peerCheckout.version());
         for (Target target : theirs) {
-            peer.record(target.toOperation(THEIR_VALUE));
+            applyAndRecord(peer, target.toOperation(THEIR_VALUE));
         }
         VersionId peerVersion = new ControllerSyncGateway(client, peer)
                 .commit(new LogMessage("alice", Instant.now(), "the peer landed first")).newVersion();
@@ -614,6 +614,12 @@ public final class TheSyncConflictOpensTheMergeWizardTest extends WorkbenchBotTe
                 mine.baseVersion(), peerVersion);
 
         return new Fixture(workspace, projectId, session, List.copyOf(local));
+    }
+
+    /** As a recorder leaves it: in the model, and then in the pending edits. */
+    private static void applyAndRecord(ProjectSpace space, AttributeOperation op) {
+        space.runOnModelThread(() -> op.apply(space.project()));
+        space.record(op);
     }
 
     /** The value the fixture's first target currently holds on the server's head. */

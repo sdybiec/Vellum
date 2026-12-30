@@ -1052,7 +1052,7 @@ produced:
   run-parity-worker     the same, behind the Web Worker RPC boundary + write lock  19
   run-parity-session    the stateful record → applyIncoming loop                   19
   run-parity-store      the offline client loop over async stores, incl. reload    19
-  run-parity-conflicts  the conflict / resolve verbs                               18 checks
+  run-parity-conflicts  the conflict / resolve verbs, and 120 merges of versions   20 checks
 
 and a sixth over a *different* corpus (`vellum-client-web/parity/conformance/`, 8 fixtures), added with ADR
 0019 slice 6:

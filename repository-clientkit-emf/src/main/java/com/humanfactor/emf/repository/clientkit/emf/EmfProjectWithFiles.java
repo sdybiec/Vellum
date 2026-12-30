@@ -260,6 +260,11 @@ public final class EmfProjectWithFiles implements Project {
     }
 
     @Override
+    public com.humanfactor.emf.repository.model.StructureFacts structureFacts() {
+        return model.structureFacts();
+    }
+
+    @Override
     public KeyFacts keyFacts() {
         return model.keyFacts();
     }

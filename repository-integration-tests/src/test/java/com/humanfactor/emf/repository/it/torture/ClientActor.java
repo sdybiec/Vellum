@@ -1,5 +1,6 @@
 package com.humanfactor.emf.repository.it.torture;
 
+import com.humanfactor.emf.repository.model.StructureFacts;
 import com.humanfactor.emf.repository.api.CheckoutResult;
 import com.humanfactor.emf.repository.change.LogMessage;
 import com.humanfactor.emf.repository.client.ApiChangeRecorder;
@@ -194,7 +195,7 @@ final class ClientActor {
             log = PowerLossLog.overFilesystem(durabilityDir, true);
             space.enableDurability(log);
         }
-        SynchronizationController controller = controllerFor(backend, space, name, fineGrainedGate);
+        SynchronizationController controller = controllerFor(backend, space, name, index, fineGrainedGate);
         // The same containment declaration the generator edits under, so a delete cascades exactly as far as
         // the model says it owns. EditGenerator.CONTAINMENT is the single definition both sides read.
         ApiChangeRecorder recorder = new ApiChangeRecorder(EditGenerator.CONTAINMENT);
@@ -357,7 +358,7 @@ final class ClientActor {
         newRecorder.install(recovered);
         // Through the one factory, which a restart used to bypass: it built a bare controller, so an actor that had
         // crashed merged without the opposite overlay its checkout installed, for the rest of the run.
-        SynchronizationController newController = controllerFor(backend, recovered, name, fineGrainedGate);
+        SynchronizationController newController = controllerFor(backend, recovered, name, index, fineGrainedGate);
         EditGenerator newGenerator = new EditGenerator(recovered, newRecorder, name, index, count, adversarial);
         newGenerator.counts().putAll(generator.counts()); // preserve catalog coverage across the restart
         newGenerator.resumeCreatedIdsFrom(generator);    // …and the created-id mark, which the checkout understates
@@ -479,18 +480,29 @@ final class ClientActor {
      * same opposites, drives both the gate and the merger, through the unified-wiring constructor, so the two cannot
      * disagree about what is a conflict.
      */
-    private static SynchronizationController controllerFor(Backend backend, ProjectSpace space, String name,
+    private static SynchronizationController controllerFor(Backend backend, ProjectSpace space, String name, int index,
                                                            boolean fineGrainedGate) {
         if (!fineGrainedGate) {
             return new SynchronizationController(backend.endpoint(), space)
-                    .withMergeOpposites(EditGenerator.SINGLE_VALUED_OPPOSITES);
+                    .withMergeOpposites(EditGenerator.SINGLE_VALUED_OPPOSITES)
+                    .withStructure(structureFor(index));
         }
         return new SynchronizationController(backend.endpoint(), space,
                 com.humanfactor.emf.repository.version.Branch.DEFAULT,
                 com.humanfactor.emf.repository.conflict.ConflictDetector.reservationBacked(
                         com.humanfactor.emf.repository.conflict.FeatureConflictPolicy.defaults(),
                         EditGenerator.SINGLE_VALUED_OPPOSITES),
-                "torture-" + name);
+                "torture-" + name).withStructure(structureFor(index));
+    }
+
+    /**
+     * What an actor's merges know of the model. Every other actor knows its structure and merges versions; the rest merge
+     * operations, as a client with rules of its own does, or one of an older release. All of them have to agree with the
+     * server. {@code -Dvellum.torture.merge=versions} or {@code operations} makes them all alike.
+     */
+    private static StructureFacts structureFor(int index) {
+        String merge = System.getProperty("vellum.torture.merge", index % 2 == 0 ? "versions" : "operations");
+        return merge.equals("versions") ? EditGenerator.STRUCTURE : null;
     }
 
     private static final java.util.concurrent.atomic.AtomicInteger APPLIED_UNDER_PENDING =

@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.change.LogMessage;
+import com.humanfactor.emf.repository.model.StructureFacts;
 import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.model.OverlayDiff;
 import com.humanfactor.emf.repository.model.OverlayProject;
@@ -76,6 +77,7 @@ public final class SynchronizationController {
     private final ConflictDetection conflictDetection;
     private final String clientId;
     private Merger merger;
+    private StructureFacts structure = StructureFacts.NONE;
     /** What {@link #merger} grades with. */
     private ConflictDetector detector;
     private ReservationContributor[] reservations = {};
@@ -209,7 +211,7 @@ public final class SynchronizationController {
         this.detector = ConflictDetector.reservationBacked(
                 FeatureConflictPolicy.defaults(), java.util.Set.copyOf(singleValuedOpposites))
                 .withReservations(reservations);
-        this.merger = new Merger(detector);
+        this.merger = new Merger(detector).withStructure(structure);
         return this;
     }
 
@@ -237,7 +239,18 @@ public final class SynchronizationController {
         all.addAll(List.of(rules));
         this.reservations = all.toArray(new ReservationContributor[0]);
         this.detector = detector.withReservations(rules);
-        this.merger = new Merger(detector);
+        this.merger = new Merger(detector).withStructure(structure);
+        return this;
+    }
+
+    /**
+     * Says what the references of this project are, for a neutral workspace, so that its merges compare versions and not
+     * operations ({@link Merger#withStructure}); a compiled schema of the metamodel can say it. A live EMF model needs no
+     * telling. Clients of one project need not all be told: what each commits is right on its own.
+     */
+    public SynchronizationController withStructure(StructureFacts facts) {
+        this.structure = facts;
+        this.merger = merger.withStructure(facts);
         return this;
     }
 
@@ -1419,7 +1432,8 @@ public final class SynchronizationController {
             throw new IllegalStateException(projectSpace.projectId() + " was changed while the other branch was fetched");
         }
         Project live = projectSpace.project();
-        return BranchMerge.merge(merger.withContainment(live::containsThrough).withKeys(live.keyFacts()), other.state(),
+        return BranchMerge.merge(merger.withContainment(live::containsThrough).withKeys(live.keyFacts())
+                        .withStructure(structure == StructureFacts.NONE ? live.structureFacts() : structure), other.state(),
                 other.theirs(), other.ours(), policy);
     }
 

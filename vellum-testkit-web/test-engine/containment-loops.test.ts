@@ -5,8 +5,8 @@ import { LIBRARY_SCHEMA, engine, library, reparent } from "./support.js";
 /**
  * Two users each move one item under the other: Ada puts i1 under i2, Bob, offline, i2 under i1. Each move is legal in
  * its author's workspace; the merge is what composes the loop, and a plain project knows no containment to stop it.
- * The workspace now hands its merges the project's conformance schema, which says `Item.children` contains, so Bob's
- * merge drops his move as the desktop's merge on a live EMF model does. Head keeps Ada's.
+ * The workspace hands its merges the project's conformance schema, which says `Item.children` contains, so Bob's merge
+ * decides between the two moves, as the desktop's does. His default policy prefers his own, and Ada's item goes back.
  */
 describe("a merge told the project's schema", () => {
   /** Which items sit inside themselves, following `children` and `items` from each element up. */
@@ -37,12 +37,13 @@ describe("a merge told the project's schema", () => {
     return { server, bob, second };
   };
 
-  it("drops the second user's move that would close the loop, and keeps the first", async () => {
+  it("keeps one of two moves that would close a loop: here the second user's, as the policy says", async () => {
     const { server, bob, second } = await run(LIBRARY_SCHEMA);
-    expect(second.phase === "commit" ? second.commit.status : second.phase).toBe("NOTHING_TO_COMMIT");
+    expect(second.phase === "commit" ? second.commit.status : second.phase).toBe("COMMITTED");
     const head = server.state("proj") as { elements: Array<{ id: string; references?: Record<string, string[]> }> };
     expect(loops(head)).toEqual([]);
-    expect(head.elements.find((e) => e.id === "i2")!.references!.children).toEqual(["i1"]);
+    expect(head.elements.find((e) => e.id === "i1")!.references!.children).toEqual(["i2"]);
+    expect(head.elements.find((e) => e.id === "lib")!.references!.items).toContain("i1");
     expect(await bob.facade.hasPending()).toBe(false);
   });
 

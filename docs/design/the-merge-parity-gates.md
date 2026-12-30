@@ -52,7 +52,7 @@ stack:
 | `run-parity-worker.mjs` | Through the Worker RPC boundary, under the per-workspace write lock | Serialisation across the boundary; asserts every merge held the lock |
 | `run-parity-session.mjs` | Through the stateful session — `record` → `applyIncoming`, not one-shot merge | That the sync-loop verbs reach the same result, and that the base advances on merge and stays put on abort |
 | `run-parity-store.mjs` | Through the offline client loop over async stores, then **reopens a fresh host over the same durable stores** | Store-flush ordering, and the crash-reload recovery contract |
-| `run-parity-conflicts.mjs` | Through `conflicts` / `resolve` on a genuine hard conflict | The inbox verbs the browser facade exposes |
+| `run-parity-conflicts.mjs` | Through `conflicts` / `resolve` on a genuine hard conflict, then through a session with a schema on `parity/versions/` | The inbox verbs the browser facade exposes, and the merge of versions, which the fixtures without a schema do not reach |
 
 They are separate CI steps rather than one, each with `if: !cancelled()`, because *which* layer diverged is the
 question a red run has to answer. All five still fail the job.

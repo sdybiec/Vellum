@@ -7,6 +7,8 @@ import com.humanfactor.emf.repository.conflict.FineGrainedConflictStrategy;
 import com.humanfactor.emf.repository.conflict.Severity;
 import com.humanfactor.emf.repository.model.ContainmentFacts;
 import com.humanfactor.emf.repository.model.KeyFacts;
+import com.humanfactor.emf.repository.model.StructureFacts;
+import com.humanfactor.emf.repository.conflict.FeatureConflictPolicy;
 import com.humanfactor.emf.repository.model.InMemoryProject;
 import com.humanfactor.emf.repository.model.MapValue;
 import com.humanfactor.emf.repository.model.FeatureMapEntry;
@@ -85,19 +87,23 @@ public final class Merger {
     /** Which features contain, for a workspace that cannot say itself; see {@link #withContainment}. */
     private final ContainmentFacts containment;
     private final KeyFacts keys;
+    /** What references are; NONE to ask the project, null to merge operations whatever they are. */
+    private final StructureFacts structure;
 
     public Merger() {
         this(new ConflictDetector(new FineGrainedConflictStrategy()));
     }
 
     public Merger(ConflictDetector detector) {
-        this(detector, ContainmentFacts.NONE, KeyFacts.NONE);
+        this(detector, ContainmentFacts.NONE, KeyFacts.NONE, StructureFacts.NONE);
     }
 
-    private Merger(ConflictDetector detector, ContainmentFacts containment, KeyFacts keys) {
+    private Merger(ConflictDetector detector, ContainmentFacts containment, KeyFacts keys,
+                   StructureFacts structure) {
         this.detector = detector;
         this.containment = containment;
         this.keys = keys;
+        this.structure = structure;
     }
 
     /**
@@ -107,7 +113,7 @@ public final class Merger {
      * is already head, so the local one gives way. Pass the project's conformance schema.
      */
     public Merger withContainment(ContainmentFacts facts) {
-        return new Merger(detector, facts == null ? ContainmentFacts.NONE : facts, keys);
+        return new Merger(detector, facts == null ? ContainmentFacts.NONE : facts, keys, structure);
     }
 
     /**
@@ -116,7 +122,25 @@ public final class Merger {
      * so itself and needs no telling; pass the project's conformance schema for a plain one.
      */
     public Merger withKeys(KeyFacts facts) {
-        return new Merger(detector, containment, facts == null ? KeyFacts.NONE : facts);
+        return new Merger(detector, containment, facts == null ? KeyFacts.NONE : facts, structure);
+    }
+
+    /**
+     * This merger, told what the project's references are, for one that cannot say so itself; a live EMF model can, and
+     * needs no telling. A merger that knows compares the versions that the two sides' operations lead to
+     * ({@link VersionMerge}), and not the operations.
+     *
+     * <p>It still merges operations where a merge of versions has no rule: for what the facts do not know, for a pair
+     * that is its own opposite, for elements that a map or feature map contains, for a list that a
+     * {@link FeatureConflictPolicy} gives a key, and for a detector with a strategy or reservations of the application's.
+     */
+    public Merger withStructure(StructureFacts facts) {
+        return new Merger(detector, containment, keys, facts == null ? StructureFacts.NONE : facts);
+    }
+
+    /** This merger, always merging operations, as Vellum did up to 1.10. */
+    public Merger mergingOperations() {
+        return new Merger(detector, containment, keys, null);
     }
 
     public MergeResult merge(Project workspace, List<AbstractOperation> local,
@@ -176,6 +200,25 @@ public final class Merger {
                 .<HeadlessMergePolicy>map(j -> new JoinMergePolicy(featureJoins(j), policy))
                 .orElse(policy);
 
+        if (structure != null && detector.looksOnlyAtProperties()) {
+            StructureFacts facts = structure == StructureFacts.NONE ? workspace.structureFacts() : structure;
+            MergeOfVersions versions = facts == StructureFacts.NONE ? null
+                    : new MergeOfVersions(workspace, facts, local, incomingApply);
+            if (versions != null && versions.isSupported(detector.policy())
+                    && versions.isWhereMyEditsLead(local)) {
+                return versions.merge(local, incoming, incomingApply, localCommitTime,
+                        incomingCommitTime, decision -> {
+                    if (!touchesSettings(decision)) {
+                        return domainPolicy.resolve(decision);
+                    }
+                    if (policy.asksAPerson()) {
+                        return policy.resolve(decision);
+                    }
+                    throw new MergeAbortedException("a person has to decide about the project's settings");
+                });
+            }
+        }
+
         ConflictResult conflicts = withDuplicatesOfTheMerge(detector.detect(incoming, local), workspace, local,
                 incoming, incomingApply);
         List<Decision> decisions = buildDecisions(conflicts, local, localCommitTime, incomingCommitTime);
@@ -218,12 +261,11 @@ public final class Merger {
         // Phase 2: rerecord — rewind local, apply the raw incoming span (reproduces head), re-apply kept local, then
         // any synthesized (Tier C) ops. The applied span is incomingApply, not the canonized detection view.
         //
-        // Which elements exist before and after the incoming span is read from the overlay, which knows what it has
-        // changed, rather than by listing every element twice: on a large model those two lists were a third of the
+        // Which elements exist after the incoming span is read from the overlay, which knows what it has
+        // changed, rather than by listing every element: on a large model such lists were a third of the
         // merge's own time and did not depend on the size of the edit (design ledger, 2026-12-10).
         Replay replay = replay(workspace, local, kept, incomingApply);
         OverlayProject.Presence afterIncoming = replay.afterIncoming();
-        Set<ModelElementId> deletedByIncoming = replay.deletedByIncoming();
         List<AbstractOperation> rerecorded = replay.rerecorded();
         for (AbstractOperation op : synthesized) {
             op.apply(workspace);
@@ -255,10 +297,7 @@ public final class Merger {
         // reparent it fed was kept, and on replay the reparent had nothing to move.
         Live live = new Live(afterIncoming);
         for (AbstractOperation op : rerecorded) {
-            AbstractOperation stripped = stripRedundantDeletes(op, deletedByIncoming);
-            if (stripped != null) {
-                stripped = dropEditsOfAbsentOwners(stripped, live);
-            }
+            AbstractOperation stripped = dropEditsOfAbsentOwners(op, live);
             if (stripped != null) {
                 mergedPending.add(stripped);
             }
@@ -269,17 +308,15 @@ public final class Merger {
     }
 
     /**
-     * What replaying the kept edits over the incoming span produced: the edits as re-recorded, which elements were present
-     * when they were replayed, and which the incoming span had deleted, net of any it re-created.
+     * What replaying the kept edits over the incoming span produced: the edits as re-recorded, and which elements were
+     * present when they were replayed.
      */
-    private record Replay(List<AbstractOperation> rerecorded, OverlayProject.Presence afterIncoming,
-                          Set<ModelElementId> deletedByIncoming) {}
+    private record Replay(List<AbstractOperation> rerecorded, OverlayProject.Presence afterIncoming) {}
 
     /** Rewinds {@code local} on {@code workspace}, applies the raw incoming span and re-applies {@code kept} over it. */
     private static Replay replay(OverlayProject workspace, List<AbstractOperation> local, List<AbstractOperation> kept,
                                  List<AbstractOperation> incomingApply) {
         rewind(local, workspace);
-        OverlayProject.Presence beforeIncoming = workspace.presence();
         for (AbstractOperation op : incomingApply) {
             op.apply(workspace);
         }
@@ -300,7 +337,7 @@ public final class Merger {
                 rerecorded.add(MergeRerecord.normalizeAndApply(release, workspace));
             }
         }
-        return new Replay(rerecorded, afterIncoming, beforeIncoming.goneBy(afterIncoming));
+        return new Replay(rerecorded, afterIncoming);
     }
 
     /**
@@ -451,8 +488,9 @@ public final class Merger {
             if (!cd.isDelete() || there.size() == cd.elements().size()) {
                 return op;
             }
-            // A delete of what is not there: the edit that created it was rejected and this one was not. It removed
-            // nothing here, and the server refuses a delete that names an element it does not have.
+            // A delete of what is not there: the incoming span deleted it, or the edit that created it was rejected and
+            // this one was not. It removed nothing here, and the server refuses a delete that names an element it does
+            // not have. Per element: one side may delete a subtree and the other only a member of it.
             return there.isEmpty() ? null : new CreateDeleteOperation(there, true);
         }
         if (op instanceof FeatureOperation feature && !live.contains(feature.modelElementId())) {
@@ -541,49 +579,6 @@ public final class Merger {
         }
         return op;
     }
-
-    /**
-     * Drops any delete of an element the incoming span already deleted, descending into composites (a well-behaved
-     * delete is recorded as a composite of inbound-reference scrubs plus the delete, so the redundant delete can be
-     * nested). Returns the operation unchanged, a composite with the redundant deletes removed, or {@code null} to
-     * drop it entirely. The delete already applied as a no-op on the merged workspace (the element was gone), so
-     * dropping it from pending keeps workspace == head-after-mergedPending while making the package server-valid.
-     */
-    private static AbstractOperation stripRedundantDeletes(AbstractOperation op, Set<ModelElementId> deletedByIncoming) {
-        if (op instanceof CreateDeleteOperation cd && cd.isDelete()) {
-            // Per ELEMENT, not per operation. This tested deletedByIncoming.contains(cd.modelElementId()) — the
-            // head — so a delete was dropped only when its FIRST element had already gone. Two actors deleting
-            // exactly the same thing were fine; one deleting a subtree while the other deleted a member of it was
-            // not: the head survived the test, the whole operation was kept, and the re-commit named a child the
-            // incoming span had already removed. `delete of unknown element: child`, and per Canonization's own
-            // javadoc that refusal strands every other edit in the batch.
-            //
-            // Narrowing is sound for the same reason dropping was: every element removed here is one head has
-            // already lost, so deleting it again is a no-op there. workspace == head-after-mergedPending holds.
-            List<ModelElement> stillPresent = new ArrayList<>();
-            for (ModelElement element : cd.elements()) {
-                if (!deletedByIncoming.contains(element.id())) {
-                    stillPresent.add(element);
-                }
-            }
-            if (stillPresent.isEmpty()) {
-                return null;
-            }
-            return stillPresent.size() == cd.elements().size() ? op : new CreateDeleteOperation(stillPresent, true);
-        }
-        if (op instanceof CompositeOperation composite) {
-            List<AbstractOperation> kept = new ArrayList<>();
-            for (AbstractOperation sub : composite.subOperations()) {
-                AbstractOperation stripped = stripRedundantDeletes(sub, deletedByIncoming);
-                if (stripped != null) {
-                    kept.add(stripped);
-                }
-            }
-            return kept.isEmpty() ? null : new CompositeOperation(kept);
-        }
-        return op;
-    }
-
 
     /** Groups hard conflicts into decisions (connected components of the conflict graph), stamped with commit times. */
     private List<Decision> buildDecisions(ConflictResult conflicts, List<AbstractOperation> local,

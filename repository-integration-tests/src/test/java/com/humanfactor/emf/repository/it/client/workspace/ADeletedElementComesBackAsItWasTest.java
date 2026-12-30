@@ -5,6 +5,7 @@ import com.humanfactor.emf.repository.clientkit.emf.CommandStackChangeRecorder;
 import com.humanfactor.emf.repository.clientkit.emf.VellumCommandStack;
 import com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace;
 import com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject;
+import com.humanfactor.emf.repository.merge.HeadlessMergePolicy;
 import com.humanfactor.emf.repository.merge.MergeChoice;
 import com.humanfactor.emf.repository.model.InMemoryModelElement;
 import com.humanfactor.emf.repository.model.InMemoryProject;
@@ -35,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -57,6 +59,7 @@ class ADeletedElementComesBackAsItWasTest {
     private final Map<Resource, VellumCommandStack> stacks = new HashMap<>();
     private final Map<EmfWorkspaceProject, List<EObject>> cut = new HashMap<>();
     private MergeChoice choice = MergeChoice.ACCEPT_INCOMING;
+    private UpdateWatch watch = (service, client, at, policy, update) -> update.accept(policy);
     private EmfWorkspaceProject ada;
     private EmfWorkspaceProject ben;
 
@@ -88,15 +91,15 @@ class ADeletedElementComesBackAsItWasTest {
         assertEquals(2, many(shelf(ada, "painting"), "books").size());
     }
 
-    @Test void aPasteOfACutThatWasRejectedIsRejectedToo() {
+    @Test void aCutAndPasteIsAMoveAndTakesAnotherUsersEditAlong() {
         open();
         EObject music = book(ben, "music");
         run(ada, () -> set(book(ada, "music"), "title", "kept"));
         run(ben, () -> many(shelf(ben, "music"), "books").remove(music));
         run(ben, () -> many(shelf(ben, "painting"), "books").add(music));
-        sync("Ada's edit is kept");
+        sync("both are kept");
         assertEquals("kept", get(music, "title"));
-        assertSame(shelf(ben, "music"), music.eContainer());
+        assertSame(shelf(ben, "painting"), music.eContainer());
     }
 
     @Test void anElementInAnotherDocumentStaysThere() {
@@ -180,17 +183,35 @@ class ADeletedElementComesBackAsItWasTest {
         for (int seed = 0; seed < 300; seed++) {
             ADeletedElementComesBackAsItWasTest one = new ADeletedElementComesBackAsItWasTest();
             one.choice = seed % 2 == 0 ? MergeChoice.ACCEPT_INCOMING : MergeChoice.ACCEPT_LOCAL;
-            one.open();
-            Random random = new Random(seed);
-            for (int round = 0; round < 6; round++) {
-                for (EmfWorkspaceProject client : List.of(one.ada, one.ben)) {
-                    for (int i = random.nextInt(5); i > 0; i--) {
-                        one.editAtRandom(client, random);
-                    }
-                }
-                one.sync("seed " + seed + " round " + round);
-            }
+            one.session(seed);
         }
+    }
+
+    private void session(int seed) {
+        open();
+        Random random = new Random(seed);
+        for (int round = 0; round < 6; round++) {
+            for (EmfWorkspaceProject client : List.of(ada, ben)) {
+                for (int i = random.nextInt(5); i > 0; i--) {
+                    editAtRandom(client, random);
+                }
+            }
+            sync("seed " + seed + " round " + round);
+        }
+    }
+
+    /** Runs the random session of {@code seed}, with {@code watch} around each update that may merge. */
+    static void watched(int seed, MergeChoice choice, UpdateWatch watch) {
+        ADeletedElementComesBackAsItWasTest one = new ADeletedElementComesBackAsItWasTest();
+        one.choice = choice;
+        one.watch = watch;
+        one.session(seed);
+    }
+
+    /** Runs {@code update}, which merges under {@code policy}. */
+    interface UpdateWatch {
+        void around(RepositoryService service, EmfWorkspaceProject client, String at, HeadlessMergePolicy policy,
+                    Consumer<HeadlessMergePolicy> update);
     }
 
     private void editAtRandom(EmfWorkspaceProject client, Random random) {
@@ -266,7 +287,7 @@ class ADeletedElementComesBackAsItWasTest {
     /** Each updates and pushes in turn; both, and a fresh checkout, then hold the same project. */
     private void sync(String at) {
         for (EmfWorkspaceProject client : List.of(ada, ben)) {
-            client.update(decision -> choice);
+            watch.around(service, client, at, decision -> choice, client::update);
             client.push(at, decision -> choice);
         }
         ada.update();
