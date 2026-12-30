@@ -166,6 +166,17 @@ describe("the endpoint contract fails a server that deserves to fail it", () => 
     expect(failure!.message).toMatch(/must not report the same operations/);
   });
 
+  it("catches a history that leaves out what a version merged", async () => {
+    class ForgetsTheMerge extends MemoryVellumServer {
+      override async history(projectId: string, branch: string) {
+        return (await super.history(projectId, branch)).map(({ mergedFrom: _, ...row }) => row);
+      }
+    }
+    const failure = await runCheck("a merge commit's second parent is in its branch's history", new ForgetsTheMerge());
+    expect(failure, "a merge history does not show must not pass").not.toBeNull();
+    expect(failure!.message).toMatch(/the merge commit's second parent/);
+  });
+
   it("catches a merge commit that is exempt from the base check", async () => {
     // `RepositoryService.commit`'s own javadoc argues that merging rides the ordinary commit path so that five
     // guarantees cannot drift into a second implementation. This is that drift, made small: everything normal,

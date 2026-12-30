@@ -156,6 +156,31 @@ function rebaseOnto(state: TestProject, op: unknown): unknown {
   return { ...copy(op), oldValue: current ? copy(current) : copy(op.oldValue) } satisfies AttributeOperation;
 }
 
+/** What leads from one state to another, in the operations this double applies. */
+function changesBetween(from: TestProject, to: TestProject): unknown[] {
+  const before = new Map(from.elements.map((e) => [e.id, e] as const));
+  const after = new Set(to.elements.map((e) => e.id));
+  const ops: unknown[] = [];
+  const created = to.elements.filter((e) => !before.has(e.id));
+  if (created.length > 0) ops.push({ op: "createDelete", isDelete: false, elements: copy(created) });
+  for (const element of to.elements) {
+    const old = before.get(element.id);
+    if (!old) continue;
+    for (const [feature, newValue] of Object.entries(element.attributes)) {
+      if (JSON.stringify(newValue) === JSON.stringify(old.attributes[feature])) continue;
+      ops.push({ op: "attribute", element: element.id, feature, oldValue: copy(old.attributes[feature] ?? null), newValue: copy(newValue) });
+    }
+    for (const [feature, targets] of Object.entries(element.references ?? {})) {
+      const held = old.references?.[feature] ?? [];
+      if (targets.length > 1 || held.length > 1 || targets[0] === held[0]) continue;
+      ops.push({ op: "singleRef", element: element.id, feature, oldValue: held[0] ?? null, newValue: targets[0] ?? null });
+    }
+  }
+  const deleted = from.elements.filter((e) => !after.has(e.id));
+  if (deleted.length > 0) ops.push({ op: "createDelete", isDelete: true, elements: copy(deleted) });
+  return ops;
+}
+
 /** One open workspace: base state at a version, plus the uncommitted operations recorded on top of it. */
 export class MemoryWorkspaceSession implements WorkspaceSession {
   private ops: unknown[] = [];
@@ -254,6 +279,41 @@ export class MemoryWorkspaceSession implements WorkspaceSession {
   revert(): void {
     this.ops = [];
     this.aborted = null;
+  }
+
+  /**
+   * The branch merge at this double's level: attribute changes contend, and everything else the other branch did is
+   * brought in as it is. Local is this branch and incoming the other, as in the real engine.
+   */
+  mergeBranch(requestJson: string, policy: string, keepingTheirsJson: string | null, dryRun: boolean): string {
+    const request = JSON.parse(requestJson) as {
+      state: TestProject; theirs: unknown[] | null; ours: unknown[] | null; met: TestProject | null;
+    };
+    const theirs = request.theirs ?? changesBetween(request.met!, request.state);
+    const ours = request.ours === null ? changesBetween(request.met!, this.working()) : [...request.ours, ...this.ops];
+    const contended = (a: readonly unknown[], b: readonly unknown[]) => {
+      const keys = new Set(b.filter(isAttributeOperation).map(opKey));
+      return a.filter(isAttributeOperation).filter((op) => keys.has(opKey(op)));
+    };
+    const conflicts = contended(ours, theirs).length === 0 ? [] : [{ local: contended(ours, theirs), incoming: contended(theirs, ours) }];
+    const theirIds = keepingTheirsJson === null ? null : new Set(JSON.parse(keepingTheirsJson) as string[]);
+    if (conflicts.length > 0 && theirIds === null && policy === "AbortOnHardConflict") {
+      return JSON.stringify({ status: "ABORTED", decisionCount: 1, conflicts, mergedPending: [] });
+    }
+    const declined = new Set(
+      contended(theirs, ours)
+        .filter((op) => (theirIds === null ? policy !== "PreferIncoming" : !theirIds.has(op.element)))
+        .map(opKey),
+    );
+    const state = this.working();
+    const brought = theirs
+      .filter((op) => !(isAttributeOperation(op) && declined.has(opKey(op))))
+      .map((op) => rebaseOnto(state, op));
+    if (!dryRun) {
+      this.ops.push(...brought);
+      this.aborted = null;
+    }
+    return JSON.stringify({ status: "MERGED", decisionCount: conflicts.length, conflicts: [], mergedPending: brought });
   }
 
   /** Base plus pending — what the app sees. */

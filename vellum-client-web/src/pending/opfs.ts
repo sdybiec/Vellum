@@ -257,7 +257,12 @@ function decodeHeaderLeniently(bytes: Uint8Array): PendingLogHeader | null {
 }
 
 function sameHeader(a: PendingLogHeader, b: PendingLogHeader): boolean {
-  return a.projectId === b.projectId && a.baseVersion === b.baseVersion && a.commitToken === b.commitToken;
+  return (
+    a.projectId === b.projectId &&
+    a.baseVersion === b.baseVersion &&
+    a.commitToken === b.commitToken &&
+    a.mergedFrom === b.mergedFrom
+  );
 }
 
 /**

@@ -697,7 +697,8 @@ stateDiagram-v2
 - Every commit creates a **new version** whose `previous` link points at the
   commit's base version; the branch head advances.
 - A **branch** is created by committing against a non-head base version with a new
-  branch name; `mergedFrom` links record cross-branch merges.
+  branch name; `mergedFrom` links record cross-branch merges. A merge brings in what the
+  other branch did since the two last met, counting earlier merges in either direction.
 - **Snapshot policy**: v0 always has a snapshot; thereafter a snapshot is written
   every *N* versions (configurable) and on branch creation. Materializing a version
   walks back to the nearest snapshot and replays change packages forward. This

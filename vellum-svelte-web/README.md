@@ -79,7 +79,7 @@ subscriber and close it when the last one leaves (Svelte auto-unsubscribes `$sto
 | `projectsStore(client)` | `{ projects, loading, error }` | `reload()` |
 | `versionEventsStore(client, projectId, onEvent?)` | `{ event, status }` | — (each event also calls `onEvent`) |
 | `presenceStore(client, projectId)` | `{ peers, status }` | `announce(node)` |
-| `workspaceStore(facade)` | `{ project, pending, hasPending, baseVersion, busy, error }` | `edit`, `update`, `commit`, `commitWithRebase`, `sync`, `resolve`, `mergeFrom`, `revert`, `checkoutVersion`, `forget`, `refresh` |
+| `workspaceStore(facade)` | `{ project, pending, hasPending, baseVersion, busy, error }` | `edit`, `update`, `commit`, `commitWithRebase`, `sync`, `resolve`, `mergeFrom`, `mergeBranch`, `revert`, `checkoutVersion`, `forget`, `refresh` |
 
 `setVellumClient(client)` / `getVellumClient()` pass the client through Svelte context (the equivalent of React's
 `<VellumProvider>`); the stores also accept the client explicitly, so context is a convenience, not a requirement.
@@ -92,7 +92,7 @@ case the verbs reject. For auto-update, call `update` from a `versionEventsStore
 remote commit, then refreshes. `refresh` alone only re-reads the engine, which a remote commit has not moved — this
 page used to say "`refresh` (or `update`)", and all three example apps followed it and never showed a remote commit in
 their editor. Every verb refreshes after it fails as well as after it succeeds, because `sync` and `commitWithRebase`
-can merge and then reject. `resolve` (finish an aborted update), `mergeFrom` (merge another branch in), `revert`
+can merge and then reject. `resolve` (finish an aborted update), `mergeFrom` (merge another branch in and commit), `mergeBranch` (merge it and leave the result pending), `revert`
 (discard local edits) and `checkoutVersion` (open at a past version) are wrapped too, since each changes the workspace.
 `forget` (delete the local workspace) is the one verb that does not refresh: it resets the display to empty, because
 there is nothing left to read, and a read already in flight when it ran is discarded rather than repainting the

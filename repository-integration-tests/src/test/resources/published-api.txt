@@ -360,6 +360,7 @@ public interface com.humanfactor.emf.repository.api.RepositoryEndpoint {
   public abstract com.humanfactor.emf.repository.version.Version commit(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String);
   public default com.humanfactor.emf.repository.version.Version commit(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken);
   public default com.humanfactor.emf.repository.version.Version commitDeclaring(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken, java.lang.String);
+  public default com.humanfactor.emf.repository.version.Version commitMergeDeclaring(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken, java.lang.String);
   public default com.humanfactor.emf.repository.validate.ConformanceDryRun dryRunConformance(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, java.lang.String);
   public abstract com.humanfactor.emf.repository.version.VersionId headOf(java.lang.String, java.lang.String);
   public abstract java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation> getChanges(java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId);
@@ -1501,6 +1502,9 @@ public final class com.humanfactor.emf.repository.merge.AbortOnHardConflictPolic
   public com.humanfactor.emf.repository.merge.AbortOnHardConflictPolicy();
   public com.humanfactor.emf.repository.merge.MergeChoice decide(com.humanfactor.emf.repository.merge.Decision);
 }
+public final class com.humanfactor.emf.repository.merge.BranchMerge {
+  public static com.humanfactor.emf.repository.merge.MergeResult merge(com.humanfactor.emf.repository.merge.Merger, com.humanfactor.emf.repository.model.Project, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, com.humanfactor.emf.repository.merge.HeadlessMergePolicy);
+}
 public final class com.humanfactor.emf.repository.merge.DanglingEdges {
   public static boolean deletesSomething(java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
   public static java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation> scrub(com.humanfactor.emf.repository.model.Project);
@@ -2227,6 +2231,12 @@ public final class com.humanfactor.emf.repository.operation.SingleReferenceOpera
   public java.lang.String toString();
   public com.humanfactor.emf.repository.operation.AbstractOperation reverse();
 }
+public final class com.humanfactor.emf.repository.operation.StateChanges {
+  public static java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation> between(com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.operation.StateChanges$Shape);
+}
+public interface com.humanfactor.emf.repository.operation.StateChanges$Shape extends com.humanfactor.emf.repository.model.ContainmentFacts {
+  public abstract boolean holdsOne(java.lang.String, java.lang.String);
+}
 public final class com.humanfactor.emf.repository.progress.CurrentWork {
   public static com.humanfactor.emf.repository.progress.WorkCounter current();
   public static com.humanfactor.emf.repository.progress.CurrentWork$Scope enter(com.humanfactor.emf.repository.progress.WorkCounter);
@@ -2771,6 +2781,7 @@ public final class com.humanfactor.emf.repository.validate.ConformanceSchema imp
   public java.lang.String metamodelId();
   public com.humanfactor.emf.repository.validate.ConformanceSchema$SchemaClass classNamed(java.lang.String);
   public boolean containsThrough(java.lang.String, java.lang.String);
+  public boolean holdsMany(java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.model.StructureFacts$Role role(java.lang.String, java.lang.String);
   public java.lang.String opposite(java.lang.String, java.lang.String);
   public boolean followsAlone(java.lang.String, java.lang.String);
@@ -2907,6 +2918,14 @@ public final class com.humanfactor.emf.repository.version.Branch implements java
   public void setHead(com.humanfactor.emf.repository.version.VersionId);
   public java.lang.String toString();
 }
+public final class com.humanfactor.emf.repository.version.MergeBase {
+  public com.humanfactor.emf.repository.version.MergeBase();
+  public com.humanfactor.emf.repository.version.MergeBase with(java.util.List<com.humanfactor.emf.repository.transport.VersionSummary>);
+  public boolean isMissingVersions();
+  public java.util.Optional<com.humanfactor.emf.repository.version.VersionId> of(java.util.List<com.humanfactor.emf.repository.version.VersionId>, com.humanfactor.emf.repository.version.VersionId);
+  public boolean holds(com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId);
+  public boolean isOnChainOf(com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId);
+}
 public final class com.humanfactor.emf.repository.version.Snapshot implements java.io.Serializable {
   public static com.humanfactor.emf.repository.version.Snapshot of(com.humanfactor.emf.repository.model.Project);
   public static com.humanfactor.emf.repository.version.Snapshot of(com.humanfactor.emf.repository.model.Project, java.lang.String);
@@ -2985,6 +3004,19 @@ public interface com.humanfactor.emf.repository.client.BaseSnapshotStaging {
   public abstract void promote(com.humanfactor.emf.repository.version.VersionId);
   public default boolean stageDelta(com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.lang.String);
 }
+public final class com.humanfactor.emf.repository.client.BranchChanges extends java.lang.Record {
+  public com.humanfactor.emf.repository.client.BranchChanges(com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.model.Project, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, com.humanfactor.emf.repository.version.VersionId, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public com.humanfactor.emf.repository.version.VersionId base();
+  public com.humanfactor.emf.repository.version.VersionId head();
+  public com.humanfactor.emf.repository.model.Project state();
+  public java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation> theirs();
+  public java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation> ours();
+  public com.humanfactor.emf.repository.version.VersionId based();
+  public java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation> pending();
+}
 public interface com.humanfactor.emf.repository.client.ChangeRecorder {
   public abstract void install(java.util.function.Supplier<com.humanfactor.emf.repository.client.ProjectSpace>);
   public default void install(com.humanfactor.emf.repository.client.ProjectSpace);
@@ -3028,18 +3060,22 @@ public interface com.humanfactor.emf.repository.client.PendingLog {
   public default void rewrite(java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
   public default void rebase(java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.lang.String, com.humanfactor.emf.repository.version.VersionId, java.lang.String);
   public abstract void writeHeader(java.lang.String, com.humanfactor.emf.repository.version.VersionId, java.lang.String);
+  public default void rebase(java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.lang.String, com.humanfactor.emf.repository.version.VersionId, java.lang.String, com.humanfactor.emf.repository.version.VersionId);
+  public default void writeHeader(java.lang.String, com.humanfactor.emf.repository.version.VersionId, java.lang.String, com.humanfactor.emf.repository.version.VersionId);
   public abstract com.humanfactor.emf.repository.client.PendingLogHeader readHeader();
   public static com.humanfactor.emf.repository.client.PendingLog inDirectory(java.nio.file.Path);
   public abstract void close();
 }
 public final class com.humanfactor.emf.repository.client.PendingLogHeader extends java.lang.Record {
   public com.humanfactor.emf.repository.client.PendingLogHeader(java.lang.String, com.humanfactor.emf.repository.version.VersionId, java.lang.String);
+  public com.humanfactor.emf.repository.client.PendingLogHeader(java.lang.String, com.humanfactor.emf.repository.version.VersionId, java.lang.String, com.humanfactor.emf.repository.version.VersionId);
   public final java.lang.String toString();
   public final int hashCode();
   public final boolean equals(java.lang.Object);
   public java.lang.String projectId();
   public com.humanfactor.emf.repository.version.VersionId baseVersion();
   public java.lang.String commitToken();
+  public com.humanfactor.emf.repository.version.VersionId mergedFrom();
 }
 public final class com.humanfactor.emf.repository.client.PendingLogHeldElsewhereException extends java.lang.IllegalStateException {
   public java.nio.file.Path log();
@@ -3089,9 +3125,13 @@ public final class com.humanfactor.emf.repository.client.ProjectSpace implements
   public boolean dropLastRecorded(com.humanfactor.emf.repository.operation.AbstractOperation);
   public void replacePending(java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
   public void restorePending(java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, com.humanfactor.emf.repository.protocol.CommitToken);
+  public void restorePending(java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, com.humanfactor.emf.repository.protocol.CommitToken, com.humanfactor.emf.repository.version.VersionId);
   public void rebaseTo(com.humanfactor.emf.repository.version.VersionId, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
   public void rebaseTo(com.humanfactor.emf.repository.version.VersionId, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
   public void clearPending();
+  public void addMerge(java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>, com.humanfactor.emf.repository.version.VersionId);
+  public com.humanfactor.emf.repository.version.VersionId mergedFrom();
+  public boolean hasSomethingToCommit();
   public void clearCommitted(int);
   public void confirmCommitted(com.humanfactor.emf.repository.version.VersionId, int);
   public void confirmCommitted(com.humanfactor.emf.repository.version.VersionId, int, java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
@@ -3226,6 +3266,9 @@ public final class com.humanfactor.emf.repository.client.SynchronizationControll
   public com.humanfactor.emf.repository.client.ConflictPreview previewConflicts();
   public com.humanfactor.emf.repository.client.SyncResults$UpdateResult update(com.humanfactor.emf.repository.merge.HeadlessMergePolicy);
   public com.humanfactor.emf.repository.merge.MergeResult resolve(com.humanfactor.emf.repository.merge.HeadlessMergePolicy);
+  public java.lang.String branch();
+  public com.humanfactor.emf.repository.merge.MergeResult mergeBranch(com.humanfactor.emf.repository.client.BranchChanges, com.humanfactor.emf.repository.merge.HeadlessMergePolicy);
+  public com.humanfactor.emf.repository.client.ConflictPreview previewBranchMerge(com.humanfactor.emf.repository.client.BranchChanges);
   public java.util.Optional<com.humanfactor.emf.repository.model.settings.ProjectSettings> committedSettings();
   public com.humanfactor.emf.repository.client.SyncResults$SyncResult sync(com.humanfactor.emf.repository.change.LogMessage);
   public com.humanfactor.emf.repository.client.SyncResults$SyncResult sync(com.humanfactor.emf.repository.change.LogMessage, com.humanfactor.emf.repository.merge.HeadlessMergePolicy);
@@ -3439,6 +3482,9 @@ public final class com.humanfactor.emf.repository.client.progress.SafePoint exte
   public java.lang.String consequence();
   public java.lang.String describe();
 }
+public final class com.humanfactor.emf.repository.client.workspace.BranchFetch {
+  public static java.util.Optional<com.humanfactor.emf.repository.client.BranchChanges> changes(com.humanfactor.emf.repository.client.workspace.ServerConnection, com.humanfactor.emf.repository.client.ProjectSpace, java.lang.String, com.humanfactor.emf.repository.operation.StateChanges$Shape);
+}
 public final class com.humanfactor.emf.repository.client.workspace.ConflictInbox extends java.lang.Record {
   public com.humanfactor.emf.repository.client.workspace.ConflictInbox(java.util.List<com.humanfactor.emf.repository.merge.Decision>, java.util.List<java.lang.String>);
   public final java.lang.String toString();
@@ -3530,6 +3576,12 @@ public interface com.humanfactor.emf.repository.client.workspace.ServerConnectio
   public default com.humanfactor.emf.repository.api.CheckoutResult checkout(java.lang.String, com.humanfactor.emf.repository.progress.WorkCounter);
   public default com.humanfactor.emf.repository.api.CheckoutResult checkoutVersion(java.lang.String, com.humanfactor.emf.repository.version.VersionId);
   public default java.util.List<com.humanfactor.emf.repository.transport.VersionSummary> history(java.lang.String);
+  public default java.lang.String branch();
+  public default com.humanfactor.emf.repository.client.workspace.ServerConnection onBranch(java.lang.String);
+  public default java.util.List<com.humanfactor.emf.repository.transport.VersionSummary> history(java.lang.String, java.lang.String);
+  public default java.util.List<java.lang.String> branches(java.lang.String);
+  public default void createBranch(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId);
+  public static java.util.List<java.lang.String> inOrder(java.util.List<java.lang.String>);
   public abstract com.humanfactor.emf.repository.version.VersionId share(java.lang.String, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.change.LogMessage);
   public default com.humanfactor.emf.repository.version.VersionId share(java.lang.String, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.change.LogMessage, com.humanfactor.emf.repository.progress.WorkCounter);
   public default com.humanfactor.emf.repository.version.VersionId share(java.lang.String, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.change.LogMessage, com.humanfactor.emf.repository.progress.WorkCounter, com.humanfactor.emf.repository.client.progress.Cancellation);
@@ -4138,6 +4190,7 @@ public final class com.humanfactor.emf.repository.transport.http.client.Reposito
   public com.humanfactor.emf.repository.version.Version commit(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String);
   public com.humanfactor.emf.repository.version.Version commit(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken);
   public com.humanfactor.emf.repository.version.Version commitDeclaring(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken, java.lang.String);
+  public com.humanfactor.emf.repository.version.Version commitMergeDeclaring(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken, java.lang.String);
   public com.humanfactor.emf.repository.validate.ConformanceDryRun dryRunConformance(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, java.lang.String);
   public java.util.Optional<com.humanfactor.emf.repository.validate.ConformanceSchema> conformanceSchemaOf(java.lang.String);
   public com.humanfactor.emf.repository.api.LockToken acquireLock(java.lang.String, java.lang.String);
@@ -6288,6 +6341,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfProject imple
   public com.humanfactor.emf.repository.model.Project copy();
   public java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> referrersOf(java.util.Set<com.humanfactor.emf.repository.model.ModelElementId>);
   public boolean containsThrough(java.lang.String, java.lang.String);
+  public boolean holdsOne(java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.model.StructureFacts structureFacts();
   public com.humanfactor.emf.repository.model.KeyFacts keyFacts();
   public void askAboutDuplicatesIn(java.util.function.Predicate<org.eclipse.emf.ecore.EReference>);
@@ -6315,6 +6369,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfProjectWithFi
   public long structuralVersion();
   public com.humanfactor.emf.repository.model.Project copy();
   public boolean containsThrough(java.lang.String, java.lang.String);
+  public boolean holdsOne(java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.model.StructureFacts structureFacts();
   public com.humanfactor.emf.repository.model.KeyFacts keyFacts();
   public void askAboutDuplicatesIn(java.util.function.Predicate<org.eclipse.emf.ecore.EReference>);
@@ -6638,6 +6693,10 @@ public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWor
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace stoppableBy(com.humanfactor.emf.repository.client.progress.Cancellation);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace reserving(com.humanfactor.emf.repository.conflict.ReservationContributor...);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace askingAboutDuplicatesIn(java.util.function.Predicate<org.eclipse.emf.ecore.EReference>);
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace onBranch(java.lang.String);
+  public java.lang.String branch();
+  public java.util.List<java.lang.String> branches(java.lang.String);
+  public void createBranch(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId);
   public static com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace of(com.humanfactor.emf.repository.client.workspace.ServerConnection);
   public static com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace of(com.humanfactor.emf.repository.client.workspace.ServerConnection, java.lang.String, java.time.Clock);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace recordedBy(java.util.function.Function<org.eclipse.emf.ecore.xmi.XMIResource, com.humanfactor.emf.repository.client.ChangeRecorder>);
@@ -6698,6 +6757,11 @@ public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWor
   public com.humanfactor.emf.repository.merge.MergeResult resolve(com.humanfactor.emf.repository.merge.HeadlessMergePolicy);
   public java.util.List<com.humanfactor.emf.repository.clientkit.emf.EmfConflict> conflicts();
   public com.humanfactor.emf.repository.merge.MergeResult resolveKeepingTheirs(java.util.Set<org.eclipse.emf.ecore.EObject>);
+  public java.lang.String branch();
+  public com.humanfactor.emf.repository.version.VersionId mergedFrom();
+  public java.util.List<com.humanfactor.emf.repository.clientkit.emf.EmfConflict> conflictsWith(java.lang.String);
+  public java.util.Optional<com.humanfactor.emf.repository.merge.MergeResult> mergeBranch(java.lang.String, com.humanfactor.emf.repository.merge.HeadlessMergePolicy);
+  public java.util.Optional<com.humanfactor.emf.repository.merge.MergeResult> mergeBranchKeepingTheirs(java.lang.String, java.util.Set<org.eclipse.emf.ecore.EObject>);
   public com.humanfactor.emf.repository.client.SyncResults$SyncResult sync(java.lang.String);
   public com.humanfactor.emf.repository.client.SyncResults$SyncResult syncWhenFree(java.lang.String, com.humanfactor.emf.repository.client.workspace.SyncRetry);
   public com.humanfactor.emf.repository.client.SyncResults$SyncResult syncWhenFree(java.lang.String);
@@ -6710,9 +6774,11 @@ public final class com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCo
   public static com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCopies in(java.nio.file.Path);
   public java.nio.file.Path directory();
   public java.util.Optional<com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCopy> take(java.lang.String);
+  public java.util.Optional<com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCopy> take(java.lang.String, java.lang.String);
   public java.util.Optional<java.lang.String> keep(com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject);
 }
 public final class com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCopy extends java.lang.Record {
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCopy(java.lang.String, com.humanfactor.emf.repository.version.VersionId, java.nio.file.Path, java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCopy(java.lang.String, com.humanfactor.emf.repository.version.VersionId, java.nio.file.Path, java.lang.String);
   public final java.lang.String toString();
   public final int hashCode();
@@ -6721,6 +6787,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.workspace.KeptCo
   public com.humanfactor.emf.repository.version.VersionId version();
   public java.nio.file.Path file();
   public java.lang.String lineage();
+  public java.lang.String branch();
 }
 public final class com.humanfactor.emf.repository.clientkit.emf.workspace.KeptHistoryDiffersException extends java.lang.RuntimeException {
 }
@@ -7030,6 +7097,7 @@ public final class com.humanfactor.emf.repository.transport.hessian.client.Hessi
   public com.humanfactor.emf.repository.version.Version commit(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String);
   public com.humanfactor.emf.repository.version.Version commit(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken);
   public com.humanfactor.emf.repository.version.Version commitDeclaring(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken, java.lang.String);
+  public com.humanfactor.emf.repository.version.Version commitMergeDeclaring(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken, java.lang.String);
   public java.lang.String stateDigest(java.lang.String, com.humanfactor.emf.repository.version.VersionId);
   public java.lang.String storedDigest(java.lang.String, com.humanfactor.emf.repository.version.VersionId);
   public java.lang.String historyChain(java.lang.String, com.humanfactor.emf.repository.version.VersionId);
@@ -7059,6 +7127,7 @@ public final class com.humanfactor.emf.repository.transport.hessian.client.Hybri
   public com.humanfactor.emf.repository.version.Version commit(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String);
   public com.humanfactor.emf.repository.version.Version commit(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken);
   public com.humanfactor.emf.repository.version.Version commitDeclaring(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken, java.lang.String);
+  public com.humanfactor.emf.repository.version.Version commitMergeDeclaring(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken, java.lang.String);
   public com.humanfactor.emf.repository.api.UpdateSpan update(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId);
   public java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation> getChanges(java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId);
 }
@@ -7069,6 +7138,7 @@ public final class com.humanfactor.emf.repository.transport.hessian.client.Remot
   public com.humanfactor.emf.repository.version.Version commit(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String);
   public com.humanfactor.emf.repository.version.Version commit(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken);
   public com.humanfactor.emf.repository.version.Version commitDeclaring(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken, java.lang.String);
+  public com.humanfactor.emf.repository.version.Version commitMergeDeclaring(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.change.ChangePackage, com.humanfactor.emf.repository.change.LogMessage, java.lang.String, com.humanfactor.emf.repository.protocol.CommitToken, java.lang.String);
   public com.humanfactor.emf.repository.version.VersionId headOf(java.lang.String, java.lang.String);
   public java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation> getChanges(java.lang.String, com.humanfactor.emf.repository.version.VersionId, com.humanfactor.emf.repository.version.VersionId);
   public com.humanfactor.emf.repository.api.UpdateSpan update(java.lang.String, java.lang.String, com.humanfactor.emf.repository.version.VersionId);

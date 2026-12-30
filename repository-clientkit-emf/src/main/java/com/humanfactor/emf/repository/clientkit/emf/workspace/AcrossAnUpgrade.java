@@ -198,6 +198,11 @@ final class AcrossAnUpgrade {
                 });
         return new ServerConnection() {
             @Override
+            public String branch() {
+                return conn.branch();
+            }
+
+            @Override
             public RepositoryEndpoint endpoint() {
                 return ending;
             }

@@ -433,7 +433,7 @@ describe("useWorkspace", () => {
     expect(result.error.value).toBeInstanceOf(Error);
   });
 
-  it("resolve and mergeFrom merge into the workspace and refresh", async () => {
+  it("resolve, mergeFrom and mergeBranch merge into the workspace and refresh", async () => {
     const facade = Object.assign(new FakeFacade(), {
       async resolve(): Promise<{ status: string; version: string }> {
         facade.version = "v3";
@@ -443,6 +443,10 @@ describe("useWorkspace", () => {
         facade.version = "v4";
         return { status: "MERGED", version: "v4", from: branch };
       },
+      async mergeBranch(branch: string, options?: { policy?: string }): Promise<{ status: string; from: string }> {
+        facade.version = `${branch}:${options?.policy}`; // any change the binding can only show by reading again
+        return { status: "MERGED", from: branch };
+      },
     });
     const { result } = inScope(() => useWorkspace(asFacade(facade)));
     await waitFor(() => result.baseVersion.value !== null);
@@ -450,6 +454,8 @@ describe("useWorkspace", () => {
     expect(result.baseVersion.value).toBe("v3");
     await result.mergeFrom("feature");
     expect(result.baseVersion.value).toBe("v4");
+    await result.mergeBranch("draft", { policy: "PreferIncoming" });
+    expect(result.baseVersion.value).toBe("draft:PreferIncoming");
   });
 
   it("revert and checkoutVersion change the workspace and refresh", async () => {

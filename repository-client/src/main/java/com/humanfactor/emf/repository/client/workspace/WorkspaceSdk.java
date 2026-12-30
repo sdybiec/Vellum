@@ -334,7 +334,13 @@ public final class WorkspaceSdk implements AutoCloseable {
     }
 
     private ServerConnection connect(String serverId) {
-        return connections.connect(server(serverId), activeSession(serverId));
+        ServerConnection connection = connections.connect(server(serverId), activeSession(serverId));
+        if (!BRANCH.equals(connection.branch())) {
+            // Its registry keeps one working copy a project, which two branches would overwrite in turn.
+            throw new IllegalStateException("a WorkspaceSdk works on " + BRANCH + "; open " + connection.branch()
+                    + " with an EmfWorkspace on that branch");
+        }
+        return connection;
     }
 
     private ServerInfo server(String serverId) {

@@ -151,12 +151,12 @@ public final class ProjectSpaceView {
     }
 
     /**
-     * True when the open project space has recorded, uncommitted operations. Reported only for an open
+     * True when the open project space has something to commit: recorded operations, or a merge that waits. Reported only for an open
      * project; a project not yet materialized reports {@code false} (the Model Explorer opens on demand to
      * decorate the dirty badge — drill-down §7).
      */
     public boolean hasUncommittedChanges() {
-        return projectSpace != null && projectSpace.hasPendingOperations();
+        return projectSpace != null && projectSpace.hasSomethingToCommit();
     }
 
     @Override

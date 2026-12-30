@@ -7,6 +7,8 @@ import type {
   UpdateOptions,
   SyncOutcome,
   MergeBranchOutcome,
+  BranchMergeOptions,
+  PendingMergeOutcome,
 } from "@emf-vellum/client";
 
 /** The reactive result of {@link useWorkspace}. */
@@ -37,6 +39,8 @@ export interface UseWorkspace<P = unknown> {
   resolve: (policy?: string, options?: UpdateOptions) => Promise<UpdateOutcome>;
   /** Merges another branch into this one as a merge commit and pulls it into the workspace, then refreshes. */
   mergeFrom: (branch: string, policy?: string, message?: string) => Promise<MergeBranchOutcome>;
+  /** Merges another branch and commits nothing: its changes are pending, to be looked at first. Then refreshes. */
+  mergeBranch: (branch: string, options?: BranchMergeOptions) => Promise<PendingMergeOutcome>;
   /** Discards the uncommitted local edits, keeping the checkout at its base version, then refreshes. */
   revert: () => Promise<void>;
   /** Opens the local workspace at a past `version` (refused if one already exists here), then refreshes. */
@@ -54,7 +58,7 @@ export interface UseWorkspace<P = unknown> {
 /**
  * Binds a {@link WorkspaceFacade} — the offline engine's per-project editing surface, running in a Web Worker (ADR 0015
  * phase 4) — to Vue refs. It exposes the working state (`project` / `pending` / `hasPending` / `baseVersion`) reactively
- * and the SDK edit verbs (`edit` / `update` / `commit` / `commitWithRebase` / `sync` / `resolve` / `mergeFrom` /
+ * and the SDK edit verbs (`edit` / `update` / `commit` / `commitWithRebase` / `sync` / `resolve` / `mergeFrom` / `mergeBranch` /
  * `revert` / `checkoutVersion` / `forget`), each of which runs the facade call and then re-reads the working state so the refs update. The Vue-composable counterpart of `@emf-vellum/react`'s
  * `useWorkspace` / `@emf-vellum/svelte`'s `workspaceStore`, and the offline-editing sibling of {@link useProjects} /
  * {@link usePresence}.
@@ -178,6 +182,7 @@ export function useWorkspace<P = unknown>(facade: MaybeRefOrGetter<WorkspaceFaca
     sync: (message, policy) => run((f) => f.sync(message, policy)),
     resolve: (policy, options) => run((f) => f.resolve(policy, options)),
     mergeFrom: (branch, policy, message) => run((f) => f.mergeFrom(branch, policy, message)),
+    mergeBranch: (branch, options) => run((f) => f.mergeBranch(branch, options)),
     revert: () => run((f) => f.revert()),
     checkoutVersion: (version) => run((f) => f.checkoutVersion(version)),
     forget,

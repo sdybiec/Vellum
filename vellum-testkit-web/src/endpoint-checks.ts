@@ -693,15 +693,10 @@ export const ENDPOINT_CONTRACT: ContractCheck[] = [
   },
   {
     name: "a merge commit lands on its target branch and moves only that branch",
-    // The cross-branch merge edge. It rides the ordinary commit route with a `mergedFrom`, which is why the next
+    // The cross-branch merge edge. It rides the ordinary commit route with a `mergedFrom`, which is why a later
     // check can hold it to the same stale-base refusal as any other commit.
     //
-    // What this check does *not* prove is that the second parent was recorded, and that is a real limit rather than
-    // an oversight: `history` deliberately lifts only `id` and `previous` — the whole of `VersionLink`, and all a
-    // fork-point computation reads — so `mergedFrom` is not observable through the seam this contract holds. An
-    // implementation that accepted the parameter and dropped it would pass here. The Java side pins it (the server's
-    // own tests read `Version.mergedFrom`); widening `history` to expose it here would make every caller carry a
-    // field only this check wants. Recorded so the next reader knows the gap is chosen.
+    // That the second parent is recorded is the next check.
     async run(subject) {
       const s = subject as unknown as EndpointSubject;
       const { projectId, version, fork } = await seedFork(s, "contract-merge-src");
@@ -718,6 +713,26 @@ export const ENDPOINT_CONTRACT: ContractCheck[] = [
       assertTrue(merged.version !== version, "a merge commit must mint a version");
       assertEqual(await call(s, "headOf", projectId, branchOf(s)), merged.version, "the merged-into branch's head");
       assertEqual(await call(s, "headOf", projectId, fork), onFork.version, "merging must not move the merged-from branch");
+    },
+  },
+  {
+    name: "a merge commit's second parent is in its branch's history",
+    // The next merge between the two branches starts from it. Without it that merge would bring the same changes in
+    // again, and ask about conflicts already decided.
+    async run(subject) {
+      const s = subject as unknown as EndpointSubject;
+      const { projectId, version, fork } = await seedFork(s, "contract-merge-parent");
+      const theirs = retitle("orig", "on the fork", "fork");
+      const onFork = await call<{ version: string }>(
+        s, "commit", projectId, fork, version, theirs, theirs.logMessage,
+      );
+      const merge = retitle("orig", "merged", "merge the fork in");
+      const merged = await call<{ version: string }>(
+        s, "commit", projectId, branchOf(s), version, merge, merge.logMessage, { mergedFrom: onFork.version },
+      );
+      const rows = await call<Array<{ id: string; mergedFrom?: string }>>(s, "history", projectId, branchOf(s));
+      assertEqual(rows.find((r) => r.id === merged.version)?.mergedFrom, onFork.version, "the merge commit's second parent");
+      assertEqual(rows.find((r) => r.id === version)?.mergedFrom, undefined, "an ordinary version's second parent");
     },
   },
   {

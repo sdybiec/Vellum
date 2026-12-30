@@ -98,6 +98,31 @@ public interface PendingLog {
     /** Persists the header: the space's {@code projectId}, its base version, and the in-flight commit token (may be null). */
     void writeHeader(String projectId, VersionId baseVersion, String commitToken);
 
+    /**
+     * {@link #rebase(List, String, VersionId, String)}, recording also the version of another branch that the batch
+     * merges ({@link PendingLogHeader#mergedFrom}), in the same step: a batch that holds a merge no commit names would be
+     * merged a second time later, and a name without its batch would leave the merge out for good.
+     *
+     * <p>The default refuses a merge it cannot record, rather than forgetting it.
+     *
+     * @throws UnsupportedOperationException if {@code mergedFrom} is not null and this log cannot record it
+     */
+    default void rebase(List<AbstractOperation> operations, String projectId, VersionId baseVersion,
+                        String commitToken, VersionId mergedFrom) {
+        if (mergedFrom != null) {
+            throw new UnsupportedOperationException("this pending log cannot record a merge that is not committed yet");
+        }
+        rebase(operations, projectId, baseVersion, commitToken);
+    }
+
+    /** {@link #writeHeader(String, VersionId, String)} with the merge the batch holds; null for none. Refuses as above. */
+    default void writeHeader(String projectId, VersionId baseVersion, String commitToken, VersionId mergedFrom) {
+        if (mergedFrom != null) {
+            throw new UnsupportedOperationException("this pending log cannot record a merge that is not committed yet");
+        }
+        writeHeader(projectId, baseVersion, commitToken);
+    }
+
     /** Reads the persisted header (identity, base version, commit token) for a recovering space. */
     PendingLogHeader readHeader();
 

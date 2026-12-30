@@ -10,5 +10,13 @@ import com.humanfactor.emf.repository.version.VersionId;
  * @param projectId    the space's project id (never null)
  * @param baseVersion  the committed base version, or {@code null} if never shared/checked out
  * @param commitToken  the in-flight commit token's value, or {@code null} when none is pending
+ * @param mergedFrom   the version of another branch whose changes are in the batch, which the next commit records as its
+ *                     second parent, or {@code null} when no merge waits to be committed
  */
-public record PendingLogHeader(String projectId, VersionId baseVersion, String commitToken) {}
+public record PendingLogHeader(String projectId, VersionId baseVersion, String commitToken, VersionId mergedFrom) {
+
+    /** A header with no merge waiting. */
+    public PendingLogHeader(String projectId, VersionId baseVersion, String commitToken) {
+        this(projectId, baseVersion, commitToken, null);
+    }
+}

@@ -3,6 +3,7 @@ package com.humanfactor.emf.repository.web.mergecore;
 import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.change.LogMessage;
 import com.humanfactor.emf.repository.client.ProjectSpace;
+import com.humanfactor.emf.repository.merge.BranchMerge;
 import com.humanfactor.emf.repository.merge.DanglingEdges;
 import com.humanfactor.emf.repository.merge.Decision;
 import com.humanfactor.emf.repository.merge.HeadlessMergePolicy;
@@ -15,6 +16,7 @@ import com.humanfactor.emf.repository.model.Project;
 import com.humanfactor.emf.repository.operation.AbstractOperation;
 import com.humanfactor.emf.repository.operation.Canonization;
 import com.humanfactor.emf.repository.operation.FeatureTouch;
+import com.humanfactor.emf.repository.operation.StateChanges;
 import com.humanfactor.emf.repository.transport.Json;
 import com.humanfactor.emf.repository.transport.WireCodec;
 import com.humanfactor.emf.repository.version.VersionId;
@@ -46,6 +48,8 @@ public final class WorkspaceSession {
   private final ProjectSpace projectSpace;
   /** Not final: {@link #useSchema} replaces it with one that knows the project's containment. */
   private Merger merger = new Merger();
+  /** The project's schema, once {@link #useSchema} was told it. */
+  private com.humanfactor.emf.repository.validate.ConformanceSchema schema = null;
 
   // The unresolved-conflict inbox (spec §9): when a reconcile ABORTs on a hard conflict, the incoming span, the head it
   // rebases onto, and the conflict decisions are remembered here so {@link #conflicts} can surface them and
@@ -161,13 +165,78 @@ public final class WorkspaceSession {
     if (pendingIncoming == null) {
       return reply("UP_TO_DATE", 0, projectSpace.pendingOperations());
     }
+    return reconcile(pendingIncoming, keeping(idsJson), pendingHead);
+  }
+
+  /**
+   * Merges another branch into the workspace and commits nothing: what it brings in is applied and logged as pending
+   * edits, as {@code SynchronizationController.mergeBranch} does on the desktop, through the same {@link BranchMerge}.
+   * In {@code policy} and in the conflicts, local is this branch and incoming the other.
+   *
+   * @param requestJson {@code {state, theirs, ours, met}}: the other branch's project; the operations each side committed
+   *     since the two last met, or null where that version is not on its chain; and the project at that version, for
+   *     working those out ({@link StateChanges})
+   * @param keepingTheirsJson ids of elements whose conflicts take the other branch's side, the rest keeping this one's,
+   *     as a JSON array; or null to decide by {@code policy}
+   * @param dryRun whether to change nothing and only report
+   * @return {@code {status, decisionCount, conflicts, mergedPending}}, the last being what was brought in
+   */
+  public String mergeBranch(String requestJson, String policy, String keepingTheirsJson, boolean dryRun) {
+    Map<?, ?> request = (Map<?, ?>) Json.parse(requestJson);
+    Project state = WireCodec.decodeProject(request.get("state"));
+    Project met = request.get("met") == null ? null : WireCodec.decodeProject(request.get("met"));
+    List<AbstractOperation> theirs = request.get("theirs") == null
+        ? StateChanges.between(met, state, shape()) : WireCodec.decodeOps(request.get("theirs"));
+    List<AbstractOperation> ours;
+    if (request.get("ours") == null) {
+      ours = StateChanges.between(met, projectSpace.project(), shape());
+    } else {
+      ours = new ArrayList<>(WireCodec.decodeOps(request.get("ours")));
+      ours.addAll(projectSpace.pendingOperations());
+    }
+    HeadlessMergePolicy deciding = keepingTheirsJson == null
+        ? MergeCoreBundle.policyFor(policy) : keeping(keepingTheirsJson);
+    MergeResult result = BranchMerge.merge(merger, state, theirs, ours, deciding);
+    if (result.isMerged() && !dryRun) {
+      for (AbstractOperation op : result.mergedPending()) {
+        op.apply(projectSpace.project());
+        projectSpace.record(op);
+      }
+      pendingIncoming = null; // an inbox filled before this was about other pending edits
+      pendingHead = null;
+      lastDecisions = new ArrayList<>();
+    }
+    return Json.write(Json.obj(
+        "status", result.status().name(),
+        "decisionCount", result.decisions().size(),
+        "conflicts", encodeDecisions(result.isAborted() ? result.decisions() : List.of()),
+        "mergedPending", WireCodec.encodeOps(result.mergedPending())));
+  }
+
+  /**
+   * What the schema says of references. Without one a move between two parents reads as a removal and an addition, and a
+   * reference that held one target before and after counts as holding one.
+   */
+  private StateChanges.Shape shape() {
+    return new StateChanges.Shape() {
+      @Override
+      public boolean containsThrough(String type, String feature) {
+        return schema != null && schema.containsThrough(type, feature);
+      }
+
+      @Override
+      public boolean holdsOne(String type, String feature) {
+        return schema == null || !schema.holdsMany(type, feature);
+      }
+    };
+  }
+
+  private static HeadlessMergePolicy keeping(String theirsJson) {
     Set<String> ids = new HashSet<>();
-    for (Object each : (List<?>) Json.parse(idsJson)) {
+    for (Object each : (List<?>) Json.parse(theirsJson)) {
       ids.add(String.valueOf(each));
     }
-    HeadlessMergePolicy keeping =
-        decision -> takesTheirs(decision, ids) ? MergeChoice.ACCEPT_INCOMING : MergeChoice.ACCEPT_LOCAL;
-    return reconcile(pendingIncoming, keeping, pendingHead);
+    return decision -> takesTheirs(decision, ids) ? MergeChoice.ACCEPT_INCOMING : MergeChoice.ACCEPT_LOCAL;
   }
 
   /** Whether a decision's local operations write one of {@code ids}. */
@@ -236,8 +305,7 @@ public final class WorkspaceSession {
     if (schemaJson == null || schemaJson.isEmpty() || "null".equals(schemaJson)) {
       return;
     }
-    com.humanfactor.emf.repository.validate.ConformanceSchema schema =
-        com.humanfactor.emf.repository.validate.ConformanceSchemaCodec.decode(schemaJson);
+    schema = com.humanfactor.emf.repository.validate.ConformanceSchemaCodec.decode(schemaJson);
     merger = new Merger().withContainment(schema).withKeys(schema).withStructure(schema);
   }
 

@@ -14,6 +14,8 @@ import org.eclipse.emf.ecore.EPackage;
 import org.eclipse.emf.ecore.EReference;
 import org.eclipse.emf.ecore.xmi.XMIResource;
 
+import com.humanfactor.emf.repository.version.Branch;
+import com.humanfactor.emf.repository.version.VersionId;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -198,6 +200,51 @@ public final class EmfWorkspace {
         handle.sync().controller().withReservations(reservations.toArray(new ReservationContributor[0]));
         ((EmfProjectWithFiles) handle.space().project()).askAboutDuplicatesIn(askedAbout);
         return handle;
+    }
+
+    /**
+     * The same workspace on another branch of its projects: checkout, resume, commits and updates are then of that
+     * branch. A handle stays on the branch it was opened on, so switching is opening a second one; a kept copy of each
+     * ({@link EmfWorkspaceProject#keepWithPending}, in a file of its own) holds that branch's uncommitted edits.
+     *
+     * <pre>{@code
+     * workspace.createBranch("library", "draft", project.baseVersion());
+     * EmfWorkspaceProject draft = workspace.onBranch("draft").checkout("library", extlibPackage);
+     * }</pre>
+     *
+     * <p>A project is always created on the default branch, so {@code share} and {@code createLocal} are refused on any
+     * other. A branch the server does not have shows when a project is opened.
+     */
+    public EmfWorkspace onBranch(String branch) {
+        return new EmfWorkspace(connection.onBranch(branch), clientId, clock, recording, declaredMetamodelId, progress,
+                stop, reservations, askedAbout);
+    }
+
+    /** The branch handles from this workspace are on. */
+    public String branch() {
+        return connection.branch();
+    }
+
+    /** The names of a project's branches, the default one first and the others by name. Asks the server. */
+    public List<String> branches(String projectId) {
+        return connection.branches(projectId);
+    }
+
+    /**
+     * Makes a branch of a project on the server, starting at {@code from}. No handle moves to it: open one with
+     * {@link #onBranch}.
+     *
+     * @throws RuntimeException if the project has a branch of that name, or no such version
+     */
+    public void createBranch(String projectId, String name, VersionId from) {
+        connection.createBranch(projectId, name, from);
+    }
+
+    private void requireDefaultBranch() {
+        if (!Branch.DEFAULT.equals(connection.branch())) {
+            throw new IllegalStateException("a project is created on " + Branch.DEFAULT + ", not on "
+                    + connection.branch());
+        }
     }
 
     /** Bind a connection with default identity ({@link #DEFAULT_CLIENT_ID}) and the system clock. */
@@ -431,6 +478,7 @@ public final class EmfWorkspace {
 
     /** {@link #createLocal(String, Project, EPackage)} with an explicit resource URI name. */
     public EmfWorkspaceProject createLocal(String projectId, Project seed, EPackage metamodel, String resourceName) {
+        requireDefaultBranch();
         return ruled(EmfWorkspaceProject.local(connection, projectId, seed, metamodel, resourceName, clientId, clock,
                 recording, declaredMetamodelId));
     }
@@ -443,6 +491,7 @@ public final class EmfWorkspace {
     /** {@link #share(String, Project, EPackage, String)} with an explicit resource URI name. */
     public EmfWorkspaceProject share(String projectId, Project seed, EPackage metamodel, String message,
                                      String resourceName) {
+        requireDefaultBranch();
         return ruled(EmfWorkspaceProject.share(connection, projectId, seed, metamodel, message, resourceName, clientId,
                 clock, recording, declaredMetamodelId, progress, stop));
     }

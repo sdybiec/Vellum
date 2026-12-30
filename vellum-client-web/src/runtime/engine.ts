@@ -114,6 +114,15 @@ export interface WorkspaceSession {
    * resolves only by policy.
    */
   resolveKeepingTheirs?(idsJson: string): string;
+  /**
+   * Merge another branch into the workspace without committing: its changes join the pending edits. `requestJson` is a
+   * {@link BranchMergeRequest}; `keepingTheirsJson` is a JSON array of element ids whose conflicts take the other
+   * branch's side, the rest keeping this one's, or null to decide by `policy`. With `dryRun` nothing is changed.
+   * Returns `{status, decisionCount, conflicts, mergedPending}` as JSON, where `mergedPending` is what was brought in;
+   * in a conflict `local` is this branch and `incoming` the other. Optional: an engine without it cannot merge a branch
+   * into uncommitted work.
+   */
+  mergeBranch?(requestJson: string, policy: string, keepingTheirsJson: string | null, dryRun: boolean): string;
   /** The current workspace project, in WireCodec JSON. */
   project(): string;
   /** The current pending (uncommitted local) operations, in WireCodec JSON. */
@@ -130,6 +139,22 @@ export interface WorkspaceSession {
   markCommitted(newVersion: string): void;
   /** Discard uncommitted edits, restoring the workspace to its base version. */
   revert(): void;
+}
+
+/**
+ * What {@link WorkspaceSession.mergeBranch} needs from the server. What each side did since the two branches last met is
+ * its commits, when that version is on its own chain, and otherwise, after an earlier merge, `null`: the engine then
+ * works it out from `met`, the project as it was at that version.
+ */
+export interface BranchMergeRequest {
+  /** The other branch's project at the version merged. */
+  state: unknown;
+  /** The operations from the version the two last met in to `state`, or null. */
+  theirs: unknown | null;
+  /** The operations from that version to this workspace's base, or null; the engine adds the pending edits. */
+  ours: unknown | null;
+  /** The project at that version; needed when either is null. */
+  met: unknown | null;
 }
 
 /** The minimal Closure runtime surface used to fetch the transpiled module by namespace (`goog.module.get`). */
