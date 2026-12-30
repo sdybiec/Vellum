@@ -50433,6 +50433,8 @@ containers. 20 torture scenarios did not show it, 150 did. The replay now carrie
 
 **Not changed:** I delete a shelf that the other user moved a book onto, and win. The book is left at the top of the model. It is a question for the owner (§8).
 
-Four rows of the falsification manifest moved with their code, one with a new message, and four are new.
+Four rows of the falsification manifest moved with their code, one with a new message, and replayed red. **Four mutations replayed red and were not made rows**, because
+the manifest is at its ceiling and each is asserted directly in `ADeleteIsContestedOnlyByWhatItWouldTakeAwayTest`: counting what a reference is taken out of as used; keeping the conflict of an edit undone since;
+dropping the closure over an emptied container; and forgetting a move held back at the deleted shelf.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 80 ledger entries ago.
