@@ -1,5 +1,6 @@
 package com.humanfactor.emf.repository.integrity;
 
+import com.humanfactor.emf.repository.model.FileNodes;
 import com.humanfactor.emf.repository.model.ModelElement;
 import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.model.Project;
@@ -28,6 +29,9 @@ public final class SiblingUniquenessConstraint implements IntegrityConstraint {
             ModelElement element = project.element(id);
             if (!isStructureNode(element)) continue;
             List<ModelElementId> container = element.allReferences().get(CONTAINER);
+            if (FileNodes.TYPE.equals(element.type()) && (container == null || container.isEmpty())) {
+                continue; // a whole-project client's File nodes are in no folder, and may share a name
+            }
             String parent = container == null || container.isEmpty() ? "" : container.get(0).value();
             Object name = element.getAttribute(NAME);
             // NUL separator, written as the escape: a raw one makes this file binary to grep and every
@@ -47,6 +51,7 @@ public final class SiblingUniquenessConstraint implements IntegrityConstraint {
 
     private static boolean isStructureNode(ModelElement element) {
         String type = element.type();
-        return "Folder".equals(type) || "Model".equals(type) || "ProjectStructure".equals(type);
+        return "Folder".equals(type) || "Model".equals(type) || "ProjectStructure".equals(type)
+                || FileNodes.TYPE.equals(type);
     }
 }

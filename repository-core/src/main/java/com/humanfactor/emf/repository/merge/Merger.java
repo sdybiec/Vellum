@@ -12,6 +12,7 @@ import com.humanfactor.emf.repository.model.MapValue;
 import com.humanfactor.emf.repository.model.FeatureMapEntry;
 import com.humanfactor.emf.repository.model.ModelElement;
 import com.humanfactor.emf.repository.model.ModelElementId;
+import com.humanfactor.emf.repository.model.ReservedIds;
 import com.humanfactor.emf.repository.model.OverlayDiff;
 import com.humanfactor.emf.repository.model.OverlayProject;
 import com.humanfactor.emf.repository.model.Project;
@@ -287,6 +288,7 @@ public final class Merger {
         // but with old values / indices corrected to what the workspace now holds, so the committed merge package is
         // cleanly invertible (design note finding #3). Uncontended ops rebuild to themselves.
         Map<ModelElementId, ReparentOperation> movedByIncoming = reparentsByChild(incomingApply);
+        kept = withoutReservedElementsAlreadyThere(kept, workspace);
         List<AbstractOperation> rerecorded = new ArrayList<>(kept.size());
         MergeRerecord.CreatesToCome toCome = new MergeRerecord.CreatesToCome(kept);
         for (AbstractOperation op : kept) {
@@ -478,6 +480,59 @@ public final class Merger {
         boolean contains(ModelElementId id) {
             return added.contains(id) || (!removed.contains(id) && start.contains(id));
         }
+    }
+
+    /**
+     * {@code kept} without the creates of a reserved element the rebased state already holds.
+     *
+     * <p>Most ids are random, so two actors never create one element. The reserved ones are fixed on purpose
+     * ({@link ReservedIds}): the first folder anybody adds to a project creates its structure root, and the first
+     * setting its settings root. Two actors who each do that before syncing both create it. Replaying the local
+     * create would put a bare root over the incoming one, dropping what it holds, and leave a create in the pending
+     * package that the server refuses as a create of an existing element, on every retry. What the local side then
+     * did to the element stays: those operations name it, and it is there.
+     */
+    private static List<AbstractOperation> withoutReservedElementsAlreadyThere(List<AbstractOperation> kept,
+                                                                               Project rebased) {
+        List<AbstractOperation> out = new ArrayList<>(kept.size());
+        for (AbstractOperation op : kept) {
+            AbstractOperation stripped = withoutReservedElementsAlreadyThere(op, rebased);
+            if (stripped != null) {
+                out.add(stripped);
+            }
+        }
+        return out;
+    }
+
+    private static AbstractOperation withoutReservedElementsAlreadyThere(AbstractOperation op, Project rebased) {
+        if (op instanceof CreateDeleteOperation cd && !cd.isDelete()) {
+            List<ModelElement> missing = new ArrayList<>();
+            for (ModelElement element : cd.elements()) {
+                if (!ReservedIds.isReserved(element.id()) || !rebased.contains(element.id())) {
+                    missing.add(element);
+                }
+            }
+            if (missing.isEmpty()) {
+                return null;
+            }
+            return missing.size() == cd.elements().size() ? op : new CreateDeleteOperation(missing, false);
+        }
+        if (op instanceof CompositeOperation composite) {
+            List<AbstractOperation> subs = new ArrayList<>(composite.subOperations().size());
+            boolean changed = false;
+            for (AbstractOperation sub : composite.subOperations()) {
+                AbstractOperation stripped = withoutReservedElementsAlreadyThere(sub, rebased);
+                changed |= stripped != sub;
+                if (stripped != null) {
+                    subs.add(stripped);
+                }
+            }
+            if (!changed) {
+                return op;
+            }
+            return subs.isEmpty() ? null : new CompositeOperation(subs);
+        }
+        return op;
     }
 
     /**

@@ -1,21 +1,28 @@
 package com.humanfactor.emf.repository.client.workspace.directory;
 
 import com.humanfactor.emf.repository.client.ProjectSpace;
+import com.humanfactor.emf.repository.integrity.IntegrityViolation;
+import com.humanfactor.emf.repository.integrity.SiblingUniquenessConstraint;
 import com.humanfactor.emf.repository.model.FileNodes;
 import com.humanfactor.emf.repository.model.InMemoryModelElement;
 import com.humanfactor.emf.repository.model.ModelElement;
 import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.model.Project;
+import com.humanfactor.emf.repository.model.ReservedIds;
 import com.humanfactor.emf.repository.operation.AbstractOperation;
 import com.humanfactor.emf.repository.operation.AttributeOperation;
+import com.humanfactor.emf.repository.operation.CompositeOperation;
 import com.humanfactor.emf.repository.operation.CreateDeleteOperation;
 import com.humanfactor.emf.repository.operation.SingleReferenceOperation;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Client-side surface over the reserved structure metamodel (spec §6): browse / resolve / create /
@@ -76,11 +83,44 @@ public final class DirectoryFacade {
     }
 
     public ModelElementId createModel(String folderPath, String name, ModelElementId domainRoot) {
+        return createModel(folderPath, name, domainRoot, null);
+    }
+
+    /** {@link #createModel(String, String, ModelElementId)}, recording the metamodel the model uses, by its nsURI. */
+    public ModelElementId createModel(String folderPath, String name, ModelElementId domainRoot,
+                                      String metamodelNsUri) {
+        return createModel(ModelElementId.create(), folderPath, name, domainRoot, metamodelNsUri);
+    }
+
+    /**
+     * Lists a model the project already holds, whose root nothing in the structure names, under {@code name} in the
+     * top folder. For a project that began as one model without folders.
+     *
+     * <p>The node's id follows from {@code domainRoot}, so two users who each do this before syncing list the model
+     * once. Had they given it different names, the merge asks about the name.
+     *
+     * @throws IllegalStateException if the model is listed already
+     */
+    public ModelElementId listExistingModel(String name, ModelElementId domainRoot, String metamodelNsUri) {
+        for (ModelElementId node : structureNodes()) {
+            if (kindOf(node) == NodeKind.MODEL && el(node).references(Structure.ROOT).contains(domainRoot)) {
+                throw new IllegalStateException("the model is listed already: " + pathOf(node));
+            }
+        }
+        return createModel(ModelElementId.fromString(ReservedIds.STRUCTURE_PREFIX + "model:" + domainRoot.value()),
+                "", name, domainRoot, metamodelNsUri);
+    }
+
+    private ModelElementId createModel(ModelElementId id, String folderPath, String name, ModelElementId domainRoot,
+                                       String metamodelNsUri) {
         ModelElementId folder = resolve(folderPath);
         requireFree(folder, name, folderPath);
-        ModelElementId id = ModelElementId.create();
         InMemoryModelElement model = new InMemoryModelElement(id, MODEL);
         model.setAttribute(Structure.NAME, name);
+        if (metamodelNsUri != null) {
+            model.setAttribute(Structure.METAMODEL_NS_URI, metamodelNsUri);
+            model.setAttribute(Structure.CONTENT_TYPE, "emf:" + metamodelNsUri);
+        }
         applyRecord(new CreateDeleteOperation(model, false));
         applyRecord(new SingleReferenceOperation(id, Structure.CONTAINER, null, folder));
         if (domainRoot != null) {
@@ -155,6 +195,65 @@ public final class DirectoryFacade {
             case REPLACE -> { requireSameKind(id, clash.get()); renameRaw(clash.get(), AutoRename.autoName(name, clash.get())); doMove(id, dest); }
             case MERGE -> { requireBothFolders(id, clash.get()); mergeFolders(id, clash.get(), resolver); }
         }
+    }
+
+    // ---------------- equal names after a merge (offline-client spec §6.5) ----------------
+
+    /**
+     * The nodes that share a name with another node of the same folder, one list for each name. Two users can each
+     * give a name to a different node before syncing; the merge keeps both, because neither changed the other's.
+     * Until {@link #settleNames} renames one, {@link #resolve} finds the one with the lower id, on every client.
+     */
+    public List<List<DirNode>> clashes() {
+        List<List<DirNode>> out = new ArrayList<>();
+        for (IntegrityViolation clash : new SiblingUniquenessConstraint().check(project())) {
+            List<DirNode> nodes = new ArrayList<>();
+            for (ModelElementId id : inIdOrder(clash.elements())) nodes.add(dirNode(id));
+            out.add(nodes);
+        }
+        return out;
+    }
+
+    /**
+     * Renames nodes until no two in a folder share a name, and returns the renamed ones under their new names. One
+     * node of each clash keeps the name: one this client has not named, placed or created since its last commit, if
+     * there is such a node, so what others already see stays as it is; otherwise the one with the lower id. The
+     * others get {@link AutoRename}'s suffix, which follows from their ids, so two users who settle one clash agree.
+     */
+    public List<DirNode> settleNames() {
+        Set<ModelElementId> mine = new HashSet<>();
+        collectNamedOrPlaced(projectSpace.pendingOperations(), mine);
+        List<DirNode> renamed = new ArrayList<>();
+        for (List<DirNode> clash : clashes()) {
+            DirNode keeps = clash.stream().filter(n -> !mine.contains(n.id())).findFirst().orElse(clash.get(0));
+            for (DirNode node : clash) {
+                if (node != keeps) {
+                    renameRaw(node.id(), AutoRename.autoName(node.name(), node.id()));
+                    renamed.add(dirNode(node.id()));
+                }
+            }
+        }
+        return renamed;
+    }
+
+    private static void collectNamedOrPlaced(List<AbstractOperation> operations, Set<ModelElementId> into) {
+        for (AbstractOperation op : operations) {
+            if (op instanceof CompositeOperation composite) {
+                collectNamedOrPlaced(composite.subOperations(), into);
+            } else if (op instanceof CreateDeleteOperation cd && !cd.isDelete()) {
+                cd.elements().forEach(element -> into.add(element.id()));
+            } else if (op instanceof AttributeOperation a && Structure.NAME.equals(a.featureName())
+                    || op instanceof SingleReferenceOperation r && Structure.CONTAINER.equals(r.featureName())) {
+                into.add(op.modelElementId());
+            }
+        }
+    }
+
+    private static List<ModelElementId> inIdOrder(Iterable<ModelElementId> ids) {
+        List<ModelElementId> ordered = new ArrayList<>();
+        ids.forEach(ordered::add);
+        ordered.sort(Comparator.comparing(ModelElementId::value));
+        return ordered;
     }
 
     // ---------------- delete (spec §6.3) ----------------
@@ -318,7 +417,8 @@ public final class DirectoryFacade {
     }
 
     private Optional<ModelElementId> childNamed(ModelElementId folderId, String name) {
-        return childrenOf(folderId).stream().filter(c -> nameOf(c).equals(name)).findFirst();
+        return childrenOf(folderId).stream().filter(c -> nameOf(c).equals(name))
+                .min(Comparator.comparing(ModelElementId::value)); // not the first: element order differs by client
     }
 
     private boolean isUnder(ModelElementId id, ModelElementId scope) {

@@ -1909,6 +1909,10 @@ public final class com.humanfactor.emf.repository.model.Referrers {
 public interface com.humanfactor.emf.repository.model.ReorderableList {
   public abstract void reorder(int, int);
 }
+public final class com.humanfactor.emf.repository.model.ReservedIds {
+  public static final java.lang.String STRUCTURE_PREFIX;
+  public static boolean isReserved(com.humanfactor.emf.repository.model.ModelElementId);
+}
 public final class com.humanfactor.emf.repository.model.StateDifference {
   public static java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> apply(com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.Project);
   public static java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> between(com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.Project);
@@ -3818,12 +3822,16 @@ public final class com.humanfactor.emf.repository.client.workspace.directory.Dir
   public java.lang.String pathOf(com.humanfactor.emf.repository.model.ModelElementId);
   public com.humanfactor.emf.repository.model.ModelElementId createFolder(java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.model.ModelElementId createModel(java.lang.String, java.lang.String, com.humanfactor.emf.repository.model.ModelElementId);
+  public com.humanfactor.emf.repository.model.ModelElementId createModel(java.lang.String, java.lang.String, com.humanfactor.emf.repository.model.ModelElementId, java.lang.String);
+  public com.humanfactor.emf.repository.model.ModelElementId listExistingModel(java.lang.String, com.humanfactor.emf.repository.model.ModelElementId, java.lang.String);
   public com.humanfactor.emf.repository.model.ModelElementId createFile(java.lang.String, java.lang.String, java.lang.String, long, java.lang.String);
   public void setBlobHash(com.humanfactor.emf.repository.model.ModelElementId, java.lang.String);
   public void rename(com.humanfactor.emf.repository.model.ModelElementId, java.lang.String);
   public void rename(com.humanfactor.emf.repository.model.ModelElementId, java.lang.String, com.humanfactor.emf.repository.client.workspace.directory.OnConflict);
   public void move(com.humanfactor.emf.repository.model.ModelElementId, java.lang.String);
   public void move(com.humanfactor.emf.repository.model.ModelElementId, java.lang.String, com.humanfactor.emf.repository.client.workspace.directory.OnConflict, com.humanfactor.emf.repository.client.workspace.directory.DirectoryConflictResolver);
+  public java.util.List<java.util.List<com.humanfactor.emf.repository.client.workspace.directory.DirNode>> clashes();
+  public java.util.List<com.humanfactor.emf.repository.client.workspace.directory.DirNode> settleNames();
   public void delete(com.humanfactor.emf.repository.model.ModelElementId, com.humanfactor.emf.repository.client.workspace.directory.FolderDeletePolicy);
   public com.humanfactor.emf.repository.client.workspace.directory.DirNode tree(java.lang.String);
   public java.util.List<com.humanfactor.emf.repository.client.workspace.directory.DirNode> list(java.lang.String);
