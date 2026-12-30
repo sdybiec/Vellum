@@ -293,9 +293,9 @@ public final class WorkspaceSession {
   }
 
   /**
-   * Tells this session's merges which features contain and which lists have keys, from the project's conformance schema
-   * as {@code ConformanceSchemaCodec} writes it — the JSON {@code GET /projects/{id}/conformanceSchema} returns. A merge then drops
-   * a kept local move that would close a containment loop, as the desktop's merge on a live EMF model does: two users
+   * Tells this session's merges what each reference is and which lists have keys, from the project's conformance schema
+   * as {@code ConformanceSchemaCodec} writes it — the JSON {@code GET /projects/{id}/conformanceSchema} returns. A merge then
+   * compares versions, as the desktop's merge on a live EMF model does, and decides between moves that would close a containment loop: two users
    * each moving one item under the other is legal on each side, and the merge is what composes the loop. Without the
    * schema a plain project knows no containment and the loop reaches the server. A merge that would leave two elements
    * of one list with the same {@code eKeys} becomes a conflict to decide, where it used to land. An empty or null argument leaves the
