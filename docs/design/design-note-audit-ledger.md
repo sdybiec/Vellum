@@ -50429,11 +50429,12 @@ base, mine and theirs property by property**, and records the difference to thei
 `ConflictDetector.policy` and `looksOnlyAtProperties`. Nothing was removed.
 
 **Behavior that changed**, in the note's §9: keeping mine brings back what the other side deleted; a cut and paste takes the other user's edit along; a
-change that loses gives the base value back; undo of an edit from before a merge is a new edit. Two tests said otherwise and were changed:
-`aCutAndPasteIsAMoveAndTakesAnotherUsersEditAlong` and `anElementTheyDeletedIsListedAndKeepingMineBringsItBack`.
+change that loses gives the base value back; two moves that nest elements in each other are a question, where mine was dropped without one; undo of
+an edit from before a merge is a new edit. Three tests said otherwise and were changed: `aCutAndPasteIsAMoveAndTakesAnotherUsersEditAlong`,
+`anElementTheyDeletedIsListedAndKeepingMineBringsItBack` and `aLiveClientMergingKeepsOneOfTheMovesThatNestItemsInEachOther`.
 
 **Checked** by `EveryMergeOfASmallModelTest`: every merge of small models, 21,242,764 in the complete run and a sample at each build. By the torture
-harness, which now runs the new merge, and by 120 merges replayed in the browser's engine (`parity/versions`, in `run-parity-conflicts.mjs`).
+harness, where every other client now merges versions and the rest operations (`-Dvellum.torture.merge` makes them alike), and by 120 merges replayed in the browser's engine (`parity/versions`, in `run-parity-conflicts.mjs`).
 
 **Found by torture, not by the exhaustive check:** clients differed in the order of a map's entries. An edit cannot say where an entry goes, and
 taking one entry out and in again counts as no edit on the way to the server. The exhaustive check had been told to ignore that order; it now

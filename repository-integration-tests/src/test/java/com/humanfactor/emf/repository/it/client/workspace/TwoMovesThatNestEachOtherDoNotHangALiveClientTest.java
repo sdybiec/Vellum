@@ -53,9 +53,8 @@ import org.junit.jupiter.api.Test;
  *
  * <h2>What is asserted</h2>
  * <ol>
- *   <li><b>A live client merging</b> drops its own move, which is the one that cannot stand: the incoming move is
- *       already head. Its next commit has nothing to send, its model is head's, and head nests one item under the
- *       other, not each under each.</li>
+ *   <li><b>A live client merging</b> is asked which of the two moves stands. Keeping its own puts the other item back where it
+ *       was, so its commit nests one item under the other, not each under each.</li>
  *   <li><b>A live client receiving a cycle</b> that two neutral clients composed at head finishes its update and can
  *       still commit. What its model shows of the two items is not asserted, because it cannot match head: a live
  *       model cannot hold the cycle head holds. That is the residual gap this fix leaves, and the ledger records it.</li>
@@ -107,7 +106,7 @@ class TwoMovesThatNestEachOtherDoNotHangALiveClientTest {
     }
 
     @Test
-    void aLiveClientMergingDropsTheMoveThatWouldNestItemsInEachOther() {
+    void aLiveClientMergingKeepsOneOfTheMovesThatNestItemsInEachOther() {
         RepositoryService service = new RepositoryService(new InMemoryPersistenceProvider());
         service.share(PROJECT, seed(), LOG);
         LiveUser first = new LiveUser(service);
@@ -122,12 +121,12 @@ class TwoMovesThatNestEachOtherDoNotHangALiveClientTest {
                 () -> second.suspended(() -> second.controller.update(new PreferLocalPolicy())),
                 "the merge hung re-applying the move that nests the items");
         assertEquals(UpdateResult.Status.MERGED, merged.status());
-        assertEquals(List.of(), second.space.pendingOperations(), "the move that cannot stand is dropped");
-        assertEquals(CommitResult.Status.NOTHING_TO_COMMIT, second.controller.commit(LOG).status());
+        assertEquals(CommitResult.Status.COMMITTED, second.controller.commit(LOG).status());
 
         Project head = service.checkout(PROJECT).project();
-        assertEquals(List.of(I1), head.element(I2).references("children"), "head keeps the move that landed first");
-        assertEquals(List.of(), head.element(I1).references("children"), "and not the one that would nest it back");
+        assertEquals(List.of(I2), head.element(I1).references("children"), "mine was preferred, so my move stands");
+        assertEquals(List.of(), head.element(I2).references("children"), "and the one that would nest it back does not");
+        assertTrue(head.element(LIB).references("items").contains(I1), "that item is back where it was");
         Project mine = second.space.project().copy();
         assertTrue(head.equals(mine), "the merging client's model is not head's:\n  "
                 + String.join("\n  ", ProjectDigest.differences(head, mine, 6)));

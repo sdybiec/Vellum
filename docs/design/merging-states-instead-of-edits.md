@@ -196,7 +196,7 @@ records the opposite.
 | `EveryMergeOfASmallModelTest`, complete, also through `Merger` | 21,242,764 merges | sound, nothing uncontested lost, lands and rewinds, in all |
 | the same, the sample that each build takes | 826,686 merges | the same |
 | live EMF models, 300 sessions of two users under either choice | about 520 merges | clients agree with the server |
-| torture on one JVM, with its long runs | 10 tests | clients agree with the server, to the order of map entries |
+| torture with its long runs: one JVM, HTTP, JDBC, Hessian, power cuts, lost answers, contention | 40 tests | clients agree with the server, to the order of map entries |
 | the browser's engine against the JVM | 120 merges | the same to the byte |
 
 The small models have containment, two-way references of each kind, plain links, lists with repeats, maps and feature maps. "Complete" means every pair of versions that a few
@@ -205,5 +205,15 @@ edits reach, over every base. It says nothing of larger models except that the r
 **A limit.** An edit of a map does not say where the entry goes, so a merge keeps their order of a map, and entries that I removed and that stay go to the
 end.
 
-**Not done:** removing the merge of edits, which waits for the list above; the torture tiers over HTTP, JDBC and Hessian run the new merge but their long runs were not made;
-speed on a large model was not measured.
+**Speed.** One merge on one machine, best of four, in milliseconds. It reads who contains and refers to what was touched, so it grows with the model.
+
+| model | edits on each side | merge of edits | merge of versions |
+| --- | --- | --- | --- |
+| 2,000 books | 30 | 2 to 6 | 5 to 12 |
+| 2,000 books | 1,000 | 31 to 83 | 66 to 106 |
+| 100,000 books | 30 | 0.5 to 174 | 57 to 659 |
+| 100,000 books | 1,000 | 57 to 401 | 253 to 827 |
+
+The high ends have deletions, or all books on one shelf.
+
+**Not done:** removing the merge of edits, which waits for the list above. Speed on a live EMF model and in the browser was not measured.
