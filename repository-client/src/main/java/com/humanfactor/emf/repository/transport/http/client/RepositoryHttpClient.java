@@ -657,10 +657,19 @@ public final class RepositoryHttpClient implements RepositoryEndpoint {
     public Version commitDeclaring(String projectId, String branch, VersionId expectedBase,
                                    ChangePackage changePackage, LogMessage log, String owner, CommitToken token,
                                    String declaredMetamodelId) {
+        return commitMergeDeclaring(projectId, branch, expectedBase, null, changePackage, log, owner, token,
+                declaredMetamodelId);
+    }
+
+    /** {@inheritDoc} The merged version rides the {@code mergedFrom} query parameter of the ordinary commit route. */
+    @Override
+    public Version commitMergeDeclaring(String projectId, String branch, VersionId expectedBase, VersionId mergedFrom,
+                                        ChangePackage changePackage, LogMessage log, String owner, CommitToken token,
+                                        String declaredMetamodelId) {
         Map<String, Object> resp = doCommit(projectId, branch, expectedBase, changePackage, log, token, false,
-                null, declaredMetamodelId);
+                mergedFrom, declaredMetamodelId);
         return new Version(VersionId.of((String) resp.get("version")), (String) resp.get("branch"),
-                ((Number) resp.get("sequence")).intValue(), null, null, changePackage, null);
+                ((Number) resp.get("sequence")).intValue(), null, mergedFrom, changePackage, null);
     }
 
     /**

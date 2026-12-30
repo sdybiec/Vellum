@@ -713,6 +713,13 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
         return commit(projectId, branchName, expectedBase, cp, log, owner, token, null, declaredMetamodelId);
     }
 
+    @Override
+    public Version commitMergeDeclaring(String projectId, String branchName, VersionId expectedBase,
+                                        VersionId mergedFrom, ChangePackage cp, LogMessage log, String owner,
+                                        CommitToken token, String declaredMetamodelId) {
+        return commit(projectId, branchName, expectedBase, cp, log, owner, token, mergedFrom, declaredMetamodelId);
+    }
+
     /**
      * Refuses a commit from a client whose declared metamodel is not the project's.
      *

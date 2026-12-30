@@ -66,6 +66,7 @@ public final class ProjectSpace implements EditSessionSpace {
     private BaseSnapshotStaging staging; // null unless the workspace store pairs its snapshot with the log
     private boolean closed; // set by close(); a closed space refuses changes rather than making them nowhere
     private CommitToken commitToken; // idempotency token for the current pending batch; null = none in flight
+    private VersionId mergedFrom; // the version a merge waiting to be committed brought in; null = none
     // Change notification (a Tier B "model changed" view hint, fired after each recorded top-level operation). Two
     // seams: a single legacy "primary" slot ({@link #onChange}) the dev Change-Package inspector claims by replacement,
     // and an observer list ({@link #addChangeListener}) for any number of additional views (e.g. the Model Explorer's
@@ -577,13 +578,19 @@ public final class ProjectSpace implements EditSessionSpace {
      *                               space that has just been built over the copy, never merged into another
      */
     public void restorePending(List<AbstractOperation> operations, CommitToken commitToken) {
+        restorePending(operations, commitToken, null);
+    }
+
+    /** {@link #restorePending(List, CommitToken)} of a batch that holds a merge of another branch, or null for none. */
+    public void restorePending(List<AbstractOperation> operations, CommitToken commitToken, VersionId mergedFrom) {
         requireOpen("restore the pending operations");
         if (!pending.isEmpty()) {
             throw new IllegalStateException("cannot restore a kept batch into " + projectId + ", which already has "
                     + pending.size() + " pending operation(s): it would be merged into them rather than restored");
         }
         pending.addAll(operations);
-        this.commitToken = operations.isEmpty() ? null : commitToken;
+        this.commitToken = operations.isEmpty() && mergedFrom == null ? null : commitToken;
+        this.mergedFrom = mergedFrom;
         if (log != null) {
             writeHeader();
             rewriteLog();
@@ -616,19 +623,65 @@ public final class ProjectSpace implements EditSessionSpace {
         if (log != null) {
             String token = commitToken == null ? null : commitToken.value();
             stageBase(from, head, baseDelta, List.copyOf(pending), token);
-            log.rebase(pending, projectId, head, token);
+            log.rebase(pending, projectId, head, token, mergedFrom);
             promoteBase(head);
         }
         fireChanged();
     }
 
-    /** Clears the pending list — called after a confirmed commit (spec §7.1). */
+    /** Clears the pending list, and with it a merge waiting to be committed. */
     public void clearPending() {
         requireOpen("clear the pending operations");
         pending.clear();
+        boolean merging = mergedFrom != null;
+        mergedFrom = null;
         if (log != null) {
-            log.clear();
+            if (merging) {
+                // One step: an empty log beside the merge's name would commit as a merge that brought nothing.
+                log.rebase(List.of(), projectId, baseVersion, commitToken == null ? null : commitToken.value(), null);
+            } else {
+                log.clear();
+            }
         }
+    }
+
+    // ---- a merge of another branch, waiting to be committed ---------------------
+
+    /**
+     * Adds a merge of another branch to the pending operations: {@code operations}, whose effects the project already
+     * holds, and the version they bring in, which the next commit records as its second parent. One durable step.
+     *
+     * <p>{@code operations} may be empty, when everything the other branch did is already here or was declined. The merge
+     * is still to be committed, so that the next one starts after it.
+     *
+     * @throws IllegalStateException when a commit was sent and not confirmed: the server may hold it, and a retry under
+     *                               its token would then confirm the merge without having received it
+     */
+    public void addMerge(List<AbstractOperation> operations, VersionId mergedFrom) {
+        requireOpen("merge a branch");
+        java.util.Objects.requireNonNull(mergedFrom, "mergedFrom");
+        if (commitToken != null) {
+            throw new IllegalStateException("a commit of " + projectId + " was sent and not confirmed; commit again before "
+                    + "merging a branch");
+        }
+        List<AbstractOperation> all = new ArrayList<>(pending);
+        all.addAll(operations);
+        if (log != null) {
+            log.rebase(all, projectId, baseVersion, null, mergedFrom); // first: a refused write leaves memory as it was
+        }
+        pending.addAll(operations);
+        this.mergedFrom = mergedFrom;
+        fireChanged();
+    }
+
+    /** The version of another branch the pending operations merge, or {@code null} when none waits to be committed. */
+    public VersionId mergedFrom() {
+        return mergedFrom;
+    }
+
+    /** Whether there is anything to commit: pending operations, or a merge, which can bring none. */
+    public boolean hasSomethingToCommit() {
+        return mergedFrom != null || hasPendingOperations();
     }
 
     /**
@@ -753,6 +806,7 @@ public final class ProjectSpace implements EditSessionSpace {
         pending.subList(0, drop).clear();
         this.baseVersion = committedVersion;
         this.commitToken = null;
+        this.mergedFrom = null; // the commit named it
         if (log != null) {
             // ONE durable write for all three facts. rebase stamps the base inside the file its rename swaps, so
             // the batch and the base change at a single instant; passing a null token clears it in the same
@@ -949,7 +1003,8 @@ public final class ProjectSpace implements EditSessionSpace {
         // A commit token is meaningful only while a pending batch is uncommitted. Empty pending with a
         // lingering token means a crash between clearing the pending log and clearing the token on a
         // confirmed commit — normalize it away so the next batch cannot reuse (and be deduped to) it.
-        ps.commitToken = recovered.isEmpty() || header.commitToken() == null
+        ps.mergedFrom = header.mergedFrom();
+        ps.commitToken = recovered.isEmpty() && header.mergedFrom() == null || header.commitToken() == null
                 ? null : new CommitToken(header.commitToken());
         return ps;
     }
@@ -964,7 +1019,7 @@ public final class ProjectSpace implements EditSessionSpace {
     }
 
     private void writeHeader() {
-        log.writeHeader(projectId, baseVersion, commitToken == null ? null : commitToken.value());
+        log.writeHeader(projectId, baseVersion, commitToken == null ? null : commitToken.value(), mergedFrom);
     }
 
     /**

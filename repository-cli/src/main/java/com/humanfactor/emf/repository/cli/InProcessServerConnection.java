@@ -31,13 +31,33 @@ public final class InProcessServerConnection {
 
     /** A {@link ServerConnection} backed directly by an in-JVM {@link RepositoryService}. */
     public static ServerConnection of(RepositoryService service) {
+        return of(service, Branch.DEFAULT);
+    }
+
+    private static ServerConnection of(RepositoryService service, String branch) {
         return new ServerConnection() {
+            @Override public String branch() {
+                return branch;
+            }
+
+            @Override public ServerConnection onBranch(String other) {
+                return of(service, other);
+            }
+
+            @Override public List<String> branches(String projectId) {
+                return ServerConnection.inOrder(service.getBranches(projectId).stream().map(Branch::name).toList());
+            }
+
+            @Override public void createBranch(String projectId, String name, VersionId from) {
+                service.createBranch(projectId, from, name);
+            }
+
             @Override public RepositoryEndpoint endpoint() {
                 return service;
             }
 
             @Override public CheckoutResult checkout(String projectId) {
-                return service.checkout(projectId);
+                return service.checkout(projectId, branch);
             }
 
             /**
@@ -51,7 +71,7 @@ public final class InProcessServerConnection {
              */
             @Override public CheckoutResult checkout(String projectId, WorkCounter counter) {
                 try (CurrentWork.Scope scope = CurrentWork.enter(counter)) {
-                    return service.checkout(projectId);
+                    return service.checkout(projectId, branch);
                 }
             }
 
@@ -60,7 +80,7 @@ public final class InProcessServerConnection {
             }
 
             @Override public List<VersionSummary> history(String projectId) {
-                return VersionSummaries.from(service.getHistory(projectId, Branch.DEFAULT), service.tags(projectId),
+                return VersionSummaries.from(service.getHistory(projectId, branch), service.tags(projectId),
                         service.versionMetamodels(projectId));
             }
 

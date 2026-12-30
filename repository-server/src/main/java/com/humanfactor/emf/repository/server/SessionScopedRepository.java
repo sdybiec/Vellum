@@ -96,6 +96,14 @@ public final class SessionScopedRepository
     }
 
     @Override
+    public Version commitMergeDeclaring(String projectId, String branch, VersionId expectedBase, VersionId mergedFrom,
+                                        ChangePackage changePackage, LogMessage log, String owner, CommitToken token,
+                                        String declaredMetamodelId) {
+        return secured.commit(session, projectId, branch, expectedBase, changePackage, log, token, mergedFrom,
+                declaredMetamodelId);
+    }
+
+    @Override
     public VersionId headOf(String projectId, String branch) {
         return secured.headOf(session, projectId, branch);
     }

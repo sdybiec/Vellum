@@ -57,6 +57,10 @@ import org.eclipse.emf.ecore.xmi.XMIResource;
 
 import org.eclipse.emf.ecore.xmi.XMLResource;
 
+import com.humanfactor.emf.repository.client.BranchChanges;
+import com.humanfactor.emf.repository.client.AlwaysConflictDetection;
+import com.humanfactor.emf.repository.client.workspace.BranchFetch;
+import com.humanfactor.emf.repository.operation.StateChanges;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -355,7 +359,8 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         // forcing one single-valued opposite endpoint to different owners is a contradiction neither operation
         // names. On the merger only — see SynchronizationController.withMergeOpposites for why that is sound
         // against this controller's gate and refused against any other.
-        SynchronizationController controller = new SynchronizationController(conn.endpoint(), space)
+        SynchronizationController controller = new SynchronizationController(conn.endpoint(), space, conn.branch(),
+                new AlwaysConflictDetection(), "local")
                 .withMergeOpposites(new EmfMetamodelBinding(metamodel).singleValuedOpposites())
                 // Null unless EmfWorkspace.declaring was used, and null is contractually "declares nothing".
                 .withDeclaredMetamodel(declaredMetamodelId);
@@ -421,7 +426,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         } catch (IOException failed) {
             throw new UncheckedIOException("Could not keep a copy of " + projectId + " at " + whole, failed);
         }
-        return new KeptCopy(projectId, baseVersion(), whole, lineageAt(baseVersion()));
+        return new KeptCopy(projectId, baseVersion(), whole, lineageAt(baseVersion()), branch());
     }
 
     /**
@@ -473,7 +478,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
             try {
                 CommitToken token = space.commitToken();
                 log.rebase(List.copyOf(space.pendingOperations()), projectId, base,
-                        token == null ? null : token.value());
+                        token == null ? null : token.value(), space.mergedFrom());
             } finally {
                 log.close();
             }
@@ -485,7 +490,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         } catch (IOException failed) {
             throw new UncheckedIOException("Could not keep a copy of " + projectId + " at " + whole, failed);
         }
-        return new KeptCopy(projectId, base, whole, lineageAt(base));
+        return new KeptCopy(projectId, base, whole, lineageAt(base), branch());
     }
 
     /**
@@ -743,6 +748,8 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         boolean offline = false;
         if (!kept.projectId().equals(projectId)) {
             because = "the copy was kept for " + kept.projectId() + ", not " + projectId;
+        } else if (!kept.branch().equals(conn.branch())) {
+            because = "the copy was kept on " + kept.branch() + ", not " + conn.branch();
         } else {
             // Asked before the copy is read: one call, against a read that is most of a resume.
             try {
@@ -784,6 +791,10 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         }
         if (!kept.projectId().equals(projectId)) {
             throw new IllegalArgumentException("The copy was kept for " + kept.projectId() + ", not " + projectId);
+        }
+        if (!kept.branch().equals(conn.branch())) {
+            throw new IllegalArgumentException("The copy of " + projectId + " was kept on " + kept.branch() + ", not "
+                    + conn.branch());
         }
         if (kept.lineage() == null) {
             throw new IllegalArgumentException("The copy of " + projectId + " carries no record of its history, so "
@@ -897,7 +908,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
                     + " at " + header.baseVersion() + ", not " + projectId + " at " + kept.version());
         }
         space.restorePending(operations,
-                header.commitToken() == null ? null : new CommitToken(header.commitToken()));
+                header.commitToken() == null ? null : new CommitToken(header.commitToken()), header.mergedFrom());
     }
 
     /**
@@ -968,7 +979,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
 
     /** {@code true} when the working copy has uncommitted local operations. */
     public boolean dirty() {
-        return space.hasPendingOperations();
+        return space.hasSomethingToCommit();
     }
 
     /**
@@ -1298,7 +1309,10 @@ public final class EmfWorkspaceProject implements AutoCloseable {
      */
     public List<EmfConflict> conflicts() {
         requireShared("list the conflicts of");
-        ConflictPreview preview = managed.previewConflicts();
+        return conflicts(managed.previewConflicts());
+    }
+
+    private List<EmfConflict> conflicts(ConflictPreview preview) {
         if (!preview.hasConflicts()) {
             return List.of();
         }
@@ -1339,6 +1353,10 @@ public final class EmfWorkspaceProject implements AutoCloseable {
      */
     public MergeResult resolveKeepingTheirs(Set<EObject> theirs) {
         requireShared("resolve the conflicts of");
+        return resolve(keepingTheirs(theirs));
+    }
+
+    private HeadlessMergePolicy keepingTheirs(Set<EObject> theirs) {
         Set<String> ids = new HashSet<>();
         for (EObject eo : theirs) {
             String id = idOf(eo);
@@ -1346,7 +1364,72 @@ public final class EmfWorkspaceProject implements AutoCloseable {
                 ids.add(id);
             }
         }
-        return resolve(decision -> takesTheirs(decision, ids) ? MergeChoice.ACCEPT_INCOMING : MergeChoice.ACCEPT_LOCAL);
+        return decision -> takesTheirs(decision, ids) ? MergeChoice.ACCEPT_INCOMING : MergeChoice.ACCEPT_LOCAL;
+    }
+
+    // --- branches ----------------------------------------------------------------------------------------
+
+    /** The branch this handle is on, for as long as it is open ({@link EmfWorkspace#onBranch}). */
+    public String branch() {
+        return managed.controller().branch();
+    }
+
+    /** The version of another branch the uncommitted edits merge, or null when no merge waits to be committed. */
+    public VersionId mergedFrom() {
+        return space.mergedFrom();
+    }
+
+    /**
+     * What {@link #mergeBranch} of {@code other} would ask about, as {@link #conflicts()} lists what an update would:
+     * {@code theirs} is the other branch's value. Nothing is applied. Asks the server.
+     */
+    public List<EmfConflict> conflictsWith(String other) {
+        return aboutBranch(other, List.of(), changes -> conflicts(managed.controller().previewBranchMerge(changes)));
+    }
+
+    /**
+     * Merges what branch {@code other} did since it and this one last met into the live model, and commits nothing: the
+     * changes are pending afterwards, with any edits that already were, for the user to look at and change, and the next
+     * commit, push or sync records them as a merge. {@link #revert} discards them with everything else pending.
+     *
+     * <p>{@code policy} decides each conflict, where local is this branch and incoming the other. When it declines one,
+     * nothing has changed. A merge that brings nothing, because its changes are here already or were all declined, still
+     * makes the handle {@linkplain #dirty dirty}: committing it is what tells the next merge to start after it.
+     *
+     * <p>Another merge of the same branch may follow before the commit, and brings in what is newer. One of a third
+     * branch is refused until this one is committed, because a version records one merge.
+     *
+     * @return what was brought in and decided, or empty when this branch already has everything {@code other} does
+     * @throws IllegalArgumentException when {@code other} is this handle's own branch
+     * @throws IllegalStateException    when a merge of a third branch waits, when a commit was sent and not confirmed, or
+     *                                  when the two branches are of different versions of the metamodel
+     */
+    public Optional<MergeResult> mergeBranch(String other, HeadlessMergePolicy policy) {
+        return aboutBranch(other, Optional.empty(),
+                changes -> Optional.of(managed.suspended(() -> managed.controller().mergeBranch(changes, policy))));
+    }
+
+    /**
+     * {@link #mergeBranch(String, HeadlessMergePolicy)} with a person's answers to {@link #conflictsWith}: the other
+     * branch's side of each conflict about one of {@code theirs}, and this one's of every other, as
+     * {@link #resolveKeepingTheirs} takes them for an update.
+     */
+    public Optional<MergeResult> mergeBranchKeepingTheirs(String other, Set<EObject> theirs) {
+        return mergeBranch(other, keepingTheirs(theirs));
+    }
+
+    private <T> T aboutBranch(String other, T upToDate, Function<BranchChanges, T> work) {
+        return remembering(() -> BranchFetch.changes(connection, space, other, new StateChanges.Shape() {
+            @Override
+            public boolean containsThrough(String type, String feature) {
+                return live.containsThrough(type, feature);
+            }
+
+            @Override
+            public boolean holdsOne(String type, String feature) {
+                return live.holdsOne(type, feature);
+            }
+        }).map(work).orElse(upToDate));
     }
 
     /** Whether a decision's local operations write one of {@code ids}. */
