@@ -659,6 +659,10 @@ same six-point structural contract (identity, type, features, containment, order
 - **[reserved-structure-metamodel.md](reserved-structure-metamodel.md)** — (**built**) naming & hierarchy for models within
   a project (the reserved directory-like structure over the neutral graph).
   · [rendered one-page version](rendered/reserved-structure-metamodel.html) · [live ↗](https://claude.ai/code/artifact/67819873-a151-4531-9d52-d6c2b611ee83)
+- **[several-models-in-a-live-workspace.md](several-models-in-a-live-workspace.md)** — *Several models in a live
+  workspace.* (**partly built**) What an application needs to open a project with folders through `EmfWorkspace`: one live resource
+  for each model, several metamodels in one project, and classes of one name in two of them. Built so far: two users can
+  each start a project's tree, and names that clash after a merge can be settled.
 - **[partition-scoped-reads.md](partition-scoped-reads.md)** — (**partly built**) §14.4 against the build: written as the ask when no
   read reached a partition, it now records all four steps as built — addressable membership (FORMAT_5), a server
   read that answers one partition, a transport verb and client API, and proxies in the EMF mapper — and the
