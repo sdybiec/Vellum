@@ -1,7 +1,7 @@
 # Design-note audit ledger
 
 **Status:** live · **Purpose:** track which documents have been read against the code, what was found, and
-what is still owed · **Coverage:** `docs/design/` holds 114 `.md` files. Three are not design notes and are named here so the count stays checkable: `README.md` (the index), `design-note-audit-ledger.md` (this file), and `verification-map.md` (a reference table, added while auditing the build). Of the 111 design notes that leaves, **all 111 are audited** and **0 notes outstanding** — the arithmetic is recomputed by [`LedgerCoverageTest`](../../repository-integration-tests/src/test/java/com/humanfactor/emf/repository/it/docs/LedgerCoverageTest.java), which fails the build the moment a note is added and left unplaced. (This sentence used to carry a breakdown of where those notes sit — so many in the table, so many reconciled, so many in dated entries. It is gone because it had drifted and nothing checked it: the parsed totals above are guarded, and a restated split beside them is a number that rots. Where any one note is placed is a search away.) The audited scope is those notes **plus the repo's two root documents**
+what is still owed · **Coverage:** `docs/design/` holds 115 `.md` files. Three are not design notes and are named here so the count stays checkable: `README.md` (the index), `design-note-audit-ledger.md` (this file), and `verification-map.md` (a reference table, added while auditing the build). Of the 112 design notes that leaves, **all 112 are audited** and **0 notes outstanding** — the arithmetic is recomputed by [`LedgerCoverageTest`](../../repository-integration-tests/src/test/java/com/humanfactor/emf/repository/it/docs/LedgerCoverageTest.java), which fails the build the moment a note is added and left unplaced. (This sentence used to carry a breakdown of where those notes sit — so many in the table, so many reconciled, so many in dated entries. It is gone because it had drifted and nothing checked it: the parsed totals above are guarded, and a restated split beside them is a number that rots. Where any one note is placed is a search away.) The audited scope is those notes **plus the repo's two root documents**
 (`README.md`, `IMPLEMENTATION.md`), **the operator docs in `docs/`**, **the 16 ADRs**, and **the spec
 citations carried in the Java source**, **the 16 module READMEs**, **the specification's prose**, **the two
 OpenAPI contracts**, **the package javadoc, CLI help text and npm manifests**, and **the Rubric grammar's two
@@ -50320,3 +50320,52 @@ sweep ran. This commit changes version strings only; its pull request's CI runs 
 runs before the release is started.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 74 ledger entries ago.
+
+## 2026-12-30 — Two users start one project's folders, and what several live models need
+
+Read for Bindery, which wants to list the models of a project in folders and open each one by itself: what `EmfWorkspace` lacks for
+that. The answer is a proposal, [several-models-in-a-live-workspace.md](several-models-in-a-live-workspace.md). Probing for it found a
+defect that needed no decision.
+
+**A second create of a reserved element stranded its author.** The structure root and the settings root have fixed ids. Two users who each
+added a first folder, or a first setting, before syncing both created one. The merge replayed the local create over the incoming element,
+which dropped the incoming settings' rules, and left a create in the pending package that the server refuses as "create of existing
+element", on every retry. The merge now drops the create of an element `ReservedIds` names when the rebased state holds it. Only reserved
+ids: for a random one, both sides creating it means something else went wrong, and hiding that would be worse.
+
+**Equal names could be found but not cured.** The check for them left out `File` nodes, and `DirectoryFacade.resolve` took the first of two in
+element order, which differs by client. `clashes()` and `settleNames()` are new, and `resolve` takes the lower id. A `File` node in no
+folder is still left out: a whole-project client keeps its attachments that way, and two may share a name.
+
+**Checked** by `TwoUsersStartOneProjectsFoldersTest`, five cases through a real `RepositoryService`. **Falsified by hand**: with the
+merge's new line removed, the three in which both users create a reserved element fail with the server's refusal.
+
+**What it does not say.** `settleNames()` is a call. No client makes it yet, the workbench and the browser included.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 75 ledger entries ago.
+
+## 2026-12-30 — One live resource for each model of a project
+
+Section 3 of [several-models-in-a-live-workspace.md](several-models-in-a-live-workspace.md), built, with section 4 accepted and not
+started. `EmfWorkspace.withSeveralModels()` opens a project with folders as one live resource, recorder and undo for each model, over
+one id index, one pending list and one kept copy.
+
+**Three things the proposal had not seen.** A kept copy is one file and not one for each model, because XMI names another model's elements
+by its file. A tree node cannot be told by its type, because an application may declare a class `Folder`, so new nodes have an id that starts
+with `structure:`. And the recorders have to share what they buffer: with a buffer each, the two sides of a link between two models were
+recorded at different times, which the random test found as a commit refused for an unknown element.
+
+**Checked** by `AProjectOpensAsSeveralLiveModelsTest`: cases through a real `RepositoryService`, and two clients that edit at random and
+are compared with a fresh checkout after every round. The random case runs 60 seeds in the suite and ran 24,000 once, by hand, with none
+different.
+
+**Found, and not fixed: three merges that fail in a project of one model too.** Each was reproduced through an ordinary handle. A
+deleted element that others still refer to by a two-way reference can leave clients different. An element deleted, added back and
+deleted again while another user links to it stops the update with "the merged result did not land". And two users who delete one element, one of
+them after adding something inside it in a command, leave the second with a commit refused on every retry. The random test stays off all three,
+and says so where it does. The note has them in a table.
+
+**What it does not say.** Uncommitted work is not carried across an upgrade of a project opened this way: it is refused with a message.
+`EmfFollower` still opens a project as one model.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 76 ledger entries ago.

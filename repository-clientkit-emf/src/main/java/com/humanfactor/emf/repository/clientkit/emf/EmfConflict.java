@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.eclipse.emf.ecore.EAttribute;
 import org.eclipse.emf.ecore.EObject;
@@ -80,6 +81,14 @@ public record EmfConflict(EObject element, boolean deletedByThem, List<Feature> 
      * on the model's thread.
      */
     public static List<EmfConflict> of(List<Decision> decisions, Project theirs, XMIResource resource) {
+        return of(decisions, theirs, (String id) -> {
+            EObject eo = resource.getEObject(id);
+            return eo != null && eo.eResource() == resource ? eo : null;
+        });
+    }
+
+    /** {@link #of(List, Project, XMIResource)} for a project of several models: {@code held} finds an object by id. */
+    public static List<EmfConflict> of(List<Decision> decisions, Project theirs, Function<String, EObject> held) {
         Map<String, Set<String>> localFeatures = new LinkedHashMap<>();
         Set<FeatureTouch> incoming = new LinkedHashSet<>();
         Map<String, String> parent = new HashMap<>();
@@ -106,7 +115,7 @@ public record EmfConflict(EObject element, boolean deletedByThem, List<Feature> 
         }
         List<EmfConflict> out = new ArrayList<>();
         for (Map.Entry<String, Set<String>> entry : localFeatures.entrySet()) {
-            EObject eo = held(resource, entry.getKey());
+            EObject eo = held.apply(entry.getKey());
             if (eo == null) {
                 continue; // deleted here: nothing of it to show or keep
             }
@@ -118,12 +127,12 @@ public record EmfConflict(EObject element, boolean deletedByThem, List<Feature> 
                 for (String name : entry.getValue()) {
                     EStructuralFeature feature = eo.eClass().getEStructuralFeature(name);
                     if (feature != null && (wholeThere || incoming.contains(FeatureTouch.of(id, name)))) {
-                        features.add(new Feature(feature, mine(eo, feature), theirs(feature, theirElement, resource)));
+                        features.add(new Feature(feature, mine(eo, feature), theirs(feature, theirElement, held)));
                     }
                 }
             }
             out.add(new EmfConflict(eo, theirElement == null, features, linked(parent, entry.getKey(), localFeatures,
-                    resource)));
+                    held)));
         }
         return out;
     }
@@ -140,12 +149,12 @@ public record EmfConflict(EObject element, boolean deletedByThem, List<Feature> 
 
     /** The elements this model holds that share {@code element}'s set, other than {@code element}. */
     private static Set<EObject> linked(Map<String, String> parent, String element, Map<String, Set<String>> elements,
-            XMIResource resource) {
+            Function<String, EObject> held) {
         String set = root(parent, element);
         Set<EObject> linked = new LinkedHashSet<>();
         for (String other : elements.keySet()) {
             if (!other.equals(element) && root(parent, other).equals(set)) {
-                EObject eo = held(resource, other);
+                EObject eo = held.apply(other);
                 if (eo != null) {
                     linked.add(eo);
                 }
@@ -154,18 +163,13 @@ public record EmfConflict(EObject element, boolean deletedByThem, List<Feature> 
         return linked;
     }
 
-    /** The object {@code resource} holds under {@code id}; not one it detached, whose id it still remembers. */
-    private static EObject held(XMIResource resource, String id) {
-        EObject eo = resource.getEObject(id);
-        return eo != null && eo.eResource() == resource ? eo : null;
-    }
 
     private static Object mine(EObject eo, EStructuralFeature feature) {
         Object value = eo.eGet(feature);
         return value instanceof List<?> list ? Collections.unmodifiableList(new ArrayList<>(list)) : value;
     }
 
-    private static Object theirs(EStructuralFeature feature, ModelElement element, XMIResource resource) {
+    private static Object theirs(EStructuralFeature feature, ModelElement element, Function<String, EObject> held) {
         String name = feature.getName();
         if (EmfMaps.isMapFeature(feature) || EmfFeatureMaps.isFeatureMapFeature(feature)
                 || EmfFeatureMaps.isFeatureMapMember(feature)) {
@@ -185,7 +189,7 @@ public record EmfConflict(EObject element, boolean deletedByThem, List<Feature> 
         if (feature instanceof EReference) {
             List<EObject> targets = new ArrayList<>();
             for (ModelElementId target : element.references(name)) {
-                EObject eo = held(resource, target.value());
+                EObject eo = held.apply(target.value());
                 if (eo != null) {
                     targets.add(eo);
                 }

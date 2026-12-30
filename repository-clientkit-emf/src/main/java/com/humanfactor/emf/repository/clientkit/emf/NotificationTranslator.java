@@ -71,7 +71,7 @@ final class NotificationTranslator {
      * ADD_MANY — and a marker that outlived its notification could swallow a later, genuine re-add of the same
      * child into the same feature.
      */
-    private final Map<ModelElementId, Destination> justReparented = new HashMap<>();
+    private final Map<ModelElementId, Destination> justReparented;
 
     /** Where a reparent put a child: the owner and the containment feature on it. */
     private record Destination(ModelElementId parent, String feature) {
@@ -83,16 +83,39 @@ final class NotificationTranslator {
      * server refuse the user's commit and every one after it. An element leaves the set when the add that placed it is
      * translated and not when the resource reports it gone, because EMF may send the two in either order.
      */
-    private final Set<EObject> roots = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<EObject> roots;
+
+    /**
+     * What a translator remembers between notifications. The translators over one
+     * project's several models share one: moving an element from one model to another, or setting a two-way reference
+     * between them, notifies in both resources, and is one edit.
+     */
+    static final class Moves {
+        private final Map<ModelElementId, Destination> justReparented = new HashMap<>();
+        private final Set<EObject> roots = Collections.newSetFromMap(new IdentityHashMap<>());
+        /**
+         * What the command stacks' recorders have not grouped yet, whichever model it is in: a command on one model's
+         * stack may change another model too, and it is the other's recorder that is told.
+         */
+        private final List<AbstractOperation> buffer = new ArrayList<>();
+
+        List<AbstractOperation> buffer() {
+            return buffer;
+        }
+    }
 
     NotificationTranslator(EmfElementIds ids, Resource resource) {
         this.ids = ids;
+        Moves moves = ids.sharedMoves() != null ? ids.sharedMoves() : new Moves();
+        this.justReparented = moves.justReparented;
+        this.roots = moves.roots;
         startFrom(resource);
     }
 
     /** Takes what is at the top of {@code resource} now as there already; for a recorder built before its model was. */
     void startFrom(Resource resource) {
-        roots.clear();
+        // This resource's only: the set may be shared with other models of the project.
+        roots.removeIf(root -> root.eResource() == null || root.eResource() == resource);
         roots.addAll(resource.getContents());
     }
 

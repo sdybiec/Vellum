@@ -98,6 +98,11 @@ public final class EmfProject implements Project {
     /** Whether {@link #reserve} leaves new objects out of the resource for now; see {@link #deferRoots}. */
     private boolean rootsDeferred;
 
+    // Empty unless the project holds several models; see addModel.
+    private final java.util.Set<XMIResource> models =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    private final Map<ModelElementId, XMIResource> homes = new java.util.HashMap<>();
+
     /** Which lists that have keys a merge asks about; see {@link #askAboutDuplicatesIn}. */
     private Predicate<EReference> askedAbout = list -> true;
 
@@ -114,7 +119,97 @@ public final class EmfProject implements Project {
      * applied to the project; see {@link NotificationChangeRecorder#recordsOverACopy}.
      */
     boolean isBackedBy(org.eclipse.emf.ecore.resource.Resource candidate) {
-        return resource == candidate;
+        return resource == candidate || models.contains(candidate);
+    }
+
+    // ---- several models, each in a resource of its own ---------------------------
+
+    /** Lets this project hold models in further resources ({@link #addModel}). Before any recorder is made. */
+    void holdSeveralModels() {
+        ids.nameSeveralModels();
+    }
+
+    /** Adds an empty resource for one model. An element is in the resource of the root that contains it. */
+    void addModel(XMIResource model) {
+        if (models.add(model)) {
+            ids.alsoIn(model);
+            if (inverse != null) {
+                model.eAdapters().add(inverse);
+            }
+        }
+    }
+
+    /** Takes {@code model} out of the project; what it still holds goes to the first resource. */
+    void removeModel(XMIResource model) {
+        homes.values().removeIf(home -> home == model);
+        for (EObject left : new ArrayList<>(model.getContents())) {
+            moveRoot(left, resource);
+        }
+        if (models.remove(model)) {
+            ids.noLongerIn(model);
+            if (inverse != null) {
+                model.eAdapters().remove(inverse);
+            }
+        }
+    }
+
+    /** Which resource each model's root belongs in; every other root belongs in the first one. */
+    void homes(Map<ModelElementId, XMIResource> roots) {
+        homes.clear();
+        homes.putAll(roots);
+    }
+
+    /** The roots that are not where {@link #homes} puts them. */
+    List<EObject> misplacedRoots() {
+        List<EObject> misplaced = new ArrayList<>();
+        for (Map.Entry<ModelElementId, XMIResource> home : homes.entrySet()) {
+            EObject root = byId.get(home.getKey());
+            if (root != null && root.eContainer() == null && root.eResource() != home.getValue()) {
+                misplaced.add(root);
+            }
+        }
+        for (XMIResource model : models) {
+            for (EObject root : model.getContents()) {
+                if (root.eContainer() == null && homeOf(root) != model && !misplaced.contains(root)) {
+                    misplaced.add(root);
+                }
+            }
+        }
+        return misplaced;
+    }
+
+    void bringHome(EObject root) {
+        moveRoot(root, homeOf(root));
+    }
+
+    private XMIResource homeOf(EObject root) {
+        return homes.isEmpty() ? resource : homes.getOrDefault(ids.known(root), resource);
+    }
+
+    private void moveRoot(EObject root, XMIResource to) {
+        ids.known(root);
+        if (root.eResource() != null) {
+            root.eResource().getContents().remove(root);
+        }
+        contentsOf(to).addUnique(root);
+        restoreIds(root);
+    }
+
+    ModelElementId known(EObject eo) {
+        ModelElementId id = ids.known(eo);
+        return id != null && byId.get(id) == eo ? id : null;
+    }
+
+    private EObject withId(String id) {
+        EObject found = resource.getEObject(id);
+        for (XMIResource model : models) {
+            if (found != null) {
+                break;
+            }
+            // The map and not getEObject, which walks the whole resource for an id it does not have.
+            found = ((org.eclipse.emf.ecore.xmi.impl.XMLResourceImpl) model).getIDToEObjectMap().get(id);
+        }
+        return found;
     }
 
     /**
@@ -146,7 +241,7 @@ public final class EmfProject implements Project {
                         structuralVersion++; // EMF already removed the object; only the index still had it
                     }
                 } else if (!byId.containsKey(id)) {
-                    EObject eo = resource.getEObject(id.value());
+                    EObject eo = withId(id.value());
                     if (eo != null) {
                         byId.put(id, eo);
                         removed.remove(id);
@@ -154,6 +249,10 @@ public final class EmfProject implements Project {
                     }
                 }
             }
+        }
+        if (!models.isEmpty() && recorded instanceof com.humanfactor.emf.repository.operation.ReparentOperation moved
+                && byId.get(moved.child()) != null) {
+            restoreIds(byId.get(moved.child())); // moved to another model, whose resource knows none of its ids
         }
         for (com.humanfactor.emf.repository.operation.AbstractOperation sub : recorded.subOperations()) {
             observeRecorded(sub);
@@ -218,13 +317,13 @@ public final class EmfProject implements Project {
                         + metamodel.getNsURI());
             }
             eo = EcoreUtil.create(eClass);
-            resource.setID(eo, element.id().value());
-            ids.of(eo); // remembered, so a detach that clears it can be undone; see settle
+            ids.give(eo, element.id()); // remembered, so a detach that clears it can be undone; see settle
             byId.put(element.id(), eo);
             removed.remove(element.id());
             structuralVersion++; // a new id joined the project
             if (!rootsDeferred) {
-                contents().addUnique(eo); // a root until a containment reference re-parents it; see settle
+                contentsOf(homeOf(eo)).addUnique(eo); // a root until a containment reference re-parents it; see settle
+                ids.known(eo); // with several models, its id goes on the resource it is now in
             }
         }
         return eo;
@@ -250,7 +349,10 @@ public final class EmfProject implements Project {
                 roots.add(eo);
             }
         }
-        contents().addAllUnique(roots);
+        contentsOf(resource).addAllUnique(roots);
+        if (ids.sharedMoves() != null) {
+            roots.forEach(this::restoreIds);
+        }
     }
 
     /**
@@ -272,14 +374,16 @@ public final class EmfProject implements Project {
         }
         InternalEObject internal = (InternalEObject) o;
         if (internal.eInternalContainer() != null) {
-            if (internal.eDirectResource() == resource) {
-                resource.getContents().remove(o);
+            if (internal.eDirectResource() != null && isBackedBy(internal.eDirectResource())) {
+                internal.eDirectResource().getContents().remove(o);
                 restoreIds(o);
+            } else if (!models.isEmpty()) {
+                restoreIds(o); // its container may be in another model
             }
         } else if (!rootsDeferred && internal.eDirectResource() == null) {
             ModelElementId id = ids.known(o);
             if (id != null && byId.get(id) == o) {
-                contents().addUnique(o);
+                contentsOf(homeOf(o)).addUnique(o);
                 restoreIds(o);
             }
         }
@@ -293,8 +397,8 @@ public final class EmfProject implements Project {
     }
 
     @SuppressWarnings("unchecked")
-    private InternalEList<EObject> contents() {
-        return (InternalEList<EObject>) resource.getContents();
+    private static InternalEList<EObject> contentsOf(XMIResource holder) {
+        return (InternalEList<EObject>) holder.getContents();
     }
 
     @Override
@@ -596,6 +700,9 @@ public final class EmfProject implements Project {
                 }
             };
             resource.eAdapters().add(inverse);
+            for (XMIResource model : models) {
+                model.eAdapters().add(inverse);
+            }
         }
         return inverse;
     }

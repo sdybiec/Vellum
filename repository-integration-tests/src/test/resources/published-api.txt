@@ -1909,6 +1909,10 @@ public final class com.humanfactor.emf.repository.model.Referrers {
 public interface com.humanfactor.emf.repository.model.ReorderableList {
   public abstract void reorder(int, int);
 }
+public final class com.humanfactor.emf.repository.model.ReservedIds {
+  public static final java.lang.String STRUCTURE_PREFIX;
+  public static boolean isReserved(com.humanfactor.emf.repository.model.ModelElementId);
+}
 public final class com.humanfactor.emf.repository.model.StateDifference {
   public static java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> apply(com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.Project);
   public static java.util.Set<com.humanfactor.emf.repository.model.ModelElementId> between(com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.Project);
@@ -3818,12 +3822,16 @@ public final class com.humanfactor.emf.repository.client.workspace.directory.Dir
   public java.lang.String pathOf(com.humanfactor.emf.repository.model.ModelElementId);
   public com.humanfactor.emf.repository.model.ModelElementId createFolder(java.lang.String, java.lang.String);
   public com.humanfactor.emf.repository.model.ModelElementId createModel(java.lang.String, java.lang.String, com.humanfactor.emf.repository.model.ModelElementId);
+  public com.humanfactor.emf.repository.model.ModelElementId createModel(java.lang.String, java.lang.String, com.humanfactor.emf.repository.model.ModelElementId, java.lang.String);
+  public com.humanfactor.emf.repository.model.ModelElementId listExistingModel(java.lang.String, com.humanfactor.emf.repository.model.ModelElementId, java.lang.String);
   public com.humanfactor.emf.repository.model.ModelElementId createFile(java.lang.String, java.lang.String, java.lang.String, long, java.lang.String);
   public void setBlobHash(com.humanfactor.emf.repository.model.ModelElementId, java.lang.String);
   public void rename(com.humanfactor.emf.repository.model.ModelElementId, java.lang.String);
   public void rename(com.humanfactor.emf.repository.model.ModelElementId, java.lang.String, com.humanfactor.emf.repository.client.workspace.directory.OnConflict);
   public void move(com.humanfactor.emf.repository.model.ModelElementId, java.lang.String);
   public void move(com.humanfactor.emf.repository.model.ModelElementId, java.lang.String, com.humanfactor.emf.repository.client.workspace.directory.OnConflict, com.humanfactor.emf.repository.client.workspace.directory.DirectoryConflictResolver);
+  public java.util.List<java.util.List<com.humanfactor.emf.repository.client.workspace.directory.DirNode>> clashes();
+  public java.util.List<com.humanfactor.emf.repository.client.workspace.directory.DirNode> settleNames();
   public void delete(com.humanfactor.emf.repository.model.ModelElementId, com.humanfactor.emf.repository.client.workspace.directory.FolderDeletePolicy);
   public com.humanfactor.emf.repository.client.workspace.directory.DirNode tree(java.lang.String);
   public java.util.List<com.humanfactor.emf.repository.client.workspace.directory.DirNode> list(java.lang.String);
@@ -6099,6 +6107,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfConflict exte
   public com.humanfactor.emf.repository.clientkit.emf.EmfConflict(org.eclipse.emf.ecore.EObject, boolean, java.util.List<com.humanfactor.emf.repository.clientkit.emf.EmfConflict$Feature>, java.util.Set<org.eclipse.emf.ecore.EObject>);
   public com.humanfactor.emf.repository.clientkit.emf.EmfConflict(org.eclipse.emf.ecore.EObject, boolean, java.util.List<com.humanfactor.emf.repository.clientkit.emf.EmfConflict$Feature>);
   public static java.util.List<com.humanfactor.emf.repository.clientkit.emf.EmfConflict> of(java.util.List<com.humanfactor.emf.repository.merge.Decision>, com.humanfactor.emf.repository.model.Project, org.eclipse.emf.ecore.xmi.XMIResource);
+  public static java.util.List<com.humanfactor.emf.repository.clientkit.emf.EmfConflict> of(java.util.List<com.humanfactor.emf.repository.merge.Decision>, com.humanfactor.emf.repository.model.Project, java.util.function.Function<java.lang.String, org.eclipse.emf.ecore.EObject>);
   public final java.lang.String toString();
   public final int hashCode();
   public final boolean equals(java.lang.Object);
@@ -6252,6 +6261,15 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfProject imple
 public final class com.humanfactor.emf.repository.clientkit.emf.EmfProjectWithFiles implements com.humanfactor.emf.repository.model.Project {
   public static final java.lang.String FILE_ID_PREFIX;
   public com.humanfactor.emf.repository.clientkit.emf.EmfProjectWithFiles(com.humanfactor.emf.repository.clientkit.emf.EmfProject, com.humanfactor.emf.repository.model.InMemoryProject);
+  public static com.humanfactor.emf.repository.clientkit.emf.EmfProjectWithFiles ofSeveralModels(org.eclipse.emf.ecore.xmi.XMIResource, org.eclipse.emf.ecore.EPackage, com.humanfactor.emf.repository.model.InMemoryProject);
+  public static com.humanfactor.emf.repository.model.InMemoryProject takeBeside(com.humanfactor.emf.repository.model.Project, org.eclipse.emf.ecore.EPackage, org.eclipse.emf.ecore.resource.ResourceSet);
+  public void addModel(org.eclipse.emf.ecore.xmi.XMIResource);
+  public void removeModel(org.eclipse.emf.ecore.xmi.XMIResource);
+  public java.util.List<org.eclipse.emf.ecore.EObject> arrange(java.util.Map<com.humanfactor.emf.repository.model.ModelElementId, org.eclipse.emf.ecore.xmi.XMIResource>);
+  public void bringHome(org.eclipse.emf.ecore.EObject);
+  public boolean isInAModel(com.humanfactor.emf.repository.model.ModelElementId);
+  public org.eclipse.emf.ecore.EObject eObject(com.humanfactor.emf.repository.model.ModelElementId);
+  public com.humanfactor.emf.repository.model.ModelElementId idOf(org.eclipse.emf.ecore.EObject);
   public static boolean isFileId(com.humanfactor.emf.repository.model.ModelElementId);
   public com.humanfactor.emf.repository.model.InMemoryProject files();
   public boolean contains(com.humanfactor.emf.repository.model.ModelElementId);
@@ -6587,6 +6605,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWor
   public static com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace of(com.humanfactor.emf.repository.client.workspace.ServerConnection);
   public static com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace of(com.humanfactor.emf.repository.client.workspace.ServerConnection, java.lang.String, java.time.Clock);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace recordedBy(java.util.function.Function<org.eclipse.emf.ecore.xmi.XMIResource, com.humanfactor.emf.repository.client.ChangeRecorder>);
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace withSeveralModels();
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace declaring(java.lang.String);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject checkout(java.lang.String, org.eclipse.emf.ecore.EPackage);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject checkout(java.lang.String, org.eclipse.emf.ecore.EPackage, java.lang.String);
@@ -6599,6 +6618,18 @@ public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWor
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject createLocal(java.lang.String, com.humanfactor.emf.repository.model.Project, org.eclipse.emf.ecore.EPackage, java.lang.String);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject share(java.lang.String, com.humanfactor.emf.repository.model.Project, org.eclipse.emf.ecore.EPackage, java.lang.String);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject share(java.lang.String, com.humanfactor.emf.repository.model.Project, org.eclipse.emf.ecore.EPackage, java.lang.String, java.lang.String);
+}
+public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceModel extends java.lang.Record {
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceModel(com.humanfactor.emf.repository.model.ModelElementId, java.lang.String, java.lang.String, com.humanfactor.emf.repository.model.ModelElementId, org.eclipse.emf.ecore.EObject, org.eclipse.emf.ecore.xmi.XMIResource);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public com.humanfactor.emf.repository.model.ModelElementId node();
+  public java.lang.String path();
+  public java.lang.String name();
+  public com.humanfactor.emf.repository.model.ModelElementId rootId();
+  public org.eclipse.emf.ecore.EObject root();
+  public org.eclipse.emf.ecore.xmi.XMIResource resource();
 }
 public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject implements java.lang.AutoCloseable {
   public static final com.humanfactor.emf.repository.merge.HeadlessMergePolicy DEFAULT_MERGE_POLICY;
@@ -6617,6 +6648,11 @@ public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWor
   public com.humanfactor.emf.repository.clientkit.files.FileNodeStore files();
   public com.humanfactor.emf.repository.clientkit.emf.workspace.RecorderManagedController sync();
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject edit(java.util.function.Consumer<org.eclipse.emf.ecore.xmi.XMIResource>);
+  public java.util.List<com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceModel> models();
+  public com.humanfactor.emf.repository.client.workspace.directory.DirectoryFacade directory();
+  public void onModelsChanged(java.lang.Runnable);
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceModel createModel(java.lang.String, java.lang.String, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.ModelElementId);
+  public void deleteModel(com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceModel);
   public com.humanfactor.emf.repository.client.SyncResults$CommitResult commit(java.lang.String);
   public com.humanfactor.emf.repository.version.VersionId push(java.lang.String, com.humanfactor.emf.repository.merge.HeadlessMergePolicy);
   public com.humanfactor.emf.repository.version.VersionId push(java.lang.String, com.humanfactor.emf.repository.merge.HeadlessMergePolicy, com.humanfactor.emf.repository.client.workspace.SyncRetry);

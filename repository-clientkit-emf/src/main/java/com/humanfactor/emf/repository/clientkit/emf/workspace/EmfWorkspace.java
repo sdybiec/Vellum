@@ -241,9 +241,42 @@ public final class EmfWorkspace {
     public EmfWorkspace recordedBy(Function<XMIResource, ChangeRecorder> recording) {
         // With progress and stop carried over: this used to drop both, so reportingTo(sink).recordedBy(r)
         // reported nothing, which the fluent shape gives a caller no reason to expect.
+        Objects.requireNonNull(recording, "recording");
         return new EmfWorkspace(connection, clientId, clock,
-                Objects.requireNonNull(recording, "recording"), declaredMetamodelId, progress, stop,
+                opensSeveralModels() ? new EmfWorkspaceProject.RecordingEachModel(recording) : recording,
+                declaredMetamodelId, progress, stop,
                 reservations, askedAbout);
+    }
+
+    /**
+     * The same workspace, whose handles open a project as <b>several models</b>, each {@code Model} node of its folders
+     * in a live resource of its own: {@link EmfWorkspaceProject#models}. Applies to {@code checkout}, {@code share},
+     * {@code createLocal}, {@code resume} and {@code openKept}.
+     *
+     * <p>What is separate is a model's resource, its recorder and so its undo: {@link #recordedBy}'s function is called
+     * once for each resource, and should give each a command stack of its own. What is shared is everything else.
+     * There is one list of pending operations, so commit, update, conflicts, revert and a kept copy are the whole
+     * project's, and one set of ids, so an element of one model can refer to one of another.
+     *
+     * <p>{@link EmfWorkspaceProject#resource()} then holds what no listed model contains: everything, in a project
+     * without folders. An element put at the top of a model's resource beside its root is moved there too, because
+     * nothing in the project says which model it belongs to.
+     *
+     * <p>Undoing an edit another model's edit followed adds the opposite edit instead of removing the first, as
+     * {@link com.humanfactor.emf.repository.clientkit.emf.CommandStackChangeRecorder.UndoAfterDivergence#KEEP_COMPENSATING}
+     * describes. An update that changes the project discards undo in every model, as it does with one.
+     *
+     * <p>All the models conform to the one metamodel the handle is opened with. A handle without this cannot open a
+     * project that has folders.
+     */
+    public EmfWorkspace withSeveralModels() {
+        return opensSeveralModels() ? this : new EmfWorkspace(connection, clientId, clock,
+                new EmfWorkspaceProject.RecordingEachModel(recording), declaredMetamodelId, progress, stop,
+                reservations, askedAbout);
+    }
+
+    private boolean opensSeveralModels() {
+        return recording instanceof EmfWorkspaceProject.RecordingEachModel;
     }
 
     /**
@@ -377,6 +410,10 @@ public final class EmfWorkspace {
      */
     public CarriedAcross carryAcrossUpgrade(String projectId, EPackage oldMetamodel, EPackage metamodel, KeptCopy kept,
                                             UnaryOperator<Project> upgrade, HeadlessMergePolicy policy) {
+        if (opensSeveralModels()) {
+            throw new UnsupportedOperationException("Uncommitted edits cannot be carried across an upgrade of a project "
+                    + "opened as several models yet: commit them before the project is upgraded");
+        }
         CarriedAcross carried = AcrossAnUpgrade.carry(connection, projectId, oldMetamodel, metamodel, kept, upgrade,
                 policy, projectId + ".xmi", clientId, clock, recording, declaredMetamodelId, progress, this::ruled);
         ruled(carried.project());
