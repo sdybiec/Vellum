@@ -206,8 +206,11 @@ public final class Merger {
         } catch (MergeAbortedException aborted) {
             return MergeResult.aborted(decisions);
         }
-        closeRejectionUnderRequires(detector, rejected, local, superseded,
-                new ContainersToKeep(workspace::containsThrough, reparentsByChild(incomingApply).keySet()));
+        ContainersToKeep containers = new ContainersToKeep(workspace::containsThrough,
+                reparentsByChild(incomingApply).keySet());
+        do {
+            closeRejectionUnderRequires(detector, rejected, local);
+        } while (rejectWhatNoLongerStands(rejected, local, superseded, containers));
         closeRejectionOverPairs(rejected, local);
 
         List<AbstractOperation> kept = new ArrayList<>();
@@ -779,25 +782,20 @@ public final class Merger {
 
     /**
      * A rejected operation drags with it any local operation that requires it (spec §8.4), and any later one that creates
-     * again what it deleted: a cut that did not happen has nothing to paste, and the element is where it was. For the
-     * same reason it drags any later delete of the container it took something out of, and an edit it had superseded.
+     * again what it deleted: a cut that did not happen has nothing to paste, and the element is where it was.
      */
     private static void closeRejectionUnderRequires(ConflictDetector detector, Set<AbstractOperation> rejected,
-                                                    List<AbstractOperation> local, SupersededEdits superseded,
-                                                    ContainersToKeep containers) {
+                                                    List<AbstractOperation> local) {
         boolean changed = true;
         while (changed) {
             changed = false;
             Set<ModelElementId> stillThere = new LinkedHashSet<>(); // deleted by a rejected operation before this one
-            containers.clear();
             for (AbstractOperation op : local) {
                 if (rejected.contains(op)) {
                     stillThere.addAll(DanglingEdges.deletedBy(List.of(op)));
-                    containers.rejected(op);
                     continue;
                 }
-                boolean goes = !stillThere.isEmpty() && createsAny(op, stillThere) || containers.deletedBy(op)
-                        || superseded.goesWith(op, rejected);
+                boolean goes = !stillThere.isEmpty() && createsAny(op, stillThere);
                 for (AbstractOperation r : goes ? List.<AbstractOperation>of() : new ArrayList<>(rejected)) {
                     if (op != r && detector.requires(op, r)) {
                         goes = true;
@@ -810,6 +808,26 @@ public final class Merger {
                 }
             }
         }
+    }
+
+    /**
+     * Rejects what a rejected edit had made possible: a later delete of the container it took something out of, and an
+     * edit that it had undone, whose own conflict was left out for that. Returns whether there was any.
+     */
+    private static boolean rejectWhatNoLongerStands(Set<AbstractOperation> rejected, List<AbstractOperation> local,
+                                                    SupersededEdits superseded, ContainersToKeep containers) {
+        boolean grew = false;
+        containers.clear();
+        for (AbstractOperation op : local) {
+            if (!rejected.contains(op) && (containers.deletedBy(op) || superseded.goesWith(op, rejected))) {
+                rejected.add(op);
+                grew = true;
+            }
+            if (rejected.contains(op)) {
+                containers.rejected(op);
+            }
+        }
+        return grew;
     }
 
     /**
