@@ -110,6 +110,32 @@ final class MergeOfVersions {
         return into;
     }
 
+    /**
+     * Whether {@code local} leads from the base to my version. If not, an edit was recorded that the model does not have, or
+     * the model was edited without a record. My version then is not what I would commit, and comparing it would lose the edit
+     * without a word; the merge of operations goes by the record. The order of a map's entries may differ, as no edit says it.
+     */
+    boolean isWhereMyEditsLead(List<AbstractOperation> local) {
+        OverlayProject replayed = new OverlayProject(base);
+        try {
+            local.forEach(op -> op.apply(replayed));
+        } catch (RuntimeException cannot) {
+            return false;
+        }
+        Set<ModelElementId> written = new LinkedHashSet<>(base.writtenIds());
+        written.addAll(base.everRemovedIds());
+        written.addAll(replayed.writtenIds());
+        written.addAll(replayed.everRemovedIds());
+        for (ModelElementId id : written) {
+            boolean there = mine.contains(id);
+            if (there != replayed.contains(id) || there
+                    && !mine.elementForReading(id).deepCopy().equals(replayed.elementForReading(id).deepCopy())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private List<Project> versions() {
         return List.of(base, mine, theirs);
     }

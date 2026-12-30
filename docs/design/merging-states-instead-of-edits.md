@@ -187,6 +187,7 @@ records the opposite.
 
 - a neutral project that nobody told its structure (`SynchronizationController.withStructure`, or the browser without a schema), if what the merge touches has references;
 - an application's own `ReservationContributor` or conflict strategy, and a feature with `uniqueKey`;
+- a log of edits that does not lead from the base to the model, because an edit was recorded and never applied, or the other way round;
 - a merge that touches a containing reference between types the schema does not know, or a map or feature map that may contain elements.
 
 **What checked it.**

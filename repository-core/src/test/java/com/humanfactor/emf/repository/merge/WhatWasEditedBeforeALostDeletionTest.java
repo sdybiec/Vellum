@@ -83,6 +83,24 @@ class WhatWasEditedBeforeALostDeletionTest {
         assertEquals(1, merged.element(id("a")).getAttribute("pages"));
     }
 
+    /** An application's mistake that must not cost it the edit: the model never had it, but it is what a commit sends. */
+    @Test
+    void anEditRecordedButNeverAppliedIsStillAskedAboutAndKept() {
+        for (MergeChoice choice : MergeChoice.values()) {
+            Project workspace = base.copy();
+            List<Decision> asked = new ArrayList<>();
+            MergeResult result = new Merger().withStructure(EveryMergeOfASmallModelTest.FACTS).merge(workspace,
+                    new ArrayList<>(List.of(set("title", "old", "mine"))), List.of(set("title", "old", "theirs")), d -> {
+                asked.add(d);
+                return choice;
+            });
+            assertTrue(result.isMerged());
+            assertEquals(1, asked.size());
+            assertEquals(choice == MergeChoice.ACCEPT_LOCAL ? "mine" : "theirs",
+                    workspace.element(id("a")).getAttribute("title"));
+        }
+    }
+
     /** @param choice the answer to any question; null if there must be none */
     private Project merge(List<AbstractOperation> mine, List<AbstractOperation> theirs, MergeChoice choice) {
         Project workspace = base.copy();

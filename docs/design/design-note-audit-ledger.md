@@ -50473,7 +50473,12 @@ that does it now, and its test asks both merges.
 Five rules of the new merge were broken by hand, one at a time. `EveryMergeOfASmallModelTest` caught four: loops, a place for one, shared partners, and the place
 of a returned map entry. Nothing caught the fifth, a value first set before a deletion that lost; `aValueFirstSetBeforeADeletionThatLosesIsKept` now does.
 
-**Still merging edits**, so the repair passes stay: projects of unknown structure, custom `ReservationContributor`s and strategies, `uniqueKey` features, and
+**Found by the workbench's tests in the full sweep:** `TheSyncConflictOpensTheMergeWizardTest` recorded an edit without applying it to the model. The new
+merge takes my version from the model, so it saw no edit and asked nothing; an application with the same mistake would have lost its edit without a word. `ProjectSpace.record` says
+the caller has applied the edit, and the test now does. The merge also replays the recorded edits, and where they do not lead to the model it merges the edits instead, as before.
+`anEditRecordedButNeverAppliedIsStillAskedAboutAndKept` fails without that. No merge in the exhaustive sample, the live-model tests or the torture tests needs it.
+
+**Still merging edits**, so the repair passes stay: a log that does not lead to the model, projects of unknown structure, custom `ReservationContributor`s and strategies, `uniqueKey` features, and
 maps that may contain elements.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 81 ledger entries ago.

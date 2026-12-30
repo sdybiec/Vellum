@@ -204,7 +204,8 @@ public final class Merger {
             StructureFacts facts = structure == StructureFacts.NONE ? workspace.structureFacts() : structure;
             MergeOfVersions versions = facts == StructureFacts.NONE ? null
                     : new MergeOfVersions(workspace, facts, local, incomingApply);
-            if (versions != null && versions.isSupported(detector.policy())) {
+            if (versions != null && versions.isSupported(detector.policy())
+                    && versions.isWhereMyEditsLead(local)) {
                 return versions.merge(local, incoming, incomingApply, localCommitTime,
                         incomingCommitTime, decision -> {
                     if (!touchesSettings(decision)) {
