@@ -41,7 +41,7 @@ public final class EmfModelElement implements ModelElement {
 
     @Override
     public String type() {
-        return eo.eClass().getName();
+        return project.typeNames().nameOf(eo.eClass());
     }
 
     @Override
@@ -180,7 +180,7 @@ public final class EmfModelElement implements ModelElement {
     /** A deep copy is a detached, serializable in-memory snapshot (never aliases EMF). */
     @Override
     public ModelElement deepCopy() {
-        return EmfModelMapper.toModelElement(eo, project::idOf);
+        return EmfModelMapper.toModelElement(eo, project::idOf, project.typeNames());
     }
 
     @Override

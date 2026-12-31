@@ -123,6 +123,11 @@ public final class EmfProject implements Project {
         return resource == candidate || models.contains(candidate);
     }
 
+    /** What this project calls the classes of its objects. */
+    EmfTypeNames typeNames() {
+        return EmfTypeNames.in(resource);
+    }
+
     // ---- several models, each in a resource of its own ---------------------------
 
     /** Lets this project hold models in further resources ({@link #addModel}). Before any recorder is made. */
@@ -359,8 +364,7 @@ public final class EmfProject implements Project {
         if (eo == null) {
             EClass eClass = EmfTypes.resolve(resource.getResourceSet(), metamodel, element.type());
             if (eClass == null) {
-                throw new IllegalArgumentException("no EClass '" + element.type() + "' reachable from "
-                        + metamodel.getNsURI());
+                throw EmfTypes.unknown(element.type(), metamodel);
             }
             EObject cut = removed.remove(element.id());
             boolean same = cut != null && cut.eClass() == eClass && isNowhere(cut);
@@ -802,13 +806,13 @@ public final class EmfProject implements Project {
 
     @Override
     public com.humanfactor.emf.repository.model.StructureFacts structureFacts() {
-        return new EmfStructure(type -> EmfTypes.resolve(resource.getResourceSet(), metamodel, type));
+        return new EmfStructure(type -> EmfTypes.resolve(resource.getResourceSet(), metamodel, type), typeNames());
     }
 
     /** The lists whose {@code eKeys} a merge asks about: every one, unless {@link #askAboutDuplicatesIn} chose. */
     @Override
     public KeyFacts keyFacts() {
-        return EmfKeys.of(List.of(metamodel), resource.getResourceSet(), askedAbout);
+        return EmfKeys.of(List.of(metamodel), resource.getResourceSet(), typeNames(), askedAbout);
     }
 
     /**

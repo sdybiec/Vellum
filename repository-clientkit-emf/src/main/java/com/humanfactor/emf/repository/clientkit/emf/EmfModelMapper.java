@@ -286,12 +286,13 @@ public final class EmfModelMapper {
     public Project toProject(XMIResource resource) {
         EmfElementIds ids = new EmfElementIds(resource);
         InMemoryProject project = new InMemoryProject();
+        EmfTypeNames names = EmfTypeNames.in(resource);
         resource.getAllContents().forEachRemaining(o -> {
             EObject eo = (EObject) o;
             if (EmfMaps.isMapEntry(eo)) {
                 return; // a map entry is carried as a cell on its owner, not as a standalone element
             }
-            project.addElement(toModelElement(eo, ids::of));
+            project.addElement(toModelElement(eo, ids::of, names));
         });
         return project;
     }
@@ -300,9 +301,17 @@ public final class EmfModelMapper {
      * Maps one {@link EObject} to a {@link ModelElement} (attributes + references by id),
      * resolving element ids through {@code idFn}. Shared by {@link #toProject} and the
      * notification recorder.
+     *
+     * <p>The type is named as the object's resource set names it. An object that is in no resource has lost what says
+     * so: give the names yourself for one of a project with several metamodels.
      */
     public static ModelElement toModelElement(EObject eo, Function<EObject, ModelElementId> idFn) {
-        ModelElement element = ModelElement.create(idFn.apply(eo), eo.eClass().getName());
+        return toModelElement(eo, idFn, EmfTypeNames.in(eo.eResource()));
+    }
+
+    /** {@link #toModelElement(EObject, Function)}, with the type named by {@code names}. */
+    public static ModelElement toModelElement(EObject eo, Function<EObject, ModelElementId> idFn, EmfTypeNames names) {
+        ModelElement element = ModelElement.create(idFn.apply(eo), names.nameOf(eo.eClass()));
         for (EAttribute attribute : eo.eClass().getEAllAttributes()) {
             if (attribute.isTransient()) {
                 // Transient features are not part of the persistent state (XMI does not serialize them); they are
@@ -586,8 +595,7 @@ public final class EmfModelMapper {
             EClass eClass = classes.computeIfAbsent(element.type(),
                     type -> EmfTypes.resolve(resourceSet, metamodel, type));
             if (eClass == null) {
-                throw new IllegalArgumentException("no EClass '" + element.type() + "' reachable from "
-                        + metamodel.getNsURI());
+                throw EmfTypes.unknown(element.type(), metamodel);
             }
             EObject eo = EcoreUtil.create(eClass);
             resource.setID(eo, id.value());
