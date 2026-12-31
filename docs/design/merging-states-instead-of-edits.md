@@ -210,12 +210,12 @@ end.
 
 | model | edits on each side | plain: edits | plain: versions | live: edits | live: versions |
 | --- | --- | --- | --- | --- | --- |
-| 2,000 books | 30 | 0.5 to 5 | 2 to 9 | 2 to 13 | 3 to 15 |
-| 2,000 books | 1,000 | 31 to 78 | 88 to 106 | 44 to 114 | 93 to 141 |
-| 100,000 books, 50 on a shelf | 30 | 0.6 to 19 | 1 to 55 | 5 to 8 | 8 to 11 |
-| 100,000 books, 50 on a shelf | 1,000 | 43 to 153 | 39 to 199 | 134 to 264 | 119 to 212 |
-| 100,000 books on one shelf | 30 | 0.6 to 182 | 1 to 414 | 3 to 385 | 3 to 607 |
-| 100,000 books on one shelf | 1,000 | 42 to 285 | 38 to 531 | 94 to 649 | 85 to 1,062 |
+| 2,000 books | 30 | 0.4 to 3 | 1 to 9 | 2 to 8 | 3 to 14 |
+| 2,000 books | 1,000 | 29 to 85 | 31 to 50 | 41 to 107 | 68 to 100 |
+| 100,000 books, 50 on a shelf | 30 | 0.6 to 20 | 1 to 53 | 5 to 8 | 7 to 10 |
+| 100,000 books, 50 on a shelf | 1,000 | 70 to 216 | 46 to 161 | 102 to 287 | 107 to 226 |
+| 100,000 books on one shelf | 30 | 0.6 to 141 | 2 to 397 | 3 to 416 | 5 to 781 |
+| 100,000 books on one shelf | 1,000 | 40 to 291 | 34 to 507 | 110 to 856 | 98 to 1,022 |
 
 The high ends have deletions: a deletion compares the whole list that it leaves.
 
@@ -224,4 +224,19 @@ reads a container that nobody touched in two cases only. After a move it reads a
 an element names what is inside. And for an element with another key, the list that holds it. Both ways of choosing gave the same questions and the same edits in 826,811 merges of small models and in
 the live-model and torture tests. `WhatContainsAnEditedElementTest` holds the two cases, which those models are too shallow to reach.
 
-**Not done:** removing the merge of edits, which waits for the list above. One of its passes is gone: `stripRedundantDeletes`, which another had come to cover. Speed in the browser was not measured.
+In the browser (Chromium 158, a worker, `applyIncoming` with its JSON; medians of three to seven, but 1.10.0 and 1.11.0 on one shelf ran once):
+
+| model | edits on each side | 1.10.0: edits | 1.11.0: versions | versions now |
+| --- | --- | --- | --- | --- |
+| 2,000 books, 50 on a shelf | 30 | 6 to 13 | 37 to 52 | 12 to 27 |
+| 2,000 books, 50 on a shelf | 1,000 | 501 to 1,054 | 1,524 to 1,554 | 334 to 401 |
+| 100,000 books, 50 on a shelf | 30 | 5 to 150 | 366 to 1,061 | 18 to 446 |
+| 100,000 books, 50 on a shelf | 1,000 | 775 to 2,057 | 2,612 to 3,718 | 654 to 2,016 |
+| 100,000 books on one shelf | 30 | 10 to 3,511 | 3,183 to 6,673 | 31 to 6,475 |
+| 100,000 books on one shelf | 1,000 | 973 to 6,531 | 4,348 to 122,381 | 694 to 9,381 |
+
+The two minutes were a search of the whole list for each of its members. Four steps of 1.11.0 did that: finding where an element goes back into a list, writing a list's
+new values and its order, asking for a link or a value of an element, and collecting the edits of each question. A touched element with 4,000 links took over 2.7 s in Java.
+All four now look a position up. The old and the new code gave the same model, questions and edits in 800,000 random merges, and `AMergeOfLongListsTest` merges lists of 100,000.
+
+**Not done:** removing the merge of edits, which waits for the list above. One of its passes is gone: `stripRedundantDeletes`, which another had come to cover.

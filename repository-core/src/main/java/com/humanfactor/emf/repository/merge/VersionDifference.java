@@ -43,6 +43,9 @@ final class VersionDifference {
     private final Project wanted;
     private final StructureFacts facts;
     private final List<AbstractOperation> operations = new ArrayList<>();
+    /** While elements are put in place: what of the wanted is in each list, and where each element is to be in it. */
+    private final Map<At, Set<ModelElementId>> present = new HashMap<>();
+    private final Map<At, Map<ModelElementId, Integer>> positions = new HashMap<>();
 
     private VersionDifference(Project from, Project wanted, StructureFacts facts) {
         this.now = new OverlayProject(from);
@@ -166,6 +169,7 @@ final class VersionDifference {
             } else {
                 add(new MultiReferenceOperation(to.container(), to.feature(), true, index, List.of(id)));
             }
+            present.get(to).add(id);
             have.put(id, to);
         }
     }
@@ -204,17 +208,38 @@ final class VersionDifference {
 
     /** After the nearest element before it that is there already. */
     private int indexIn(At to, ModelElementId id) {
-        List<ModelElementId> have = now.elementForReading(to.container()).allReferences()
-                .getOrDefault(to.feature(), List.of());
-        int index = 0;
-        for (ModelElementId each : wanted.elementForReading(to.container()).allReferences().get(to.feature())) {
-            if (each.equals(id)) {
-                break;
+        List<ModelElementId> have = referencesNow(to.container(), to.feature());
+        List<ModelElementId> want = wanted.elementForReading(to.container()).allReferences().get(to.feature());
+        Set<ModelElementId> there = present.computeIfAbsent(to, list -> new HashSet<>(have));
+        for (int i = positions.computeIfAbsent(to, list -> firstIndexes(want)).get(id) - 1; i >= 0; i--) {
+            if (there.contains(want.get(i))) {
+                return have.indexOf(want.get(i)) + 1;
             }
-            int at = have.indexOf(each);
-            index = at < 0 ? index : at + 1;
         }
-        return index;
+        return 0;
+    }
+
+    private static <T> Map<T, Integer> firstIndexes(List<T> values) {
+        Map<T, Integer> indexes = new HashMap<>();
+        for (int i = values.size() - 1; i >= 0; i--) {
+            indexes.put(values.get(i), i);
+        }
+        return indexes;
+    }
+
+    private static <T> Map<T, Integer> counts(List<T> values) {
+        Map<T, Integer> counts = new HashMap<>();
+        values.forEach(value -> counts.merge(value, 1, Integer::sum));
+        return counts;
+    }
+
+    /** Takes one of these values out of {@code counts}; false if none is left. */
+    private static <T> boolean takeOne(Map<T, Integer> counts, T value) {
+        int left = counts.getOrDefault(value, 0);
+        if (left > 0) {
+            counts.put(value, left - 1);
+        }
+        return left > 0;
     }
 
     // --- links and deletions ----------------------------------------------------
@@ -233,17 +258,18 @@ final class VersionDifference {
             if (contains(role)) {
                 continue;
             }
-            List<ModelElementId> left = new ArrayList<>(want.allReferences().getOrDefault(f, List.of()));
+            List<ModelElementId> targets = want.allReferences().getOrDefault(f, List.of());
             List<ModelElementId> held = have.allReferences().getOrDefault(f, List.of());
             if (isSingle(have.type(), f, role)) {
-                if (!held.isEmpty() && left.isEmpty()) {
+                if (!held.isEmpty() && targets.isEmpty()) {
                     add(new SingleReferenceOperation(id, f, isPair(have, f), facts.opposite(have.type(), f), held.get(0),
                             null));
                 }
                 continue;
             }
+            Map<ModelElementId, Integer> left = counts(targets);
             for (int i = 0, at = 0; i < held.size(); i++) {
-                if (left.remove(held.get(i))) {
+                if (takeOne(left, held.get(i))) {
                     at++;
                 } else {
                     add(new MultiReferenceOperation(id, f, isPair(have, f), facts.opposite(have.type(), f), false, at,
@@ -257,9 +283,9 @@ final class VersionDifference {
             }
         }));
         have.allFeatureMaps().forEach((f, held) -> {
-            List<FeatureMapEntry> left = new ArrayList<>(want.allFeatureMaps().getOrDefault(f, List.of()));
+            Map<FeatureMapEntry, Integer> left = counts(want.allFeatureMaps().getOrDefault(f, List.of()));
             for (int i = 0, at = 0; i < held.size(); i++) {
-                if (left.remove(held.get(i))) {
+                if (takeOne(left, held.get(i))) {
                     at++;
                 } else {
                     add(new FeatureMapOperation(id, f, false, at, held.get(i)));
@@ -339,10 +365,10 @@ final class VersionDifference {
             }
         }
         for (String f : features(have.allMultiAttributes(), want.allMultiAttributes())) {
-            List<Object> left = new ArrayList<>(want.allMultiAttributes().getOrDefault(f, List.of()));
+            Map<Object, Integer> left = counts(want.allMultiAttributes().getOrDefault(f, List.of()));
             List<Object> held = have.allMultiAttributes().getOrDefault(f, List.of());
             for (int i = 0, at = 0; i < held.size(); i++) {
-                if (left.remove(held.get(i))) {
+                if (takeOne(left, held.get(i))) {
                     at++;
                 } else {
                     add(new MultiAttributeOperation(id, f, false, at, list(held.get(i))));
@@ -363,17 +389,18 @@ final class VersionDifference {
         AbstractOperation of(int index, T value);
     }
 
+    /** Adds what is missing, each after the last value before it that was there. */
     private <T> void insert(List<T> want, List<T> have, Insertion<T> insertion) {
-        List<T> held = new ArrayList<>(have);
-        List<T> unmatched = new ArrayList<>(have);
-        int next = 0;
+        Map<T, Integer> indexes = firstIndexes(have);
+        Map<T, Integer> unmatched = counts(have);
+        int passed = 0;
+        int added = 0;
         for (T value : want) {
-            if (unmatched.remove(value)) {
-                next = Math.max(next, held.indexOf(value) + 1);
+            if (takeOne(unmatched, value)) {
+                passed = Math.max(passed, indexes.get(value) + 1);
             } else {
-                add(insertion.of(next, value));
-                held.add(next, value);
-                next++;
+                add(insertion.of(passed + added, value));
+                added++;
             }
         }
     }
@@ -445,7 +472,7 @@ final class VersionDifference {
 
     private <T> void move(List<T> want, List<T> have, Move<T> move) {
         List<T> held = new ArrayList<>(have);
-        for (int i = 0; i < want.size() && !held.equals(want); i++) {
+        for (int i = 0; i < want.size(); i++) {
             while (!same(held.get(i), want.get(i))) {
                 int from = i;
                 int to = i;
