@@ -50534,3 +50534,18 @@ deliberate mistakes in the new code each made that comparison differ. A seventh 
 never ends. Ids are unique, so it takes a commit whose answer was lost and a further move. 1.11.0 has it as well.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 84 ledger entries ago.
+
+## 2026-12-31 — A merge ends where both sides have a new element
+
+The case the entry above left open. My commit reaches the server and its answer does not reach me, so what I made is in theirs too. I had made a shelf with a room in it, and since then
+put the shelf in the room. If theirs wins the room's place, the shelf is in the room and the room in the shelf. 1.11.0 left that loop in the model and ran out of memory writing the edits.
+
+**Two causes.** A loop is broken by asking about the moves in it, and an element the base lacks was not counted as moved. And undoing a change to such an element had no
+effect: its value was still theirs. The same hole left two elements in a place for one. Now the merge asks, and an undone change is undone.
+`VersionDifference` also ends on a loop, in case a model had one before.
+
+**The exhaustive test had left these cases out**, as an id is given once. It now takes them, 359,352 in an ordinary run, and holds them to less: the result is a sound model, keeps what both have, and the
+edits lead to it. On the old code it finds the two in one place. `BothSidesHaveANewElementTest` holds the loop. In 80,000 random merges with such elements the old code made 39 loops and the new none;
+in 800,000 without them the two say the same.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 85 ledger entries ago.

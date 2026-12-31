@@ -192,8 +192,9 @@ final class VersionDifference {
         Set<ModelElementId> ordered = new LinkedHashSet<>();
         for (ModelElementId id : kept) {
             List<ModelElementId> path = new ArrayList<>();
+            Set<ModelElementId> onPath = new HashSet<>(); // a model that was unsound before may hold a loop
             ModelElementId at = id;
-            while (at != null && !ordered.contains(at)) {
+            while (at != null && !ordered.contains(at) && onPath.add(at)) {
                 path.add(at);
                 at = want.get(at) == null ? null : want.get(at).container();
             }

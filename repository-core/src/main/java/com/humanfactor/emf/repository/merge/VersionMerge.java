@@ -637,7 +637,8 @@ final class VersionMerge {
             return theirs.value(slot);
         }
         if (!base.has(slot.element())) {
-            return theirs.value(slot); // both have it, as after a commit whose answer was lost
+            // Both have it, as after a commit whose answer was lost.
+            return revoked.contains(new Change(Side.THEIRS, slot)) ? null : theirs.value(slot);
         }
         ModelElement last = lastSeen(slot);
         return last != null ? valueIn(last, slot, lastSeenMembers) : base.value(slot);
@@ -824,7 +825,7 @@ final class VersionMerge {
         sorted.sort((a, b) -> a.value().compareTo(b.value())); // whatever order the versions list their elements in
         List<Change> moves = new ArrayList<>();
         for (ModelElementId id : sorted) {
-            if (base.has(id)) {
+            if (!createdBy(Side.MINE, id) && !createdBy(Side.THEIRS, id)) {
                 moves.addAll(standing(new Slot(What.PLACE, id, null, null)));
             }
         }
