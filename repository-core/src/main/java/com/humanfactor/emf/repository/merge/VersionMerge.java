@@ -113,8 +113,13 @@ final class VersionMerge {
     private final Version theirs;
     /** Each side's deleted elements as they were when it deleted them. */
     private final Map<Side, Map<ModelElementId, ModelElement>> lastSeen;
+    private final Map<Place, Set<Object>> lastSeenMembers = new HashMap<>();
 
     private final Map<Change, Change> joined = new LinkedHashMap<>();
+    /** The changes of each joined set, under the one that stands for it, in any order. */
+    private final Map<Change, List<Change>> groups = new HashMap<>();
+    /** Where each change is in {@link #joined}. */
+    private final Map<Change, Integer> listed = new HashMap<>();
     private final Map<Change, Side> decided = new HashMap<>();
     /** Changes that hold for no side: undoing them was the only way left to a sound result. */
     private final Set<Change> revoked = new HashSet<>();
@@ -166,6 +171,7 @@ final class VersionMerge {
     private final class Version {
         final Map<ModelElementId, ModelElement> elements = new LinkedHashMap<>();
         final Map<ModelElementId, Place> places = new HashMap<>();
+        final Map<Place, Set<Object>> memberSets = new HashMap<>();
 
         Version(Project project) {
             for (ModelElementId id : project.elementIds()) {
@@ -213,17 +219,19 @@ final class VersionMerge {
             return switch (slot.what()) {
                 case EXISTS -> has(slot.element());
                 case PLACE -> place(slot.element());
-                default -> has(slot.element()) ? valueIn(elements.get(slot.element()), slot) : null;
+                default -> has(slot.element()) ? valueIn(elements.get(slot.element()), slot, memberSets) : null;
             };
         }
     }
 
-    private static Object valueIn(ModelElement element, Slot slot) {
+    /** What a slot holds in {@code element}; {@code known} keeps the members of its lists, asked for one at a time. */
+    private static Object valueIn(ModelElement element, Slot slot, Map<Place, Set<Object>> known) {
         return switch (slot.what()) {
             case ATTRIBUTE -> element.attributes().get(slot.feature());
             case ONE -> first(element.allReferences().get(slot.feature()));
             case ENTRY -> element.allMaps().getOrDefault(slot.feature(), Map.of()).get(slot.member());
-            case VALUE, MEMBER -> membersOf(element, slot.feature()).contains(slot.member()) ? Boolean.TRUE : null;
+            case VALUE, MEMBER -> known.computeIfAbsent(new Place(slot.element(), slot.feature()),
+                    list -> new HashSet<>(membersOf(element, slot.feature()))).contains(slot.member()) ? Boolean.TRUE : null;
             default -> throw new IllegalArgumentException(slot.toString());
         };
     }
@@ -323,6 +331,8 @@ final class VersionMerge {
     private void add(Side side, Slot slot) {
         Change change = new Change(side, slot);
         joined.put(change, change);
+        groups.put(change, new ArrayList<>(List.of(change)));
+        listed.put(change, listed.size());
     }
 
     private boolean isExclusive(Slot slot) {
@@ -451,6 +461,15 @@ final class VersionMerge {
         Change second = find(other);
         if (!first.equals(second)) {
             joined.put(second, first);
+            List<Change> larger = groups.get(first);
+            List<Change> smaller = groups.remove(second);
+            if (larger.size() < smaller.size()) {
+                List<Change> swapped = larger;
+                larger = smaller;
+                smaller = swapped;
+            }
+            larger.addAll(smaller);
+            groups.put(first, larger);
             Side winner = decided.remove(second);
             if (winner != null) {
                 decided.put(first, winner);
@@ -473,10 +492,10 @@ final class VersionMerge {
     private Side ask(Change set, Set<Change> against) {
         Set<Slot> my = new LinkedHashSet<>();
         Set<Slot> their = new LinkedHashSet<>();
-        for (Change each : new ArrayList<>(joined.keySet())) {
-            if (find(each).equals(set)) {
-                (each.side() == Side.MINE ? my : their).add(each.slot());
-            }
+        List<Change> group = groups.get(set);
+        group.sort((a, b) -> listed.get(a) - listed.get(b));
+        for (Change each : group) {
+            (each.side() == Side.MINE ? my : their).add(each.slot());
         }
         for (Change each : against) {
             (each.side() == Side.MINE ? my : their).add(each.slot());
@@ -621,7 +640,7 @@ final class VersionMerge {
             return theirs.value(slot); // both have it, as after a commit whose answer was lost
         }
         ModelElement last = lastSeen(slot);
-        return last != null ? valueIn(last, slot) : base.value(slot);
+        return last != null ? valueIn(last, slot, lastSeenMembers) : base.value(slot);
     }
 
     /**

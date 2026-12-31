@@ -50515,3 +50515,22 @@ shelf again. `ALiveModelKnowsWhatContainsAnElementTest` holds the live answer to
 **Still slower than the merge of edits:** deleting from one list of 100,000, at 0.6 to 1.1 s against 0.4 to 0.6.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 83 ledger entries ago.
+
+## 2026-12-31 — A merge of versions no longer searches a list for each of its members
+
+Measured in Chromium, where it had not been: 1,000 edits on each side, 100 of them deletions, in a list of 100,000 took 122 s in 1.11.0, against 6.5 for 1.10.0's merge of
+edits. It takes 9.4 now. 744 books edited by both sides took 5.5 s, and take 0.6. The tables are in §9 of `merging-states-instead-of-edits.md`.
+
+**Java had it too, and the tables there did not show it.** Keeping one deleted book near the end of a list of 50,000 took 4.2 s. The clashing deletions of the measured scenario
+happened to fall near the start of the list, and no measured element had a long list of links or values: one with 4,000 took over 2.7 s. Measured shapes are now one long list of each kind,
+touched near its end.
+
+**No result changed.** `VersionMerge` and `VersionDifference` of both builds gave the same model, questions, answers and edits in 800,000 random merges with 254,691 questions. Six
+deliberate mistakes in the new code each made that comparison differ. A seventh did not: the line it broke could never matter, and is gone.
+
+**Tests.** `AMergeOfLongListsTest`: four of its five time out on the old code. The fifth, a move, checks only the result.
+
+**Found and not fixed:** when both sides create an element of the same id, each inside something the other nests the other way round, the merged model has a loop and writing its edits
+never ends. Ids are unique, so it takes a commit whose answer was lost and a further move. 1.11.0 has it as well.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 84 ledger entries ago.
