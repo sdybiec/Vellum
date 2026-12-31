@@ -50549,3 +50549,16 @@ edits lead to it. On the old code it finds the two in one place. `BothSidesHaveA
 in 800,000 without them the two say the same.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 85 ledger entries ago.
+
+## 2026-12-31 — Vellum 1.12.0 prepared: faster merges, and one that never ended
+
+`mvn -Pbump -Dnewversion=1.12.0 validate` moved every stated version from 1.11.0 to 1.12.0, and
+`java tools/ReleaseGate.java --tag v1.12.0` agrees.
+
+**A minor, though it reads like a patch**: `Project.containersOf` is new in the published API, with a default. Nothing was removed, and the database does not change.
+It carries PRs #123 to #125, one day after 1.11.0, because that version can run out of memory in a merge and takes two minutes over a large one in the browser.
+
+**Checked before the release**, beside CI and the rehearsal: Bindery's full build, and Regatta Workbench's shared-regatta and timing tests,
+against this version installed locally. The release does not start unless both pass. No local sweep ran on this commit; it changes version strings only.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 86 ledger entries ago.
