@@ -667,8 +667,8 @@ same six-point structural contract (identity, type, features, containment, order
 - **[several-models-in-a-live-workspace.md](several-models-in-a-live-workspace.md)** — *Several models in a live
   workspace.* (**partly built**) What an application needs to open a project with folders through `EmfWorkspace`: one live resource
   for each model, several metamodels in one project, and classes of one name in two of them. Built so far: two users can
-  each start a project's tree, names that clash after a merge can be settled, and a project whose models share one
-  metamodel opens with a live resource and undo for each.
+  each start a project's tree, names that clash after a merge can be settled, and a project opens with a live resource and
+  undo for each model, of one metamodel or several, though not yet in the browser.
 - **[partition-scoped-reads.md](partition-scoped-reads.md)** — (**partly built**) §14.4 against the build: written as the ask when no
   read reached a partition, it now records all four steps as built — addressable membership (FORMAT_5), a server
   read that answers one partition, a transport verb and client API, and proxies in the EMF mapper — and the

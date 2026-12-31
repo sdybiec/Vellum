@@ -20,6 +20,7 @@ import com.humanfactor.emf.repository.server.lock.LockStore;
 import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.drift.ProjectDigest;
 import com.humanfactor.emf.repository.change.LogMessage;
+import com.humanfactor.emf.repository.model.MetamodelsInUse;
 import com.humanfactor.emf.repository.model.Project;
 import com.humanfactor.emf.repository.model.settings.Settings;
 import com.humanfactor.emf.repository.model.settings.SettingsInvariants;
@@ -66,6 +67,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -843,7 +846,9 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
                         // a half-million-element library was about 1.2 GB of transient heap per commit. See
                         // VersioningEngine.elementIdsAt for why an index can answer this exactly.
                         validator.validate(engine.elementIdsAt(projectId, expectedBase), cp);
-                        schema = conformanceValidator(projectId);
+                        Set<String> mentioned = governedByArtifact(projectId)
+                                ? metamodelsAfter(projectId, expectedBase, cp) : Set.of();
+                        schema = conformanceValidator(projectId, mentioned);
                         // Refused on every governed project, whatever its policy: unlike other violations, a write
                         // to a feature the class does not store makes replicas disagree, not just head wrong.
                         refuseUnstoredFeatureWrites(schema, cp, projectId, branchName, expectedBase);
@@ -877,7 +882,7 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
                             // validate it now; otherwise (no watermark, a different artifact, a different
                             // validator, a branch nobody validated) validate fully — which also catches a
                             // non-conformant shared base and thereby establishes the invariant.
-                            proof = conformanceProof(projectId, schema.get());
+                            proof = conformanceProof(projectId, schema.get(), mentioned);
                             baseConformant = provenConformant(projectId, expectedBase, proof);
                             if (posture == ConformancePosture.REJECT) {
                                 tolerated = enforceConformance(schema.get(), resulting, cp, projectId, branchName,
@@ -991,8 +996,10 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
      * The conformance validator governing {@code projectId}: the explicit {@link ConformanceRegistry} entry if any,
      * else one reconstructed from the project's stored metamodel artifact via the {@link ConformanceValidatorFactory}
      * (cached per metamodel id). Empty when the project is not schema-governed.
+     *
+     * @param mentioned the metamodels the state to judge mentions; those in the server's catalogue are judged as well
      */
-    private Optional<ModelValidator> conformanceValidator(String projectId) {
+    private Optional<ModelValidator> conformanceValidator(String projectId, Set<String> mentioned) {
         Optional<ModelValidator> explicit = conformance.validatorFor(projectId);
         if (explicit.isPresent()) {
             return explicit;
@@ -1000,10 +1007,51 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
         if (conformanceFactory == ConformanceValidatorFactory.NONE) {
             return Optional.empty();
         }
+        Map<String, String> further = catalogued(projectId, mentioned);
         return engine.provider().metamodel(projectId).flatMap(metamodelId ->
-                artifactValidators.computeIfAbsent(metamodelId, id ->
-                        engine.provider().metamodelContent(projectId)
-                                .flatMap(bytes -> conformanceFactory.create(id, bytes))));
+                artifactValidators.computeIfAbsent(metamodelId + inKey(further), key ->
+                        engine.provider().metamodelContent(projectId).flatMap(bytes -> {
+                            if (further.isEmpty()) {
+                                return conformanceFactory.create(metamodelId, bytes);
+                            }
+                            Map<String, byte[]> definitions = new TreeMap<>();
+                            further.keySet().forEach(id -> engine.provider().catalogMetamodel(id)
+                                    .ifPresent(ecore -> definitions.put(id, ecore)));
+                            return conformanceFactory.create(metamodelId, bytes, definitions);
+                        })));
+    }
+
+    /** Whether the project's schema comes from its stored metamodel, so that further metamodels have a part in it. */
+    private boolean governedByArtifact(String projectId) {
+        return conformanceFactory != ConformanceValidatorFactory.NONE && conformance.validatorFor(projectId).isEmpty()
+                && engine.provider().metamodel(projectId).isPresent();
+    }
+
+    private Set<String> metamodelsAfter(String projectId, VersionId base, ChangePackage cp) {
+        Set<String> mentioned = new TreeSet<>(engine.metamodelsMentionedAt(projectId, base));
+        mentioned.addAll(MetamodelsInUse.mentionedIn(cp.operations()));
+        return mentioned;
+    }
+
+    /** Those of {@code mentioned} the catalogue has, but for the project's own, each with its definition's hash. */
+    private Map<String, String> catalogued(String projectId, Set<String> mentioned) {
+        if (mentioned.isEmpty()) {
+            return Map.of();
+        }
+        String recorded = engine.provider().metamodel(projectId).orElse(null);
+        Map<String, String> known = new TreeMap<>();
+        for (String id : mentioned) {
+            if (!id.equals(recorded)) {
+                engine.provider().catalogMetamodelHash(id).ifPresent(hash -> known.put(id, hash));
+            }
+        }
+        return known;
+    }
+
+    private static String inKey(Map<String, String> further) {
+        StringBuilder key = new StringBuilder();
+        further.forEach((id, hash) -> key.append('|').append(id).append('@').append(hash));
+        return key.toString();
     }
 
     /**
@@ -1026,11 +1074,12 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
      * parts simply stay empty) — which lets a registry-governed project with no artifact at all carry a
      * watermark proven by its validator's provenance alone.
      */
-    private String conformanceProof(String projectId, ModelValidator validator) {
+    private String conformanceProof(String projectId, ModelValidator validator, Set<String> mentioned) {
         String metamodelId = engine.provider().metamodel(projectId).orElse("");
         String artifact = engine.provider().metamodelContent(projectId)
                 .map(RepositoryService::sha256).orElse("");
-        return metamodelId + "|" + artifact + "|" + validator.provenance();
+        return metamodelId + "|" + artifact + "|" + validator.provenance()
+                + (governedByArtifact(projectId) ? inKey(catalogued(projectId, mentioned)) : "");
     }
 
     private static String sha256(byte[] bytes) {
@@ -1271,7 +1320,9 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
      * checked". {@link #dryRunConformance} is that fallback, and it is why both halves of this slice exist.
      */
     public Optional<ConformanceSchema> conformanceSchemaOf(String projectId) {
-        return conformanceValidator(projectId).flatMap(RepositoryService::describe);
+        Set<String> mentioned = governedByArtifact(projectId)
+                ? engine.metamodelsMentionedAt(projectId, headOf(projectId, Branch.DEFAULT)) : Set.of();
+        return conformanceValidator(projectId, mentioned).flatMap(RepositoryService::describe);
     }
 
     /**
@@ -1322,7 +1373,8 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
                                                ChangePackage changePackage, String owner) {
         Objects.requireNonNull(expectedBase, "expectedBase");
         Objects.requireNonNull(changePackage, "changePackage");
-        Optional<ModelValidator> schema = conformanceValidator(projectId);
+        Optional<ModelValidator> schema = conformanceValidator(projectId, governedByArtifact(projectId)
+                ? metamodelsAfter(projectId, expectedBase, changePackage) : Set.of());
         if (schema.isEmpty()) {
             return ConformanceDryRun.UNGOVERNED;
         }
@@ -1402,8 +1454,7 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
      */
     private void examineConformance(String projectId, String branchName, VersionId versionId,
                                     WriterIdentity writer) {
-        Optional<ModelValidator> schema = conformanceValidator(projectId);
-        if (schema.isEmpty()) {
+        if (conformanceValidator(projectId, Set.of()).isEmpty()) {
             return; // governance was withdrawn between the commit and the examination
         }
         Version version;
@@ -1421,7 +1472,13 @@ public final class RepositoryService implements RepositoryEndpoint, SnapshotSour
                     projectId, versionId.value(), gone);
             return;
         }
-        String proof = conformanceProof(projectId, schema.get());
+        // From the state rather than the engine's index, which follows the head and not the version examined here.
+        Set<String> mentioned = MetamodelsInUse.mentionedIn(state);
+        Optional<ModelValidator> schema = conformanceValidator(projectId, mentioned);
+        if (schema.isEmpty()) {
+            return;
+        }
+        String proof = conformanceProof(projectId, schema.get(), mentioned);
         boolean baseConformant = version.previous() != null
                 && version.changePackage() != null
                 && provenConformant(projectId, version.previous(), proof);

@@ -42,17 +42,28 @@ public final class EmfTypeNames {
 
     /** The names in a project that records {@code metamodel}, for an application that also has {@code further}. */
     public static EmfTypeNames of(EPackage metamodel, List<EPackage> further) {
+        return of(List.of(metamodel), further);
+    }
+
+    /** {@link #of(EPackage, List)}, where the recorded metamodel is stored as several packages. */
+    public static EmfTypeNames of(List<EPackage> metamodel, List<EPackage> further) {
         Map<String, EPackage> own = new LinkedHashMap<>();
-        EmfTypes.reachable(metamodel).forEach(pkg -> own.putIfAbsent(pkg.getNsURI(), pkg));
+        metamodel.forEach(each -> addTo(own, each));
         Map<String, EPackage> others = new LinkedHashMap<>();
-        for (EPackage each : further) {
-            for (EPackage pkg : EmfTypes.reachable(each)) {
-                if (!own.containsKey(pkg.getNsURI())) {
-                    others.putIfAbsent(pkg.getNsURI(), pkg);
-                }
-            }
-        }
+        further.forEach(each -> addTo(others, each));
+        others.keySet().removeAll(own.keySet());
         return others.isEmpty() ? PLAIN : new EmfTypeNames(own, others);
+    }
+
+    private static void addTo(Map<String, EPackage> packages, EPackage metamodel) {
+        for (EPackage reached : EmfTypes.reachable(metamodel)) {
+            addWithin(packages, reached);
+        }
+    }
+
+    private static void addWithin(Map<String, EPackage> packages, EPackage pkg) {
+        packages.putIfAbsent(pkg.getNsURI(), pkg);
+        pkg.getESubpackages().forEach(sub -> addWithin(packages, sub));
     }
 
     /** The names used in {@code resourceSet}; plain for {@code null} and for one that was told of no further metamodel. */
@@ -91,7 +102,7 @@ public final class EmfTypeNames {
         return new ArrayList<>(further.values());
     }
 
-    boolean isFurther(EPackage pkg) {
+    public boolean isFurther(EPackage pkg) {
         return further.containsKey(pkg.getNsURI());
     }
 

@@ -5,6 +5,7 @@ import com.humanfactor.emf.repository.client.SyncResults.CommitResult;
 import com.humanfactor.emf.repository.client.SyncResults.UpdateResult;
 import com.humanfactor.emf.repository.client.workspace.directory.DirectoryCollisionException;
 import com.humanfactor.emf.repository.client.workspace.directory.FolderDeletePolicy;
+import com.humanfactor.emf.repository.clientkit.emf.EmfMetamodels;
 import com.humanfactor.emf.repository.clientkit.emf.CommandStackChangeRecorder;
 import com.humanfactor.emf.repository.clientkit.emf.EmfConflict;
 import com.humanfactor.emf.repository.clientkit.emf.VellumCommandStack;
@@ -70,6 +71,7 @@ class AProjectOpensAsSeveralLiveModelsTest {
     Path dir;
 
     private EPackage metamodel;
+    private boolean refusing; // whether the server holds every commit to the metamodels
     private EPackage[] further = {}; // the metamodels each workspace has beside it
     private RepositoryService service;
     private int names;
@@ -458,6 +460,27 @@ class AProjectOpensAsSeveralLiveModelsTest {
         assertFalse(ada.dirty());
     }
 
+    /** Ben's application was built before films: he is told so, and his copy is as it was. */
+    @Test void aUserWhoLacksTheSecondMetamodelKeepsWhatTheyHaveOpen() {
+        EPackage films = films();
+        twoModels();
+        further = new EPackage[0];
+        EmfWorkspaceProject ben = workspace("ben").checkout(PROJECT, metamodel);
+        set(books(model(ben, "music")).get(0), "title", "mine");
+        further = new EPackage[] {films};
+        EmfWorkspaceProject ada = workspace("ada").checkout(PROJECT, metamodel);
+        ada.createModel("", "film", shelf("film"), id("film-shelf"), films);
+        ada.push("a film");
+
+        Map<String, Object> before = state(ben);
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, () -> ben.update());
+        assertTrue(refused.getMessage().contains("http://example.org/films"), refused.getMessage());
+        assertEquals(before, state(ben));
+        assertEquals("mine", get(books(model(ben, "music")).get(0), "title"));
+        assertTrue(ben.dirty());
+        assertEquals(List.of("art/painting", "music"), paths(ben));
+    }
+
     /** Two clients edit at random and take turns to sync; every client and a fresh checkout hold the same project. */
     @Test void clientsThatEditAtRandomConverge() {
         editAtRandomAndConverge();
@@ -469,9 +492,17 @@ class AProjectOpensAsSeveralLiveModelsTest {
         editAtRandomAndConverge();
     }
 
+    /** And with a server that refuses a commit either metamodel does not allow: no honest client makes one. */
+    @Test void aServerThatChecksBothMetamodelsRefusesNoneOfThoseCommits() {
+        films();
+        refusing = true;
+        editAtRandomAndConverge();
+    }
+
     private void editAtRandomAndConverge() {
         for (int seed = 0; seed < 200; seed++) {
-            service = new RepositoryService(new InMemoryPersistenceProvider());
+            service = refusing ? com.humanfactor.emf.repository.it.integrity.GovernedServers.rejecting()
+                    : new RepositoryService(new InMemoryPersistenceProvider());
             twoModels();
             Map<Resource, VellumCommandStack> stacks = new HashMap<>();
             Random random = new Random(seed);
@@ -544,6 +575,7 @@ class AProjectOpensAsSeveralLiveModelsTest {
                     stack.execute(command(client, () -> {
                         cites(book).clear();
                         many(book, "citedBy").clear();
+                        releaseFilmsOf(client, List.of(book));
                         many(one.root(), "books").remove(book);
                     }));
                 }
@@ -558,6 +590,7 @@ class AProjectOpensAsSeveralLiveModelsTest {
                             cites(each).clear();
                             many(each, "citedBy").clear();
                         }
+                        releaseFilmsOf(client, books);
                     }));
                     client.deleteModel(one);
                 }
@@ -569,6 +602,14 @@ class AProjectOpensAsSeveralLiveModelsTest {
             }
         }
         wellFormed(client, at);
+    }
+
+    private void releaseFilmsOf(EmfWorkspaceProject client, List<EObject> deleted) {
+        for (EmfWorkspaceModel each : client.models()) {
+            if (each.root() != null && of(each) != metamodel) {
+                books(each).forEach(film -> many(film, "basedOn").removeAll(deleted));
+            }
+        }
     }
 
     private static EPackage of(EmfWorkspaceModel model) {
@@ -614,6 +655,12 @@ class AProjectOpensAsSeveralLiveModelsTest {
     /** {@code music} and {@code art/painting}, committed by Ada. */
     private EmfWorkspaceProject twoModels() {
         EmfWorkspaceProject ada = workspace("ada").share(PROJECT, new InMemoryProject(), metamodel, "empty");
+        if (refusing) {
+            service.uploadMetamodel(PROJECT, EmfMetamodels.toEcoreBundle(metamodel));
+            for (EPackage each : further) {
+                service.putCatalogMetamodel(each.getNsURI(), EmfMetamodels.toEcoreBundle(each));
+            }
+        }
         ada.directory().createFolder("", "art");
         ada.createModel("", "music", shelf("music"), id("music-shelf"));
         ada.createModel("art", "painting", shelf("painting"), id("painting-shelf"));

@@ -9,7 +9,9 @@ import org.eclipse.emf.ecore.EPackage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -70,8 +72,23 @@ public final class EcoreConformance implements ConformanceValidatorFactory {
 
     @Override
     public Optional<ModelValidator> create(String metamodelId, byte[] artifact) {
+        return create(metamodelId, artifact, Map.of());
+    }
+
+    /** A further metamodel that cannot be read is logged and left out: its elements are then of an unknown type. */
+    @Override
+    public Optional<ModelValidator> create(String metamodelId, byte[] artifact, Map<String, byte[]> further) {
+        List<EPackage> others = new ArrayList<>();
+        further.forEach((id, ecore) -> {
+            try {
+                others.addAll(EmfMetamodels.fromEcore(ecore));
+            } catch (RuntimeException notEcore) {
+                LOG.warn("the catalogue's metamodel '{}' is not a readable .ecore, so a project under '{}' cannot have "
+                        + "its elements checked", id, metamodelId, notEcore);
+            }
+        });
         try {
-            return Optional.of(validatorFor(metamodelId, artifact));
+            return Optional.of(validatorFor(metamodelId, artifact, others));
         } catch (RuntimeException notEcore) {
             // Not ours, or ours and broken — and from here those are the same answer. See the class comment:
             // this is logged because the alternative is a deployment that believes it is governed and is not.
@@ -90,11 +107,15 @@ public final class EcoreConformance implements ConformanceValidatorFactory {
      *     one {@code EPackage}
      */
     public EcoreModelValidator validatorFor(String metamodelId, byte[] artifact) {
+        return validatorFor(metamodelId, artifact, List.of());
+    }
+
+    private static EcoreModelValidator validatorFor(String metamodelId, byte[] artifact, List<EPackage> further) {
         if (artifact == null || artifact.length == 0) {
             throw new IllegalArgumentException("no metamodel artifact stored for '" + metamodelId + "'");
         }
         List<EPackage> packages = EmfMetamodels.fromEcore(artifact);
-        EcoreModelValidator validator = new EcoreModelValidator(metamodelId, packages);
+        EcoreModelValidator validator = new EcoreModelValidator(metamodelId, packages, further);
         if (validator.knownTypes().isEmpty()) {
             // An .ecore that parsed and declares no class at all cannot govern anything, and a validator that
             // reports every element unknown-type would refuse every commit. That is a bad artifact, not a bad

@@ -2,6 +2,7 @@ package com.humanfactor.emf.repository.validation;
 
 import com.humanfactor.emf.repository.validate.ModelValidator;
 
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -25,6 +26,17 @@ public interface ConformanceValidatorFactory {
      * when this factory does not handle those bytes.
      */
     Optional<ModelValidator> create(String metamodelId, byte[] artifact);
+
+    /**
+     * {@link #create(String, byte[])} for a project that also has models of the {@code further} metamodels, whose classes
+     * it names qualified ({@link com.humanfactor.emf.repository.model.TypeNames}). The default knows nothing of them, so
+     * its validator reports their elements as being of an unknown type.
+     *
+     * @param further the server catalogue's definition of each, by metamodel id; never empty
+     */
+    default Optional<ModelValidator> create(String metamodelId, byte[] artifact, Map<String, byte[]> further) {
+        return create(metamodelId, artifact);
+    }
 
     /** Builds nothing — the default, leaving conformance to an explicit {@link ConformanceRegistry} (if any). */
     ConformanceValidatorFactory NONE = (metamodelId, artifact) -> Optional.empty();

@@ -123,10 +123,15 @@ public final class EmfProject implements Project {
         return resource == candidate || models.contains(candidate);
     }
 
-    /** What this project calls the classes of its objects. */
+    /** What this project calls the classes of its objects. Kept, because {@code type()} asks for every element. */
     EmfTypeNames typeNames() {
-        return EmfTypeNames.in(resource);
+        if (typeNames == null) {
+            typeNames = EmfTypeNames.in(resource);
+        }
+        return typeNames;
     }
+
+    private EmfTypeNames typeNames;
 
     // ---- several models, each in a resource of its own ---------------------------
 

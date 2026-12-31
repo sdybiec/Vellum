@@ -13,10 +13,13 @@ import com.humanfactor.emf.repository.server.snapshot.SnapshotPolicy;
 import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.change.LogMessage;
 import com.humanfactor.emf.repository.drift.ProjectDigest;
+import com.humanfactor.emf.repository.model.MetamodelsInUse;
 import com.humanfactor.emf.repository.model.ModelElement;
 import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.model.Project;
+import com.humanfactor.emf.repository.model.TypeNames;
 import com.humanfactor.emf.repository.operation.AbstractOperation;
+import com.humanfactor.emf.repository.operation.AttributeOperation;
 import com.humanfactor.emf.repository.operation.CompositeOperation;
 import com.humanfactor.emf.repository.operation.CreateDeleteOperation;
 import com.humanfactor.emf.repository.version.Branch;
@@ -37,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -517,6 +521,25 @@ public final class VersioningEngine {
         return Collections.unmodifiableMap(indexAt(projectId, version).types);
     }
 
+    /**
+     * The metamodels the project mentions at {@code version} ({@link MetamodelsInUse#mentionedIn(Project)}), from the
+     * same index as {@link #elementIdsAt}. It may still hold one whose last element is gone, until the index is built
+     * anew.
+     */
+    public Set<String> metamodelsMentionedAt(String projectId, VersionId version) {
+        return read(projectId, () -> {
+            IdIndex index = indexAt(projectId, version);
+            Set<String> mentioned = new TreeSet<>(index.named.values());
+            for (String type : index.names.keySet()) {
+                String qualifiedBy = TypeNames.metamodelOf(type);
+                if (qualifiedBy != null) {
+                    mentioned.add(qualifiedBy);
+                }
+            }
+            return mentioned;
+        });
+    }
+
     private IdIndex indexAt(String projectId, VersionId version) {
         String incarnation = read(projectId, () -> incarnations.known(projectId));
         IdIndex entry = idIndex.get(projectId);
@@ -527,7 +550,7 @@ public final class VersioningEngine {
         Project resolved = resolve(projectId, version);
         IdIndex built = new IdIndex(version, incarnation);
         for (ModelElementId id : resolved.elementIds()) {
-            built.put(id, resolved.elementForReading(id).type());
+            built.put(resolved.elementForReading(id));
         }
         idIndex.put(projectId, built);
         return built;
@@ -615,10 +638,14 @@ public final class VersioningEngine {
                 for (ModelElement element : cd.elements()) {
                     if (cd.isDelete()) {
                         index.types.remove(element.id());
+                        index.named.remove(element.id());
                     } else {
-                        index.put(element.id(), element.type());
+                        index.put(element);
                     }
                 }
+            } else if (op instanceof AttributeOperation set && MetamodelsInUse.NAMED_BY.equals(set.featureName())
+                    && MetamodelsInUse.MODEL_NODE.equals(index.types.get(set.modelElementId()))) {
+                index.name(set.modelElementId(), set.newValue() instanceof String named ? named : null);
             }
         }
     }
@@ -639,8 +666,21 @@ public final class VersioningEngine {
             this.incarnation = incarnation;
         }
 
-        void put(ModelElementId id, String type) {
-            types.put(id, type == null ? null : names.computeIfAbsent(type, t -> t));
+        /** The metamodel each model's node names. */
+        private final Map<ModelElementId, String> named = new HashMap<>();
+
+        void put(ModelElement element) {
+            String type = element.type();
+            types.put(element.id(), type == null ? null : names.computeIfAbsent(type, t -> t));
+            name(element.id(), MetamodelsInUse.namedBy(element));
+        }
+
+        void name(ModelElementId node, String metamodel) {
+            if (metamodel == null) {
+                named.remove(node);
+            } else {
+                named.put(node, metamodel);
+            }
         }
     }
 

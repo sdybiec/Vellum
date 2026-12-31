@@ -4,6 +4,7 @@ import com.humanfactor.emf.repository.clientkit.emf.EmfEnums;
 import com.humanfactor.emf.repository.clientkit.emf.EmfFeatureMaps;
 import com.humanfactor.emf.repository.clientkit.emf.EmfKeys;
 import com.humanfactor.emf.repository.clientkit.emf.EmfMaps;
+import com.humanfactor.emf.repository.clientkit.emf.EmfTypeNames;
 import com.humanfactor.emf.repository.validate.ConformanceSchema;
 
 import org.eclipse.emf.ecore.EAttribute;
@@ -76,6 +77,12 @@ public final class EcoreSchemas {
 
     /** Projects {@code packages} (and their sub-packages) into a schema keyed by {@code EClass} simple name. */
     public static ConformanceSchema of(String metamodelId, List<EPackage> packages) {
+        return of(metamodelId, packages, List.of());
+    }
+
+    /** {@link #of(String, List)}, with the classes of the {@code further} metamodels under their qualified names. */
+    public static ConformanceSchema of(String metamodelId, List<EPackage> packages, List<EPackage> further) {
+        EmfTypeNames names = EmfTypeNames.of(packages, further);
         ConformanceSchema.Builder schema = new ConformanceSchema.Builder(metamodelId);
         // Two passes are not needed for subtyping -- eAllSuperTypes is resolvable per class -- but a clash has
         // to be detected across packages, which the builder does by name. Declaring nsURIs are tracked here so
@@ -84,7 +91,10 @@ public final class EcoreSchemas {
         Set<String> clashes = new LinkedHashSet<>();
         Map<String, ConformanceSchema.SchemaClass> byName = new LinkedHashMap<>();
         for (EPackage pkg : packages) {
-            project(pkg, byName, declaringNsUri, clashes);
+            project(pkg, names, byName, declaringNsUri, clashes);
+        }
+        for (EPackage pkg : names.further()) {
+            project(pkg, names, byName, declaringNsUri, clashes);
         }
         for (ConformanceSchema.SchemaClass declared : byName.values()) {
             schema.add(declared);
@@ -92,14 +102,14 @@ public final class EcoreSchemas {
         return new ConformanceSchema(metamodelId, byName, clashes);
     }
 
-    private static void project(EPackage pkg, Map<String, ConformanceSchema.SchemaClass> byName,
+    private static void project(EPackage pkg, EmfTypeNames names, Map<String, ConformanceSchema.SchemaClass> byName,
                                 Map<String, String> declaringNsUri, Set<String> clashes) {
         for (EClassifier classifier : pkg.getEClassifiers()) {
             if (classifier instanceof EClass eClass && eClass.getName() != null) {
-                String name = eClass.getName();
+                String name = names.nameOf(eClass);
                 String previous = declaringNsUri.get(name);
                 if (previous == null) {
-                    byName.put(name, classOf(eClass));
+                    byName.put(name, classOf(eClass, names));
                     declaringNsUri.put(name, String.valueOf(pkg.getNsURI()));
                 } else if (!previous.equals(String.valueOf(pkg.getNsURI()))) {
                     // Two packages of one artifact, one simple name: which class an element meant cannot be
@@ -109,16 +119,16 @@ public final class EcoreSchemas {
             }
         }
         for (EPackage sub : pkg.getESubpackages()) {
-            project(sub, byName, declaringNsUri, clashes);
+            project(sub, names, byName, declaringNsUri, clashes);
         }
     }
 
-    private static ConformanceSchema.SchemaClass classOf(EClass eClass) {
+    private static ConformanceSchema.SchemaClass classOf(EClass eClass, EmfTypeNames names) {
         Set<String> conformsTo = new LinkedHashSet<>();
-        conformsTo.add(eClass.getName());
+        conformsTo.add(names.nameOf(eClass));
         for (EClass superType : eClass.getEAllSuperTypes()) {
             if (superType.getName() != null) {
-                conformsTo.add(superType.getName());
+                conformsTo.add(names.nameOf(superType));
             }
         }
         Set<String> declaredNames = new LinkedHashSet<>();
@@ -131,16 +141,16 @@ public final class EcoreSchemas {
             if (feature.isTransient() || EmfFeatureMaps.isFeatureMapMember(feature)) {
                 continue; // not persisted by the mapper: a computed view, or a member the group carries
             }
-            ConformanceSchema.Feature projected = featureOf(eClass, feature);
+            ConformanceSchema.Feature projected = featureOf(eClass, feature, names);
             if (projected != null) {
                 checked.add(projected);
             }
         }
         return new ConformanceSchema.SchemaClass(
-                eClass.getName(), eClass.isAbstract(), conformsTo, declaredNames, checked);
+                names.nameOf(eClass), eClass.isAbstract(), conformsTo, declaredNames, checked);
     }
 
-    private static ConformanceSchema.Feature featureOf(EClass eClass, EStructuralFeature feature) {
+    private static ConformanceSchema.Feature featureOf(EClass eClass, EStructuralFeature feature, EmfTypeNames names) {
         String name = feature.getName();
         int lower = feature.getLowerBound();
         int upper = feature.getUpperBound();
@@ -170,7 +180,7 @@ public final class EcoreSchemas {
             // Null when the artifact did not carry the target's class -- a cross-metamodel href that did not
             // travel. Recorded as absent so the rules skip the type check rather than compare against a proxy,
             // which would pass for everything.
-            String targetName = target == null || target.eIsProxy() ? null : target.getName();
+            String targetName = target == null || target.eIsProxy() ? null : names.nameOf(target);
             // The structural facts commit validation checks (design note metamodel-aware-merging.md, step 1). An
             // opposite is recorded for a cross-reference pair only: a containment's opposite is its container end,
             // which the neutral model does not store.

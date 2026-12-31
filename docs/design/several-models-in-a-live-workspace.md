@@ -1,6 +1,6 @@
 # Design note — Several models in a live workspace
 
-**Status:** **partly built**: sections 2 and 3 are built; section 4 is accepted and not built; section 5 is a proposal. · **Scope:** what the EMF client kit and
+**Status:** **partly built**: sections 2 and 3 are built; section 4 is built for EMF and the server, and not for the browser; section 5 is a proposal. · **Scope:** what the EMF client kit and
 the server need so that an application can open a project with folders and several models, each as a live EMF
 resource, and work on it as it does on a project with one model · **Related:**
 [reserved-structure-metamodel.md](reserved-structure-metamodel.md) (the folder tree),
@@ -16,8 +16,8 @@ keeping, resuming, offline opening, undo and conflicts, cannot use any of that:
 | Tried | What happens today |
 |---|---|
 | Open a project with a tree through `EmfWorkspace` | was refused: `no EClass 'ProjectStructure' reachable from` the metamodel; opens as several models (section 3) |
-| Commit declaring a second metamodel | refused as metamodel skew: a project records one |
-| Use two metamodels that each declare `Book` | an element carries only `Book`; `EmfTypes` refuses the name, `StructuredEmfProject` gives it to the first metamodel listed |
+| Commit declaring a second metamodel | refused as metamodel skew: a project records one. No declaration is needed for a second one (section 4) |
+| Use two metamodels that each declare `Book` | an element carries only `Book`; `EmfTypes` refuses the name, `StructuredEmfProject` gives it to the first metamodel listed; now stored qualified (section 4) |
 | Two users add the first folder before syncing | the second could never commit; fixed (section 2) |
 | Two users use one name in one folder | both are kept, nobody is told; can now be settled (section 2) |
 
@@ -81,20 +81,43 @@ the server until the project is checked out again.
 
 These are two questions with one answer.
 
-**Accepted 2026-12-30, not built.** The metamodel a project records stays what it is: the one its unqualified type names belong to. Any
+**Accepted 2026-12-30. Built 2026-12-31 for EMF and the server.** The metamodel a project records stays what it is: the one its unqualified type names belong to. Any
 further metamodel is named by the `Model` nodes that use it, and its elements carry a qualified type,
 `<nsURI>#<name>`.
 
 - **Nothing stored changes.** A project with one metamodel reads and writes exactly as before.
 - **Adding a metamodel never changes what an existing element means.** Qualifying only the names that clash would: the
   day a second `Book` arrives, every stored `Book` becomes ambiguous.
-- **The server can still refuse an out-of-date client.** A commit declares every metamodel the client was built with
-  that it writes to. The server accepts one that is the project's recorded metamodel, or that a `Model` node names at
-  the head or in this commit. A client still on `library/1` after the project moved to `library/2` is refused as today.
+- **The server can still refuse an out-of-date client.** A commit declares the project's recorded metamodel as before,
+  so a client still on `library/1` after the project moved to `library/2` is refused as today. A further metamodel needs
+  no declaration. The note first asked for one, but the type of every element already names its metamodel. A client that
+  lacks `film/2` cannot open or update a project that has elements of it, so it has no commit to be refused.
 
-**What has to learn the qualified form**: the EMF, JSON-LD and Sapwood bindings; the conformance check, which needs a
-schema for each metamodel; rules that name a type, in access control and project settings; labels; and the browser
-client.
+**In an application.** `EmfWorkspace.withSeveralModels(EPackage...)` takes the further metamodels the application knows,
+and `createModel(folder, name, content, root, metamodel)` says which one a new model is of. Whether a class is qualified
+follows from the recorded metamodel alone (`EmfTypeNames`), so two applications with different further metamodels call it
+the same. The recorded metamodel includes every package its references reach. Elements of different metamodels can refer
+to each other. A user whose application lacks a metamodel is told which one, when opening the project or when updating,
+and an open copy keeps its uncommitted work.
+
+**On the server.** The conformance check judges each element by its own metamodel. It takes the recorded one from what
+the project stores, and a further one from the server's metamodel catalogue: publish it there
+(`putCatalogMetamodel`) before the first commit that uses it. Where the policy refuses commits, an element of a metamodel
+the catalogue lacks is refused, with a message that says so; elsewhere it is reported. The schema a client is given has
+the classes of all of them, as they are at the head of the trunk.
+
+**What needed no change**: project settings, whose rules name features and not types, and quotas for each type, which
+compare whole names. A quota on films' `Book` names `<nsURI>#Book`. Labels show `Book`.
+
+**Not covered yet:**
+
+- **The browser.** The Sapwood binding cannot open a project with folders at all, so it has not met a qualified name.
+  Both come together.
+- **JSON-LD and Rubric tools** know one metamodel, and take a type by the part after its `#`. Use them on projects of one.
+- **`StructuredEmfProject`**, which has one resource for each metamodel, keeps an element with a qualified type and does
+  not show it.
+- **The containment published for a project when it is shared** covers the recorded metamodel. Server checks that go by
+  it, rather than by the schema, do not see a further one's containment.
 
 Alternatives considered:
 
@@ -109,13 +132,14 @@ Alternatives considered:
 
 An upgrade rewrites a project from one metamodel to its successor. With several, it has to convert only the elements of
 the one that moved and leave the others alone, and update the `Model` nodes that name it. Nothing before section 4 needs
-this. Until it is built, the server refuses to upgrade a project that uses more than one metamodel.
+this. Until it is built, the server refuses to upgrade a project that has
+elements of more than one metamodel.
 
 ## 6. Order
 
 1. Section 2. Built.
 2. Section 3, for a project whose models share one metamodel. Built.
-3. Section 4. Next.
+3. Section 4. Built for EMF and the server; the browser comes with folders there.
 4. Section 5.
 
 An older client cannot open a project that has a tree. It is refused when it opens the project, before it can write.
