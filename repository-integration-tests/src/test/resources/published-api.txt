@@ -1842,6 +1842,14 @@ public final class com.humanfactor.emf.repository.model.MapValue extends java.la
   public com.humanfactor.emf.repository.model.ModelElementId reference();
   public java.lang.Object datatype();
 }
+public final class com.humanfactor.emf.repository.model.MetamodelsInUse {
+  public static final java.lang.String MODEL_NODE;
+  public static final java.lang.String NAMED_BY;
+  public static java.lang.String namedBy(com.humanfactor.emf.repository.model.ModelElement);
+  public static java.util.Set<java.lang.String> mentionedIn(com.humanfactor.emf.repository.model.Project);
+  public static java.util.Set<java.lang.String> mentionedIn(java.util.List<com.humanfactor.emf.repository.operation.AbstractOperation>);
+  public static java.util.Set<java.lang.String> further(com.humanfactor.emf.repository.model.Project);
+}
 public interface com.humanfactor.emf.repository.model.ModelElement {
   public abstract com.humanfactor.emf.repository.model.ModelElementId id();
   public abstract java.lang.String type();
@@ -1950,6 +1958,11 @@ public final class com.humanfactor.emf.repository.model.StructureFacts$Role exte
   public static final com.humanfactor.emf.repository.model.StructureFacts$Role UNSUPPORTED;
   public static com.humanfactor.emf.repository.model.StructureFacts$Role[] values();
   public static com.humanfactor.emf.repository.model.StructureFacts$Role valueOf(java.lang.String);
+}
+public final class com.humanfactor.emf.repository.model.TypeNames {
+  public static java.lang.String qualified(java.lang.String, java.lang.String);
+  public static java.lang.String metamodelOf(java.lang.String);
+  public static java.lang.String simple(java.lang.String);
 }
 public final class com.humanfactor.emf.repository.model.settings.ProjectSettings extends java.lang.Record {
   public com.humanfactor.emf.repository.model.settings.ProjectSettings(java.lang.String, java.lang.String, java.util.List<com.humanfactor.emf.repository.model.settings.ProjectSettings$FeatureRule>);
@@ -6297,6 +6310,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfModelMapper {
   public java.util.Set<java.lang.String> containmentFeatures(org.eclipse.emf.ecore.EPackage...);
   public com.humanfactor.emf.repository.model.Project toProject(org.eclipse.emf.ecore.xmi.XMIResource);
   public static com.humanfactor.emf.repository.model.ModelElement toModelElement(org.eclipse.emf.ecore.EObject, java.util.function.Function<org.eclipse.emf.ecore.EObject, com.humanfactor.emf.repository.model.ModelElementId>);
+  public static com.humanfactor.emf.repository.model.ModelElement toModelElement(org.eclipse.emf.ecore.EObject, java.util.function.Function<org.eclipse.emf.ecore.EObject, com.humanfactor.emf.repository.model.ModelElementId>, com.humanfactor.emf.repository.clientkit.emf.EmfTypeNames);
   public static com.humanfactor.emf.repository.model.Project domainOnly(com.humanfactor.emf.repository.model.Project);
   public com.humanfactor.emf.repository.model.Project toStructuredProject(org.eclipse.emf.ecore.xmi.XMIResource, java.lang.String, java.lang.String);
   public static com.humanfactor.emf.repository.model.ModelElementId addEmptyModel(com.humanfactor.emf.repository.client.ProjectSpace, org.eclipse.emf.ecore.EPackage, org.eclipse.emf.ecore.EClass, java.lang.String, java.lang.String);
@@ -6385,6 +6399,14 @@ public final class com.humanfactor.emf.repository.clientkit.emf.EmfSettings {
   public static final java.lang.String SETTINGS_RESOURCE;
   public static org.eclipse.emf.ecore.EPackage ePackage();
   public static org.eclipse.emf.ecore.EPackage register(org.eclipse.emf.ecore.resource.ResourceSet);
+}
+public final class com.humanfactor.emf.repository.clientkit.emf.EmfTypeNames {
+  public static com.humanfactor.emf.repository.clientkit.emf.EmfTypeNames of(org.eclipse.emf.ecore.EPackage, java.util.List<org.eclipse.emf.ecore.EPackage>);
+  public static com.humanfactor.emf.repository.clientkit.emf.EmfTypeNames of(java.util.List<org.eclipse.emf.ecore.EPackage>, java.util.List<org.eclipse.emf.ecore.EPackage>);
+  public void useIn(org.eclipse.emf.ecore.resource.ResourceSet);
+  public java.lang.String nameOf(org.eclipse.emf.ecore.EClass);
+  public java.util.List<org.eclipse.emf.ecore.EPackage> further();
+  public com.humanfactor.emf.repository.model.ModelElement named(com.humanfactor.emf.repository.model.ModelElement, org.eclipse.emf.ecore.EPackage);
 }
 public final class com.humanfactor.emf.repository.clientkit.emf.EmfValidationConstraint implements com.humanfactor.emf.repository.integrity.IntegrityConstraint {
   public com.humanfactor.emf.repository.clientkit.emf.EmfValidationConstraint(com.humanfactor.emf.repository.clientkit.emf.EmfModelMapper, org.eclipse.emf.ecore.EPackage);
@@ -6706,6 +6728,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWor
   public static com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace of(com.humanfactor.emf.repository.client.workspace.ServerConnection, java.lang.String, java.time.Clock);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace recordedBy(java.util.function.Function<org.eclipse.emf.ecore.xmi.XMIResource, com.humanfactor.emf.repository.client.ChangeRecorder>);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace withSeveralModels();
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace withSeveralModels(org.eclipse.emf.ecore.EPackage...);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspace declaring(java.lang.String);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject checkout(java.lang.String, org.eclipse.emf.ecore.EPackage);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceProject checkout(java.lang.String, org.eclipse.emf.ecore.EPackage, java.lang.String);
@@ -6752,6 +6775,7 @@ public final class com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWor
   public com.humanfactor.emf.repository.client.workspace.directory.DirectoryFacade directory();
   public void onModelsChanged(java.lang.Runnable);
   public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceModel createModel(java.lang.String, java.lang.String, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.ModelElementId);
+  public com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceModel createModel(java.lang.String, java.lang.String, com.humanfactor.emf.repository.model.Project, com.humanfactor.emf.repository.model.ModelElementId, org.eclipse.emf.ecore.EPackage);
   public void deleteModel(com.humanfactor.emf.repository.clientkit.emf.workspace.EmfWorkspaceModel);
   public com.humanfactor.emf.repository.client.SyncResults$CommitResult commit(java.lang.String);
   public com.humanfactor.emf.repository.version.VersionId push(java.lang.String, com.humanfactor.emf.repository.merge.HeadlessMergePolicy);
@@ -6972,6 +6996,7 @@ public interface com.humanfactor.emf.repository.cambium.ModelUpgrader {
 public final class com.humanfactor.emf.repository.emf.EcoreConformance implements com.humanfactor.emf.repository.validation.ConformanceValidatorFactory {
   public com.humanfactor.emf.repository.emf.EcoreConformance();
   public java.util.Optional<com.humanfactor.emf.repository.validate.ModelValidator> create(java.lang.String, byte[]);
+  public java.util.Optional<com.humanfactor.emf.repository.validate.ModelValidator> create(java.lang.String, byte[], java.util.Map<java.lang.String, byte[]>);
   public com.humanfactor.emf.repository.emf.EcoreModelValidator validatorFor(java.lang.String, byte[]);
 }
 public final class com.humanfactor.emf.repository.emf.EcoreModelValidator implements com.humanfactor.emf.repository.validate.ConformanceSchemaSource {
@@ -6985,6 +7010,7 @@ public final class com.humanfactor.emf.repository.emf.EcoreModelValidator implem
 }
 public final class com.humanfactor.emf.repository.emf.EcoreSchemas {
   public static com.humanfactor.emf.repository.validate.ConformanceSchema of(java.lang.String, java.util.List<org.eclipse.emf.ecore.EPackage>);
+  public static com.humanfactor.emf.repository.validate.ConformanceSchema of(java.lang.String, java.util.List<org.eclipse.emf.ecore.EPackage>, java.util.List<org.eclipse.emf.ecore.EPackage>);
 }
 public final class com.humanfactor.emf.repository.emf.StructuredEmfRepository {
   public com.humanfactor.emf.repository.emf.StructuredEmfRepository();

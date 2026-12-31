@@ -5,6 +5,7 @@ import com.humanfactor.emf.repository.client.SyncResults.CommitResult;
 import com.humanfactor.emf.repository.client.SyncResults.UpdateResult;
 import com.humanfactor.emf.repository.client.workspace.directory.DirectoryCollisionException;
 import com.humanfactor.emf.repository.client.workspace.directory.FolderDeletePolicy;
+import com.humanfactor.emf.repository.clientkit.emf.EmfMetamodels;
 import com.humanfactor.emf.repository.clientkit.emf.CommandStackChangeRecorder;
 import com.humanfactor.emf.repository.clientkit.emf.EmfConflict;
 import com.humanfactor.emf.repository.clientkit.emf.VellumCommandStack;
@@ -70,11 +71,13 @@ class AProjectOpensAsSeveralLiveModelsTest {
     Path dir;
 
     private EPackage metamodel;
+    private boolean refusing; // whether the server holds every commit to the metamodels
+    private EPackage[] further = {}; // the metamodels each workspace has beside it
     private RepositoryService service;
     private int names;
 
     @BeforeEach void setUp() {
-        metamodel = buildMetamodel();
+        metamodel = buildMetamodel("shelves");
         service = new RepositoryService(new InMemoryPersistenceProvider());
     }
 
@@ -362,10 +365,144 @@ class AProjectOpensAsSeveralLiveModelsTest {
         assertTrue(cites(books(model(ben, "music")).get(0)).isEmpty());
     }
 
+    // --- several metamodels -------------------------------------------------------
+
+    @Test void classesOfOneNameInTwoMetamodelsStayApart() {
+        EPackage films = films();
+        withAFilm(films);
+        EmfWorkspaceProject ben = workspace("ben").checkout(PROJECT, metamodel);
+
+        EObject song = books(model(ben, "music")).get(0);
+        EObject film = books(model(ben, "film")).get(0);
+        assertSame(metamodel.getEClassifier("Book"), song.eClass());
+        assertSame(films.getEClassifier("Book"), film.eClass());
+        assertEquals("Book", ben.space().project().element(id("music-book")).type(), "stored as it always was");
+        assertEquals("http://example.org/films#Book", ben.space().project().element(id("film-book")).type());
+        assertEquals("http://example.org/films",
+                ben.space().project().element(model(ben, "film").node()).getAttribute("metamodelNsUri"));
+        assertFalse(ben.dirty());
+    }
+
+    @Test void aSecondMetamodelIsEditedLikeTheFirst() {
+        EPackage films = films();
+        EmfWorkspaceProject ada = withAFilm(films);
+        EmfWorkspaceProject ben = workspace("ben").checkout(PROJECT, metamodel);
+        EObject remake = films.getEFactoryInstance().create((EClass) films.getEClassifier("Book"));
+
+        set(remake, "title", "remake");
+        books(model(ada, "film")).add(remake);
+        many(remake, "basedOn").add(books(model(ada, "music")).get(0));
+        cites(remake).add(books(model(ada, "film")).get(0));
+        ada.push("a remake");
+        ben.update();
+        EObject bens = books(model(ben, "film")).get(1);
+        assertSame(films.getEClassifier("Book"), bens.eClass());
+        assertEquals(books(model(ben, "music")), many(bens, "basedOn"), "a link from one metamodel to the other");
+
+        books(model(ben, "film")).remove(bens); // recorded after EMF has taken it out of its resource
+        ben.push("no remake");
+        ada.update();
+        assertEquals(1, books(model(ada, "film")).size());
+        assertEquals(state(workspace("fresh").checkout(PROJECT, metamodel)), state(ada));
+
+        ada.deleteModel(model(ada, "film"));
+        ada.push("no film");
+        ben.update();
+        assertEquals(List.of("art/painting", "music"), paths(ben));
+    }
+
+    @Test void aDeletedElementOfASecondMetamodelComesBackAsItWas() {
+        EPackage films = films();
+        withAFilm(films);
+        Map<Resource, VellumCommandStack> stacks = new HashMap<>();
+        EmfWorkspaceProject ada = stacked("ada", stacks);
+        EmfWorkspaceProject ben = workspace("ben").checkout(PROJECT, metamodel);
+        EmfWorkspaceModel film = model(ada, "film");
+        EObject book = books(film).get(0);
+
+        stacks.get(film.resource()).execute(command(ada, () -> books(film).remove(book)));
+        assertEquals("http://example.org/films#Book", ((com.humanfactor.emf.repository.operation.CreateDeleteOperation)
+                ada.space().pendingOperations().stream().flatMap(op -> java.util.stream.Stream.concat(
+                        java.util.stream.Stream.of(op), op.subOperations().stream()))
+                        .filter(op -> op instanceof com.humanfactor.emf.repository.operation.CreateDeleteOperation)
+                        .findFirst().orElseThrow()).elements().iterator().next().type());
+        set(books(model(ben, "film")).get(0), "title", "kept");
+        ben.push("an edit of what Ada deleted");
+        ada.update(decision -> MergeChoice.ACCEPT_INCOMING);
+
+        EObject back = books(model(ada, "film")).get(0);
+        assertSame(films.getEClassifier("Book"), back.eClass());
+        assertEquals("kept", get(back, "title"));
+    }
+
+    @Test void aKeptCopyHoldsModelsOfEachMetamodel() {
+        EPackage films = films();
+        EmfWorkspaceProject ada = withAFilm(films);
+        set(books(model(ada, "film")).get(0), "title", "offline");
+        KeptCopy kept = ada.keepWithPending(dir.resolve("copy"));
+
+        EmfWorkspaceProject again = resumed(workspace("ada").resume(PROJECT, metamodel, kept));
+        assertSame(films.getEClassifier("Book"), books(model(again, "film")).get(0).eClass());
+        assertEquals("offline", get(books(model(again, "film")).get(0), "title"));
+        again.push("from the copy");
+        assertEquals(state(workspace("fresh").checkout(PROJECT, metamodel)), state(again));
+    }
+
+    @Test void anApplicationWithoutTheSecondMetamodelIsToldWhichOneItLacks() {
+        withAFilm(films());
+        further = new EPackage[0];
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> workspace("old").checkout(PROJECT, metamodel));
+        assertTrue(refused.getMessage().contains("http://example.org/films"), refused.getMessage());
+        EmfWorkspaceProject ada = workspace("ada").share("other", new InMemoryProject(), metamodel, "empty");
+        assertThrows(IllegalArgumentException.class,
+                () -> ada.createModel("", "film", shelf("film"), id("film-shelf"), buildMetamodel("films")));
+        assertFalse(ada.dirty());
+    }
+
+    /** Ben's application was built before films: he is told so, and his copy is as it was. */
+    @Test void aUserWhoLacksTheSecondMetamodelKeepsWhatTheyHaveOpen() {
+        EPackage films = films();
+        twoModels();
+        further = new EPackage[0];
+        EmfWorkspaceProject ben = workspace("ben").checkout(PROJECT, metamodel);
+        set(books(model(ben, "music")).get(0), "title", "mine");
+        further = new EPackage[] {films};
+        EmfWorkspaceProject ada = workspace("ada").checkout(PROJECT, metamodel);
+        ada.createModel("", "film", shelf("film"), id("film-shelf"), films);
+        ada.push("a film");
+
+        Map<String, Object> before = state(ben);
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, () -> ben.update());
+        assertTrue(refused.getMessage().contains("http://example.org/films"), refused.getMessage());
+        assertEquals(before, state(ben));
+        assertEquals("mine", get(books(model(ben, "music")).get(0), "title"));
+        assertTrue(ben.dirty());
+        assertEquals(List.of("art/painting", "music"), paths(ben));
+    }
+
     /** Two clients edit at random and take turns to sync; every client and a fresh checkout hold the same project. */
     @Test void clientsThatEditAtRandomConverge() {
+        editAtRandomAndConverge();
+    }
+
+    /** The same with models of two metamodels that name their classes alike. */
+    @Test void clientsThatEditModelsOfTwoMetamodelsAtRandomConverge() {
+        films();
+        editAtRandomAndConverge();
+    }
+
+    /** And with a server that refuses a commit either metamodel does not allow: no honest client makes one. */
+    @Test void aServerThatChecksBothMetamodelsRefusesNoneOfThoseCommits() {
+        films();
+        refusing = true;
+        editAtRandomAndConverge();
+    }
+
+    private void editAtRandomAndConverge() {
         for (int seed = 0; seed < 200; seed++) {
-            service = new RepositoryService(new InMemoryPersistenceProvider());
+            service = refusing ? com.humanfactor.emf.repository.it.integrity.GovernedServers.rejecting()
+                    : new RepositoryService(new InMemoryPersistenceProvider());
             twoModels();
             Map<Resource, VellumCommandStack> stacks = new HashMap<>();
             Random random = new Random(seed);
@@ -408,7 +545,7 @@ class AProjectOpensAsSeveralLiveModelsTest {
         String fresh = "n" + names++;
         switch (random.nextInt(9)) {
             case 0 -> stack.execute(command(client, () -> {
-                EObject added = metamodel.getEFactoryInstance().create((EClass) metamodel.getEClassifier("Book"));
+                EObject added = of(one).getEFactoryInstance().create((EClass) of(one).getEClassifier("Book"));
                 set(added, "title", fresh);
                 many(one.root(), "books").add(added);
             }));
@@ -421,11 +558,15 @@ class AProjectOpensAsSeveralLiveModelsTest {
                 List<EObject> targets = List.copyOf(books(other));
                 if (book != null && !targets.isEmpty()) {
                     EObject target = targets.get(random.nextInt(targets.size()));
-                    stack.execute(command(client, () -> cites(book).add(target)));
+                    if (of(one) == of(other)) {
+                        stack.execute(command(client, () -> cites(book).add(target)));
+                    } else if (of(other) == metamodel) {
+                        stack.execute(command(client, () -> many(book, "basedOn").add(target)));
+                    }
                 }
             }
             case 3 -> {
-                if (book != null) {
+                if (book != null && of(one) == of(other)) {
                     stack.execute(command(client, () -> many(other.root(), "books").add(book)));
                 }
             }
@@ -434,11 +575,13 @@ class AProjectOpensAsSeveralLiveModelsTest {
                     stack.execute(command(client, () -> {
                         cites(book).clear();
                         many(book, "citedBy").clear();
+                        releaseFilmsOf(client, List.of(book));
                         many(one.root(), "books").remove(book);
                     }));
                 }
             }
-            case 5 -> client.createModel("", fresh, shelf(fresh), id(fresh + "-shelf"));
+            case 5 -> client.createModel("", fresh, shelf(fresh), id(fresh + "-shelf"),
+                    further.length > 0 && random.nextBoolean() ? further[0] : metamodel);
             case 6 -> client.directory().rename(one.node(), fresh);
             case 7 -> {
                 if (models.size() > 1) {
@@ -447,6 +590,7 @@ class AProjectOpensAsSeveralLiveModelsTest {
                             cites(each).clear();
                             many(each, "citedBy").clear();
                         }
+                        releaseFilmsOf(client, books);
                     }));
                     client.deleteModel(one);
                 }
@@ -458,6 +602,18 @@ class AProjectOpensAsSeveralLiveModelsTest {
             }
         }
         wellFormed(client, at);
+    }
+
+    private void releaseFilmsOf(EmfWorkspaceProject client, List<EObject> deleted) {
+        for (EmfWorkspaceModel each : client.models()) {
+            if (each.root() != null && of(each) != metamodel) {
+                books(each).forEach(film -> many(film, "basedOn").removeAll(deleted));
+            }
+        }
+    }
+
+    private static EPackage of(EmfWorkspaceModel model) {
+        return model.root().eClass().getEPackage();
     }
 
     /** Every resource holds its model's root and nothing else at the top, and knows every element's id. */
@@ -499,6 +655,12 @@ class AProjectOpensAsSeveralLiveModelsTest {
     /** {@code music} and {@code art/painting}, committed by Ada. */
     private EmfWorkspaceProject twoModels() {
         EmfWorkspaceProject ada = workspace("ada").share(PROJECT, new InMemoryProject(), metamodel, "empty");
+        if (refusing) {
+            service.uploadMetamodel(PROJECT, EmfMetamodels.toEcoreBundle(metamodel));
+            for (EPackage each : further) {
+                service.putCatalogMetamodel(each.getNsURI(), EmfMetamodels.toEcoreBundle(each));
+            }
+        }
         ada.directory().createFolder("", "art");
         ada.createModel("", "music", shelf("music"), id("music-shelf"));
         ada.createModel("art", "painting", shelf("painting"), id("painting-shelf"));
@@ -507,7 +669,7 @@ class AProjectOpensAsSeveralLiveModelsTest {
     }
 
     private EmfWorkspace workspace(String user) {
-        return single(user).withSeveralModels();
+        return single(user).withSeveralModels(further);
     }
 
     private EmfWorkspace single(String user) {
@@ -597,12 +759,29 @@ class AProjectOpensAsSeveralLiveModelsTest {
         return ModelElementId.fromString(value);
     }
 
-    private static EPackage buildMetamodel() {
+    /** A second metamodel with a {@code Shelf} and a {@code Book} of its own, whose books can refer to the first's. */
+    private EPackage films() {
+        EPackage films = buildMetamodel("films");
+        ((EClass) films.getEClassifier("Book")).getEStructuralFeatures()
+                .add(reference("basedOn", (EClass) metamodel.getEClassifier("Book"), false));
+        further = new EPackage[] {films};
+        return films;
+    }
+
+    /** {@link #twoModels}, and {@code film} of the second metamodel. */
+    private EmfWorkspaceProject withAFilm(EPackage films) {
+        EmfWorkspaceProject ada = twoModels();
+        ada.createModel("", "film", shelf("film"), id("film-shelf"), films);
+        ada.push("a film");
+        return ada;
+    }
+
+    private static EPackage buildMetamodel(String name) {
         EcoreFactory f = EcoreFactory.eINSTANCE;
         EPackage pkg = f.createEPackage();
-        pkg.setName("shelves");
-        pkg.setNsPrefix("shelves");
-        pkg.setNsURI("http://example.org/shelves");
+        pkg.setName(name);
+        pkg.setNsPrefix(name);
+        pkg.setNsURI("http://example.org/" + name);
         EClass book = f.createEClass();
         book.setName("Book");
         EAttribute title = f.createEAttribute();

@@ -85,6 +85,11 @@ public final class EmfElementIds {
         }
     }
 
+    /** What the project calls the classes of the objects this memo names. */
+    EmfTypeNames typeNames() {
+        return EmfTypeNames.in(resource);
+    }
+
     /** One memo for several models: every recorder over them shares what it has seen move. */
     void nameSeveralModels() {
         if (sharedMoves == null) {

@@ -53,9 +53,11 @@ public final class EmfKeys {
      * The keys declared by {@code metamodels}, the packages they reach, and those {@code resources} has registered: where
      * a model's types are looked up. A type name two packages declare is left out, as no element can be of it.
      *
+     * @param names what the project calls a class
      * @param asked which of the lists that have keys to include
      */
-    static KeyFacts of(Collection<EPackage> metamodels, ResourceSet resources, Predicate<EReference> asked) {
+    static KeyFacts of(Collection<EPackage> metamodels, ResourceSet resources, EmfTypeNames names,
+                       Predicate<EReference> asked) {
         Set<EPackage> packages = new LinkedHashSet<>();
         for (EPackage metamodel : metamodels) {
             packages.addAll(EmfTypes.reachable(metamodel));
@@ -73,15 +75,15 @@ public final class EmfKeys {
         for (EPackage pkg : packages) {
             for (EClassifier classifier : pkg.getEClassifiers()) {
                 if (classifier instanceof EClass type && type.getName() != null) {
-                    String before = declaredIn.putIfAbsent(type.getName(), String.valueOf(pkg.getNsURI()));
+                    String before = declaredIn.putIfAbsent(names.nameOf(type), String.valueOf(pkg.getNsURI()));
                     if (before != null && !before.equals(String.valueOf(pkg.getNsURI()))) {
-                        clashes.add(type.getName());
+                        clashes.add(names.nameOf(type));
                         continue;
                     }
                     for (EReference reference : type.getEAllReferences()) {
                         List<String> keys = of(reference);
                         if (!keys.isEmpty() && !reference.isTransient() && asked.test(reference)) {
-                            byType.computeIfAbsent(type.getName(), t -> new HashMap<>()).put(reference.getName(), keys);
+                            byType.computeIfAbsent(names.nameOf(type), t -> new HashMap<>()).put(reference.getName(), keys);
                         }
                     }
                 }

@@ -17,11 +17,16 @@ import java.util.function.Function;
 final class EmfStructure implements StructureFacts {
 
     private final Function<String, EClass> resolver;
+    private final EmfTypeNames names;
     private final Map<String, Optional<EClass>> resolved = new HashMap<>();
 
-    /** @param resolver the class a type names, or null when there is none; throws when there is more than one */
-    EmfStructure(Function<String, EClass> resolver) {
+    /**
+     * @param resolver the class a type names, or null when there is none; throws when there is more than one
+     * @param names    what the project calls a class, so that two references of one name in two metamodels differ
+     */
+    EmfStructure(Function<String, EClass> resolver, EmfTypeNames names) {
         this.resolver = resolver;
+        this.names = names;
     }
 
     private EClass classOf(String type) {
@@ -58,8 +63,8 @@ final class EmfStructure implements StructureFacts {
         return StructureFacts.ofPair(reference.isMany(), opposite.isMany(), nameOf(reference), nameOf(opposite));
     }
 
-    private static String nameOf(EReference reference) {
-        return reference.getEContainingClass().getName() + "." + reference.getName();
+    private String nameOf(EReference reference) {
+        return names.nameOf(reference.getEContainingClass()) + "." + reference.getName();
     }
 
     @Override

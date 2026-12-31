@@ -290,7 +290,7 @@ public final class EmfWorkspace {
         // reported nothing, which the fluent shape gives a caller no reason to expect.
         Objects.requireNonNull(recording, "recording");
         return new EmfWorkspace(connection, clientId, clock,
-                opensSeveralModels() ? new EmfWorkspaceProject.RecordingEachModel(recording) : recording,
+                opensSeveralModels() ? new EmfWorkspaceProject.RecordingEachModel(recording, furtherMetamodels()) : recording,
                 declaredMetamodelId, progress, stop,
                 reservations, askedAbout);
     }
@@ -313,13 +313,33 @@ public final class EmfWorkspace {
      * {@link com.humanfactor.emf.repository.clientkit.emf.CommandStackChangeRecorder.UndoAfterDivergence#KEEP_COMPENSATING}
      * describes. An update that changes the project discards undo in every model, as it does with one.
      *
-     * <p>All the models conform to the one metamodel the handle is opened with. A handle without this cannot open a
-     * project that has folders.
+     * <p>All the models conform to the one metamodel the handle is opened with; {@link #withSeveralModels(EPackage...)}
+     * adds others. A handle without this cannot open a project that has folders.
      */
     public EmfWorkspace withSeveralModels() {
-        return opensSeveralModels() ? this : new EmfWorkspace(connection, clientId, clock,
-                new EmfWorkspaceProject.RecordingEachModel(recording), declaredMetamodelId, progress, stop,
+        return opensSeveralModels() ? this : withSeveralModels(new EPackage[0]);
+    }
+
+    /**
+     * {@link #withSeveralModels()}, where a model may also be of one of {@code further}: metamodels the application knows
+     * beside the one it opens a project with, which is the one the project records.
+     *
+     * <p>Give every one the application can edit. The metamodels may have classes of one name, because the project
+     * stores a further one's classes under qualified names
+     * ({@link com.humanfactor.emf.repository.model.TypeNames}). A class that the first metamodel's references reach is
+     * not further, whichever package declares it. A project with a model of a metamodel that is not given is refused
+     * when it is opened.
+     */
+    public EmfWorkspace withSeveralModels(EPackage... further) {
+        Function<XMIResource, ChangeRecorder> each =
+                recording instanceof EmfWorkspaceProject.RecordingEachModel several ? several.each() : recording;
+        return new EmfWorkspace(connection, clientId, clock,
+                new EmfWorkspaceProject.RecordingEachModel(each, List.of(further)), declaredMetamodelId, progress, stop,
                 reservations, askedAbout);
+    }
+
+    private List<EPackage> furtherMetamodels() {
+        return recording instanceof EmfWorkspaceProject.RecordingEachModel several ? several.further() : List.of();
     }
 
     private boolean opensSeveralModels() {

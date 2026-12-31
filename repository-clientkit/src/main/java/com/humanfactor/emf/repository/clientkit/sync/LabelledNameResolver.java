@@ -2,6 +2,7 @@ package com.humanfactor.emf.repository.clientkit.sync;
 
 import com.humanfactor.emf.repository.model.ModelElement;
 import com.humanfactor.emf.repository.model.ModelElementId;
+import com.humanfactor.emf.repository.model.TypeNames;
 import java.util.function.Supplier;
 
 /**
@@ -56,7 +57,7 @@ abstract class LabelledNameResolver implements NameResolver {
     static String display(ModelElement element) {
         Object name = element.getAttribute("name");
         String base = name != null && !name.toString().isBlank() ? name.toString() : shortId(element.id());
-        return element.type() + " " + base;
+        return TypeNames.simple(element.type()) + " " + base;
     }
 
     static String shortId(ModelElementId id) {

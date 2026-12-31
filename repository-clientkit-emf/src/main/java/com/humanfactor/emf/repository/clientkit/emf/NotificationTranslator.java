@@ -489,7 +489,7 @@ final class NotificationTranslator {
         java.util.Set<EObject> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         java.util.ArrayDeque<EObject> stack = new java.util.ArrayDeque<>();
         seen.add(root);
-        elements.add(EmfModelMapper.toModelElement(root, ids::of));
+        elements.add(EmfModelMapper.toModelElement(root, ids::of, ids.typeNames()));
         pushContents(root, stack);
         while (!stack.isEmpty()) {
             EObject child = stack.pop();
@@ -497,7 +497,7 @@ final class NotificationTranslator {
                 continue;
             }
             if (!EmfMaps.isMapEntry(child)) {
-                elements.add(EmfModelMapper.toModelElement(child, ids::of));
+                elements.add(EmfModelMapper.toModelElement(child, ids::of, ids.typeNames()));
             }
             pushContents(child, stack);
         }

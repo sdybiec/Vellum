@@ -20,6 +20,9 @@ import java.nio.file.Path;
 import java.util.List;
 import org.eclipse.emf.common.util.EList;
 import org.eclipse.emf.common.util.URI;
+import org.eclipse.emf.ecore.EAttribute;
+import org.eclipse.emf.ecore.EcoreFactory;
+import org.eclipse.emf.ecore.EcorePackage;
 import org.eclipse.emf.ecore.EClass;
 import org.eclipse.emf.ecore.EEnum;
 import org.eclipse.emf.ecore.EObject;
@@ -85,6 +88,41 @@ class ItemProviderLabellerTest {
     void anElementOfAClassNoMetamodelDeclaresHasNoAnswer() {
         assertNull(labeller.text(ModelElement.create(ModelElementId.fromString("x"), "Nope")));
         assertNull(labeller.featureName("Nope", "name"));
+    }
+
+    /** A class of a further metamodel is labelled by that one, though the first metamodel has a class of its name. */
+    @Test
+    void aQualifiedTypeIsOfTheMetamodelItNames() {
+        EPackage films = EcoreFactory.eINSTANCE.createEPackage();
+        films.setName("films");
+        films.setNsPrefix("films");
+        films.setNsURI("http://example.org/films");
+        EClass film = EcoreFactory.eINSTANCE.createEClass();
+        film.setName("Book");
+        EAttribute runningTime = EcoreFactory.eINSTANCE.createEAttribute();
+        runningTime.setName("runningTime");
+        runningTime.setEType(EcorePackage.Literals.ESTRING);
+        film.getEStructuralFeatures().add(runningTime);
+        films.getEClassifiers().add(film);
+        ItemProviderLabeller both = new ItemProviderLabeller(factory, List.of(pkg, films));
+
+        assertEquals("Running Time", both.featureName("http://example.org/films#Book", "runningTime"));
+        assertNull(both.featureName("http://example.org/films#Book", "pages"));
+        assertNull(both.featureName("Book", "runningTime"));
+        assertEquals("Pages", both.featureName("Book", "pages"));
+        ModelElement remake = ModelElement.create(ModelElementId.fromString("f"), "http://example.org/films#Book");
+        remake.setAttribute("runningTime", "90 min");
+        assertEquals("Book 90 min", both.text(remake));
+        remake.setAttribute("name", "Remake");
+        assertEquals("Book Remake", NameResolver.forProject(projectOf(remake)).nameOf(remake.id()),
+                "and without item providers");
+    }
+
+    private static Project projectOf(ModelElement element) {
+        com.humanfactor.emf.repository.model.InMemoryProject project =
+                new com.humanfactor.emf.repository.model.InMemoryProject();
+        project.addElement(element);
+        return project;
     }
 
     /**

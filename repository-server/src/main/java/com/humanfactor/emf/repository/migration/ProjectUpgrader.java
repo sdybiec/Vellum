@@ -5,6 +5,7 @@ import com.humanfactor.emf.repository.api.admin.UpgradePreview.BranchPreview;
 import com.humanfactor.emf.repository.api.admin.UpgradePreview.State;
 import com.humanfactor.emf.repository.change.LogMessage;
 import com.humanfactor.emf.repository.drift.ProjectDigest;
+import com.humanfactor.emf.repository.model.MetamodelsInUse;
 import com.humanfactor.emf.repository.model.ModelElement;
 import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.model.Project;
@@ -21,6 +22,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.BiFunction;
 
@@ -84,6 +86,7 @@ public final class ProjectUpgrader {
         }
         try {
             Project before = engine.resolve(projectId, head);
+            refuseSeveralMetamodels(before);
             Project after = strategy.migrate(before);
             boolean repeatable = ProjectDigest.of(after)
                     .equals(ProjectDigest.of(strategy.migrate(engine.resolve(projectId, head))));
@@ -104,7 +107,8 @@ public final class ProjectUpgrader {
      *
      * @param committedBy the operator, recorded as each new version's committer; null records none
      * @return the versions written, by branch; empty when there was nothing left to do
-     * @throws IllegalArgumentException when the project is not under the metamodel the strategy upgrades from
+     * @throws IllegalArgumentException when the project is not under the metamodel the strategy upgrades from, or has
+     *                                  models of several metamodels
      * @throws IllegalStateException    when a commit landed on a branch meanwhile; that branch and those after it were not
      *                                  written, see {@link #halfDone}
      */
@@ -123,7 +127,9 @@ public final class ProjectUpgrader {
         }
         // Computed, and thrown away, before anything is written. Keeping them would hold every branch in memory at once.
         for (VersionId head : todo.values()) {
-            strategy.migrate(engine.resolve(projectId, head));
+            Project before = engine.resolve(projectId, head);
+            refuseSeveralMetamodels(before);
+            strategy.migrate(before);
         }
         Map<String, Version> written = new TreeMap<>();
         todo.forEach((branch, head) -> {
@@ -145,6 +151,18 @@ public final class ProjectUpgrader {
         String target = requireTarget(strategy);
         return !target.equals(engine.provider().metamodel(projectId).orElse(null))
                 && branches(projectId).stream().anyMatch(b -> target.equals(metamodelAt(projectId, b.head())));
+    }
+
+    /**
+     * A strategy converts a project from one metamodel to its successor. It would take the elements of another one for
+     * its own, so a project that has some is not upgraded.
+     */
+    static void refuseSeveralMetamodels(Project project) {
+        Set<String> further = MetamodelsInUse.further(project);
+        if (!further.isEmpty()) {
+            throw new IllegalArgumentException("the project also has models of " + String.join(", ", further)
+                    + ", and a project with models of several metamodels cannot be upgraded yet");
+        }
     }
 
     private static String requireTarget(MigrationStrategy strategy) {

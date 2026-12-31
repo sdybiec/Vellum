@@ -118,8 +118,13 @@ public final class EcoreModelValidator implements ConformanceSchemaSource {
     private final SchemaModelValidator rules;
 
     EcoreModelValidator(String metamodelId, List<EPackage> packages) {
+        this(metamodelId, packages, List.of());
+    }
+
+    /** @param further the project's other metamodels, whose classes it names qualified */
+    EcoreModelValidator(String metamodelId, List<EPackage> packages, List<EPackage> further) {
         this.metamodelId = metamodelId;
-        this.schema = EcoreSchemas.of(metamodelId, packages);
+        this.schema = EcoreSchemas.of(metamodelId, packages, further);
         this.rules = new SchemaModelValidator(schema, Structure.STRUCTURE_ROOT, Structure.CONTAINER);
     }
 

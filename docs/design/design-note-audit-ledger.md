@@ -50562,3 +50562,22 @@ It carries PRs #123 to #125, one day after 1.11.0, because that version can run 
 against this version installed locally. The release does not start unless both pass. No local sweep ran on this commit; it changes version strings only.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 86 ledger entries ago.
+
+## 2026-12-31 — Models of several metamodels in one project, for EMF and the server
+
+Section 4 of [several-models-in-a-live-workspace.md](several-models-in-a-live-workspace.md). The metamodel a project records names its classes plainly, as before, and a class of any further one is
+stored as `<nsURI>#<name>`. `EmfWorkspace.withSeveralModels(EPackage...)` and `createModel(..., EPackage)` are the application's side. The server judges each element by its own metamodel, a further one
+from its catalogue.
+
+**Built differently from the note in one place.** A commit does not declare the further metamodels it writes to. The type of each element names its metamodel, and a client that lacks one can neither
+open nor update such a project, so the declaration would have repeated what the commit says. The note now says this.
+
+**Found while building:** a metamodel that refers to the recorded one reaches its classes too, so a plain `Shelf` in the content given to `createModel` could mean either. It means the model's own.
+
+**Not covered:** the browser, which cannot open a project with folders yet, JSON-LD and Rubric tools, and upgrades, which the server refuses for a project that has elements of more than one metamodel.
+
+**Tests.** `AProjectOpensAsSeveralLiveModelsTest` runs its random two-client sessions with two metamodels that name their classes alike and refer to each other, 200 sessions, and again on a server that refuses
+what either metamodel does not allow. `AServerChecksEveryMetamodelOfAProjectTest` is the server's. Five deliberate mistakes were each caught: a deleted element named plainly, a plain name looked up in a
+further metamodel, the further schemas left out, a node's renamed metamodel missed by the index, and the upgrade not refused.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 87 ledger entries ago.

@@ -4,6 +4,7 @@ import com.humanfactor.emf.repository.change.ChangePackage;
 import com.humanfactor.emf.repository.model.ModelElement;
 import com.humanfactor.emf.repository.model.ModelElementId;
 import com.humanfactor.emf.repository.model.Project;
+import com.humanfactor.emf.repository.model.TypeNames;
 import com.humanfactor.emf.repository.model.settings.Settings;
 import com.humanfactor.emf.repository.operation.AbstractOperation;
 import com.humanfactor.emf.repository.operation.CompositeOperation;
@@ -410,7 +411,11 @@ public final class SchemaModelValidator implements ConformanceSchemaSource {
         ConformanceSchema.SchemaClass declared = schema.classNamed(type);
         if (declared == null) {
             out.add(Violation.element("unknown-type", elementId,
-                    "no EClass '" + type + "' in metamodel '" + schema.metamodelId() + "'"));
+                    TypeNames.metamodelOf(type) == null
+                            ? "no EClass '" + type + "' in metamodel '" + schema.metamodelId() + "'"
+                            : "no EClass '" + TypeNames.simple(type) + "' in metamodel '" + TypeNames.metamodelOf(type)
+                                    + "'; a metamodel beside '" + schema.metamodelId()
+                                    + "' has to be in the server's catalogue"));
             return;
         }
         if (declared.isAbstract()) {

@@ -302,14 +302,14 @@ public final class StructuredEmfProject implements Project {
         return new EmfStructure(type -> {
             EPackage metamodel = metamodelOf(type);
             return metamodel == null ? null : EmfTypes.resolve(null, metamodel, type);
-        });
+        }, EmfTypeNames.PLAIN);
     }
 
     /** Every registered metamodel's: an element's type is one of theirs, or it is kept neutral and has no keys. */
     @Override
     public KeyFacts keyFacts() {
         owned("keyFacts");
-        return EmfKeys.of(metamodels, null, list -> true);
+        return EmfKeys.of(metamodels, null, EmfTypeNames.PLAIN, list -> true);
     }
 
 

@@ -1,5 +1,7 @@
 package com.humanfactor.emf.repository.clientkit.emf;
 
+import com.humanfactor.emf.repository.model.TypeNames;
+
 import org.eclipse.emf.ecore.EClass;
 import org.eclipse.emf.ecore.EClassifier;
 import org.eclipse.emf.ecore.EPackage;
@@ -35,6 +37,11 @@ final class EmfTypes {
      *     Preferring one of them would be picking an answer the neutral model does not contain.
      */
     static EClass resolve(ResourceSet resourceSet, EPackage preferred, String name) {
+        EmfTypeNames names = EmfTypeNames.in(resourceSet);
+        EClass qualified = names.qualifiedClass(name);
+        if (qualified != null) {
+            return qualified;
+        }
         Map<String, EClass> candidates = new LinkedHashMap<>();
         consider(preferred, name, candidates);
         for (EPackage pkg : reachable(preferred)) {
@@ -42,7 +49,7 @@ final class EmfTypes {
         }
         if (resourceSet != null) {
             for (Object pkg : resourceSet.getPackageRegistry().values()) {
-                if (pkg instanceof EPackage ePackage) {
+                if (pkg instanceof EPackage ePackage && !names.isFurther(ePackage)) { // a plain name is never of those
                     consider(ePackage, name, candidates);
                 }
             }
@@ -50,11 +57,20 @@ final class EmfTypes {
         if (candidates.size() > 1) {
             throw new IllegalArgumentException("the type name '" + name + "' is declared by "
                     + candidates.size() + " metamodels reachable here — " + candidates.keySet()
-                    + " — and a Vellum element carries only the simple name, so which one was meant cannot be "
+                    + " — and the project names both by the simple name, so which one was meant cannot be "
                     + "recovered. Rebuilding would silently produce an element of the wrong class. Map these "
                     + "models under one metamodel, or rename the collision away.");
         }
         return candidates.isEmpty() ? null : candidates.values().iterator().next();
+    }
+
+    /** What to say of a type {@link #resolve} did not find. */
+    static IllegalArgumentException unknown(String type, EPackage preferred) {
+        String further = TypeNames.metamodelOf(type);
+        return new IllegalArgumentException(further == null
+                ? "no EClass '" + type + "' reachable from " + preferred.getNsURI()
+                : "the project has a '" + TypeNames.simple(type) + "' of the metamodel " + further
+                        + ", which this application did not open it with");
     }
 
     /** Records {@code pkg}'s class of that name, keyed by nsURI so one metamodel reached twice counts once. */

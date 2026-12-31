@@ -2,6 +2,7 @@ package com.humanfactor.emf.repository.clientkit.emf;
 
 import com.humanfactor.emf.repository.clientkit.sync.ElementLabeller;
 import com.humanfactor.emf.repository.model.ModelElement;
+import com.humanfactor.emf.repository.model.TypeNames;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -150,7 +151,10 @@ public final class ItemProviderLabeller implements ElementLabeller {
         return object;
     }
 
-    /** The class named {@code type} in the first metamodel that declares it unambiguously, or {@code null}. */
+    /**
+     * The class named {@code type}: of the metamodel a qualified name says, and for a plain one of the first that declares
+     * it unambiguously. {@code null} when there is none.
+     */
     private EClass eClassOf(String type) {
         if (type == null) {
             return null;
@@ -159,9 +163,11 @@ public final class ItemProviderLabeller implements ElementLabeller {
         if (known != null && known.isPresent()) {
             return known.get();
         }
+        String qualifiedBy = TypeNames.metamodelOf(type); // a class of a further metamodel of the project's
         for (EPackage metamodel : metamodels.get()) {
             try {
-                EClass found = EmfTypes.resolve(null, metamodel, type);
+                EClass found = qualifiedBy == null ? EmfTypes.resolve(null, metamodel, type)
+                        : EmfTypeNames.of(List.of(), List.of(metamodel)).qualifiedClass(type);
                 if (found != null) {
                     classes.put(type, Optional.of(found));
                     return found;

@@ -27,7 +27,6 @@ import com.humanfactor.emf.repository.client.workspace.ServerConnection;
 import com.humanfactor.emf.repository.client.health.TransportFailures;
 import com.humanfactor.emf.repository.clientkit.emf.EmfConflict;
 import com.humanfactor.emf.repository.clientkit.emf.EmfProject;
-import com.humanfactor.emf.repository.clientkit.emf.EmfMetamodelBinding;
 import com.humanfactor.emf.repository.clientkit.emf.EmfModelMapper;
 import com.humanfactor.emf.repository.client.ChangeRecorder;
 import com.humanfactor.emf.repository.clientkit.emf.NotificationChangeRecorder;
@@ -37,6 +36,7 @@ import com.humanfactor.emf.repository.merge.HeadlessMergePolicy;
 import com.humanfactor.emf.repository.merge.MergeChoice;
 import com.humanfactor.emf.repository.merge.MergeResult;
 import com.humanfactor.emf.repository.clientkit.emf.EmfProjectWithFiles;
+import com.humanfactor.emf.repository.clientkit.emf.EmfTypeNames;
 import com.humanfactor.emf.repository.clientkit.files.FileNodeStore;
 import com.humanfactor.emf.repository.model.InMemoryProject;
 import com.humanfactor.emf.repository.model.ModelElementId;
@@ -138,6 +138,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
     private EmfProjectWithFiles live;
     private LiveModels models; // null ⇒ one model, in one resource
     private String declaredMetamodelId;
+    private EmfTypeNames names; // what the project calls the classes of its models' metamodels
 
     private EmfWorkspaceProject(String projectId, XMIResource resource, EPackage metamodel, EmfModelMapper mapper,
                                 RecorderManagedController managed, ProjectSpace space, String clientId, Clock clock,
@@ -297,7 +298,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
                                              String declaredMetamodelId, ProgressSink progress,
                                              int elementTotal) {
         EmfModelMapper mapper = new EmfModelMapper();
-        ResourceSet resourceSet = mapper.newResourceSet(metamodel);
+        ResourceSet resourceSet = resourceSetFor(mapper, metamodel, recording);
         boolean several = recording instanceof RecordingEachModel;
         // Populate the write-through resource from the checkout BEFORE the recorder is installed, so the initial
         // load is not mistaken for local edits.
@@ -361,7 +362,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         // against this controller's gate and refused against any other.
         SynchronizationController controller = new SynchronizationController(conn.endpoint(), space, conn.branch(),
                 new AlwaysConflictDetection(), "local")
-                .withMergeOpposites(new EmfMetamodelBinding(metamodel).singleValuedOpposites())
+                .withMergeOpposites(mapper.singleValuedReferenceFeatures(everyMetamodel(metamodel, recording)))
                 // Null unless EmfWorkspace.declaring was used, and null is contractually "declares nothing".
                 .withDeclaredMetamodel(declaredMetamodelId);
         RecorderManagedController managed = new RecorderManagedController(recorder, controller); // installs the recorder
@@ -370,6 +371,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         handle.connection = conn;
         handle.live = project;
         handle.models = models;
+        handle.names = namesFor(metamodel, recording);
         if (models != null) {
             models.follow(space, managed);
         }
@@ -822,7 +824,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         boolean opened = false;
         try {
             EmfModelMapper mapper = new EmfModelMapper();
-            ResourceSet resourceSet = mapper.newResourceSet(metamodel);
+            ResourceSet resourceSet = resourceSetFor(mapper, metamodel, recording);
             sink.begin("Reading the copy kept from the last session", ProgressSink.UNKNOWN);
             Copy copy;
             try {
@@ -876,7 +878,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
             throw new IllegalArgumentException("The copy was kept for " + kept.projectId() + ", not " + projectId);
         }
         EmfModelMapper mapper = new EmfModelMapper();
-        ResourceSet resourceSet = mapper.newResourceSet(metamodel);
+        ResourceSet resourceSet = resourceSetFor(mapper, metamodel, recording);
         sink.begin("Reading the copy kept from the last session", ProgressSink.UNKNOWN);
         try {
             Copy copy = readCopy(kept, mapper, resourceSet, metamodel, resourceName, recording);
@@ -961,7 +963,7 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         InMemoryProject all = new InMemoryProject();
         for (ModelElementId id : live.elementIds()) {
             if (live.isInAModel(id)) {
-                all.addElement(EmfModelMapper.toModelElement(live.eObject(id), live::idOf));
+                all.addElement(EmfModelMapper.toModelElement(live.eObject(id), live::idOf, names));
             }
         }
         return all;
@@ -1114,7 +1116,27 @@ public final class EmfWorkspaceProject implements AutoCloseable {
      *         something of that name; nothing has changed
      */
     public EmfWorkspaceModel createModel(String folderPath, String name, Project content, ModelElementId root) {
+        return createModel(folderPath, name, content, root, metamodel);
+    }
+
+    /**
+     * {@link #createModel(String, String, Project, ModelElementId)} for a model of {@code of}: the metamodel this handle
+     * was opened with, or one of those given to {@link EmfWorkspace#withSeveralModels(EPackage...)}.
+     *
+     * @param content the model's elements. A plain type means {@code of}'s own class, as a mapper names it for a model on
+     *                its own. For content with a class of the same name from another metamodel, have the mapper use the
+     *                project's names, by {@link EmfTypeNames#useIn} on the content's resource set
+     * @param of      recorded on the model's node, which is how other users learn that the project uses it
+     * @throws IllegalArgumentException when this handle was not opened with {@code of}
+     */
+    public EmfWorkspaceModel createModel(String folderPath, String name, Project content, ModelElementId root,
+                                         EPackage of) {
         severalModels();
+        if (!of.getNsURI().equals(metamodel.getNsURI())
+                && names.further().stream().noneMatch(each -> each.getNsURI().equals(of.getNsURI()))) {
+            throw new IllegalArgumentException("this workspace was not opened with the metamodel " + of.getNsURI()
+                    + "; give it to EmfWorkspace.withSeveralModels");
+        }
         if (!content.contains(root)) {
             throw new IllegalArgumentException("the content does not hold its root " + root.value());
         }
@@ -1126,19 +1148,19 @@ public final class EmfWorkspaceProject implements AutoCloseable {
             }
         }
         List<ModelElement> elements = new ArrayList<>();
-        elements.add(content.elementForReading(root).deepCopy());
+        elements.add(names.named(content.elementForReading(root), of));
         for (ModelElementId id : content.elementIds()) {
             if (live.contains(id)) {
                 throw new IllegalArgumentException("the project already has an element with the id " + id.value());
             }
             if (!id.equals(root)) {
-                elements.add(content.elementForReading(id).deepCopy());
+                elements.add(names.named(content.elementForReading(id), of));
             }
         }
         space.beginComposite();
         try {
             applyAndRecord(new CreateDeleteOperation(elements, false));
-            directory.createModel(folderPath, name, root, metamodel.getNsURI());
+            directory.createModel(folderPath, name, root, of.getNsURI());
         } finally {
             space.endComposite();
         }
@@ -1156,10 +1178,10 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         try {
             if (root != null) {
                 List<ModelElement> elements = new ArrayList<>();
-                elements.add(EmfModelMapper.toModelElement(root, live::idOf));
+                elements.add(EmfModelMapper.toModelElement(root, live::idOf, names));
                 root.eAllContents().forEachRemaining(eo -> {
                     if (live.idOf(eo) != null) { // null for a map entry, which is part of its owner
-                        elements.add(EmfModelMapper.toModelElement(eo, live::idOf));
+                        elements.add(EmfModelMapper.toModelElement(eo, live::idOf, names));
                     }
                 });
                 applyAndRecord(new CreateDeleteOperation(elements, true));
@@ -1207,8 +1229,29 @@ public final class EmfWorkspaceProject implements AutoCloseable {
         }
     }
 
-    /** A workspace's recording, saying that each model has a resource of its own and a recorder of its own over it. */
-    record RecordingEachModel(Function<XMIResource, ChangeRecorder> each)
+    private static EPackage[] everyMetamodel(EPackage metamodel, Function<XMIResource, ChangeRecorder> recording) {
+        List<EPackage> all = new ArrayList<>(List.of(metamodel));
+        all.addAll(namesFor(metamodel, recording).further());
+        return all.toArray(new EPackage[0]);
+    }
+
+    private static ResourceSet resourceSetFor(EmfModelMapper mapper, EPackage metamodel,
+                                              Function<XMIResource, ChangeRecorder> recording) {
+        ResourceSet resourceSet = mapper.newResourceSet(metamodel);
+        namesFor(metamodel, recording).useIn(resourceSet);
+        return resourceSet;
+    }
+
+    private static EmfTypeNames namesFor(EPackage metamodel, Function<XMIResource, ChangeRecorder> recording) {
+        return EmfTypeNames.of(metamodel, recording instanceof RecordingEachModel several ? several.further() : List.of());
+    }
+
+    /**
+     * A workspace's recording, saying that each model has a resource of its own and a recorder of its own over it.
+     *
+     * @param further the metamodels the models may be of beside the one the project records
+     */
+    record RecordingEachModel(Function<XMIResource, ChangeRecorder> each, List<EPackage> further)
             implements Function<XMIResource, ChangeRecorder> {
         @Override
         public ChangeRecorder apply(XMIResource resource) {

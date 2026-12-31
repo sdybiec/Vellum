@@ -50,6 +50,7 @@ public final class MigrationService {
         // The head is read once: a store may hand out a live Branch whose head() moves with later commits.
         VersionId from = engine.requireBranch(projectId, branchName).head();
         Project head = engine.resolve(projectId, from);
+        ProjectUpgrader.refuseSeveralMetamodels(head);
         Project migrated = strategy.migrate(head);
         Version version = engine.reBaseline(projectId, branchName, from, migrated, log,
                 strategy.targetMetamodelId().orElse(null));
