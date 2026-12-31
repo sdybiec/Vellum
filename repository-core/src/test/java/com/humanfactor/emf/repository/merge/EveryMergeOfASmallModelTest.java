@@ -212,18 +212,18 @@ class EveryMergeOfASmallModelTest {
         IntStream.range(0, versions.size()).filter(i -> i % every == every / 2).parallel().forEach(b -> {
             for (int m = 0; m < versions.size(); m++) {
                 for (int t = 0; t < versions.size(); t++) {
-                    if (bothMadeOne(versions.get(b), versions.get(m), versions.get(t))) {
-                        continue;
-                    }
+                    boolean bothMadeOne = bothMadeOne(versions.get(b), versions.get(m), versions.get(t));
                     for (Side winner : Side.values()) {
                         String problem;
                         try {
-                            problem = check(versions.get(b), versions.get(m), versions.get(t), winner, facts.get(b),
-                                    facts.get(m), facts.get(t));
+                            problem = bothMadeOne
+                                    ? checkBothMadeOne(versions.get(b), versions.get(m), versions.get(t), winner)
+                                    : check(versions.get(b), versions.get(m), versions.get(t), winner, facts.get(b),
+                                            facts.get(m), facts.get(t));
                         } catch (RuntimeException e) {
                             problem = "threw " + e;
                         }
-                        count.merge("merges", 1, Integer::sum);
+                        count.merge(bothMadeOne ? "merges where both made one element" : "merges", 1, Integer::sum);
                         if (problem != null) {
                             count.merge(problem, 1, Integer::sum);
                             String example = "\n   base   " + show(versions.get(b)) + "\n   mine   " + show(versions.get(m))
@@ -270,6 +270,29 @@ class EveryMergeOfASmallModelTest {
         }
         String edits = edits(theirs, merged);
         return edits != null ? edits : throughTheMerger(base, mine, theirs, winner, merged);
+    }
+
+    /**
+     * An id is given once, so both made an element only if theirs has my commit whose answer was lost, and one side has gone
+     * on from there. What was made and what was changed since cannot be told apart, so the rules on lost changes do not
+     * apply: the result has to be a sound model, and the edits have to lead to it.
+     */
+    private static String checkBothMadeOne(InMemoryProject base, InMemoryProject mine, InMemoryProject theirs, Side winner) {
+        VersionMerge.Result result = VersionMerge.merge(new Inputs(base, mine, theirs), FACTS, KeyFacts.NONE,
+                clash -> winner);
+        String unsound = unsound(result.project());
+        if (unsound != null) {
+            return "both made one, unsound: " + unsound;
+        }
+        if (same(mine, theirs) && (!sameButForMapOrder(mine, result.project()) || !result.clashes().isEmpty())) {
+            return "both made one: both have the same, and the result is another";
+        }
+        for (ModelElementId id : mine.elementIds()) {
+            if (theirs.contains(id) && !result.project().contains(id)) {
+                return "both made one: both have an element, and the result does not";
+            }
+        }
+        return edits(theirs, result.project());
     }
 
     /** {@link Merger}, given the same versions as operations on a larger model, comes to the same result. */
