@@ -102,7 +102,7 @@ public final class EmfTypeNames {
         return new ArrayList<>(further.values());
     }
 
-    public boolean isFurther(EPackage pkg) {
+    boolean isFurther(EPackage pkg) {
         return further.containsKey(pkg.getNsURI());
     }
 
