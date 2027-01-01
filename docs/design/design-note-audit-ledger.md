@@ -50581,3 +50581,17 @@ what either metamodel does not allow. `AServerChecksEveryMetamodelOfAProjectTest
 further metamodel, the further schemas left out, a node's renamed metamodel missed by the index, and the upgrade not refused.
 
 **Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 87 ledger entries ago.
+
+## 2027-01-01 — Vellum 1.13.0 prepared: models of several metamodels in a project
+
+`mvn -Pbump -Dnewversion=1.13.0 validate` moved every stated version from 1.12.0 to 1.13.0, and
+`java tools/ReleaseGate.java --tag v1.13.0` agrees.
+
+**A minor**: `EmfWorkspace.withSeveralModels(EPackage...)`, `EmfTypeNames`, `TypeNames` and `MetamodelsInUse` are new in the published
+API. Nothing was removed, and the database does not change. It carries PR #127 alone.
+
+**Checked before the release**, beside CI and the rehearsal: Bindery's full build, and Regatta Workbench's shared-regatta and timing tests,
+against this version installed locally. Neither uses several metamodels yet, so they say that projects of one still work and nothing about the new part.
+No local sweep ran on this commit; it changes version strings only, and PR #127 had one.
+
+**Windows is green** — last green `8777d1e3` (default reactor on GitHub, tested; the workbench last at `5d391eea`), 88 ledger entries ago.
